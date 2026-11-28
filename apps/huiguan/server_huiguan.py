@@ -53,6 +53,7 @@ import account_progress
 import legal_consent
 import onboarding_progress
 import fan_gallery_history
+import fan_public_review
 import creator_directory
 import lab_account_broker
 
@@ -618,6 +619,7 @@ def init_user_db():
             if col not in fan_cols:
                 conn.execute(f"ALTER TABLE fan_characters ADD COLUMN {col} {decl}")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_fan_characters_review ON fan_characters(is_public, review_status)")
+        fan_public_review.init_schema(conn, FAN_REVIEW_VERSION_FIELDS)
         # Record the transition, never a generic edit time. Existing cards are not rewritten.
         if "published_at" not in fan_cols:
             conn.execute("ALTER TABLE fan_characters ADD COLUMN published_at TEXT")
@@ -1246,8 +1248,11 @@ def fan_reject_cooldown(conn, kind, uid, code="", name=""):
     return int(left) if left > 0 else 0
 
 
+FAN_REVIEW_VERSION_FIELDS = (*FAN_SYNC_COLUMNS, "id", "code", "art_source", "review_status", "updated_at")
+
+
 def fan_review_version(row):
-    fields = (*FAN_SYNC_COLUMNS, "id", "code", "art_source", "review_status", "updated_at")
+    fields = FAN_REVIEW_VERSION_FIELDS
     content = [row[field] for field in fields]
     return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode("utf-8")).hexdigest()
 
@@ -1771,12 +1776,12 @@ def _resolve_image_token(token):
         return entry[1]
 
 
-def _safe_image_reference(value):
+def _safe_image_reference(value, *, private_source=False):
     """Replace a source path/URL/data URI in JSON with an opaque, WebP-only same-origin URL."""
     if not isinstance(value, str):
-        return value
+        return None if private_source else value
     if value.startswith("/api/image-preview?"):
-        return value
+        return _resolve_image_token(_first(urllib.parse.parse_qs(urllib.parse.urlsplit(value).query), "id")) if private_source else value
     source = None
     if value.startswith("data:image/"):
         try:
@@ -1795,7 +1800,7 @@ def _safe_image_reference(value):
             return ""
         if not os.path.isfile(os.path.join(UPLOAD_DIR, name)):
             return ""
-        return "/api/uploads/preview?name=" + urllib.parse.quote(name)
+        return os.path.join(UPLOAD_DIR, name) if private_source else "/api/uploads/preview?name=" + urllib.parse.quote(name)
     elif _is_remote_image(value):
         source = _approved_remote_image_url(value)
         if source is None:
@@ -1804,6 +1809,8 @@ def _safe_image_reference(value):
         source = _safe_image_path(value)
         if not source or not os.path.isfile(source):
             return ""
+    if private_source:
+        return source
     if source is None:
         return value
     return _register_image_source(source)
@@ -2208,6 +2215,10 @@ class Handler(BaseStaticHandler):
             return self._api_fan_review_queue(qs)
         if path == "/api/fan/review/preview":
             return self._api_fan_review_preview(qs)
+        if path == "/api/fan/public-review":
+            return self._api_fan_public_review(qs)
+        if path == "/api/fan/public-review/image":
+            return self._api_fan_public_review_image(qs)
         if path == "/api/color-schemes":
             return self._api_color_schemes()
         if path == "/api/color-schemes/mine":
@@ -2356,6 +2367,8 @@ class Handler(BaseStaticHandler):
             return self._api_admin_fan_history_find()
         if path == "/api/fan/review/decide":
             return self._api_fan_review_decide()
+        if path in ("/api/fan/review/public-round", "/api/fan/public-review/vote"):
+            return self._api_fan_public_review_write(path.endswith("/public-round"))
         if path == "/api/fan/reviewer-apply":
             return self._api_fan_reviewer_apply()
         if path == "/api/color-schemes/delete":
@@ -3779,7 +3792,7 @@ class Handler(BaseStaticHandler):
             self._assets_cors()
         self.send_header("Content-Type", ct)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", f"public, max-age={max_age}")
+        self.send_header("Cache-Control", "private, no-store" if max_age is None else f"public, max-age={max_age}")
         self.end_headers()
         if not head:
             self.wfile.write(data)
@@ -6073,12 +6086,18 @@ class Handler(BaseStaticHandler):
             return
         conn = db()
         rows = conn.execute(
-            "SELECT * FROM fan_characters WHERE user_kind=? AND user_uid=? ORDER BY created_at DESC",
+            """SELECT f.*, p.review_version AS public_review_version
+               FROM fan_characters f LEFT JOIN fan_public_reviews p ON p.fan_id=f.id
+               WHERE f.user_kind=? AND f.user_uid=? ORDER BY f.created_at DESC""",
             (ident["kind"], ident["uid"])
         ).fetchall()
         conn.close()
         # 审核员是谁不下发给作者；作者只看到状态和退回理由
-        self._json(200, {"characters": [{k: v for k, v in dict(r).items() if k != "reviewed_by"} for r in rows]})
+        self._json(200, {"characters": [
+            dict({k: v for k, v in dict(r).items() if k not in ("reviewed_by", "public_review_version")},
+                 review_version=fan_review_version(r),
+                 public_review_open=r["public_review_version"] == fan_review_version(r))
+            for r in rows]})
 
     @oc_api
     def _api_fan_submit(self):
@@ -6330,6 +6349,105 @@ class Handler(BaseStaticHandler):
     # ---------- 同人审核（Fan Review） ----------
     FAN_REVIEW_NOTE_MAX = 200
 
+    @staticmethod
+    def _public_review_id(value):
+        if isinstance(value, bool) or not re.fullmatch(r"[1-9][0-9]{0,18}", str(value)):
+            return None
+        result = int(value)
+        return result if result < 2**63 else None
+
+    @staticmethod
+    def _public_review_round(conn, round_id):
+        if not isinstance(round_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{24}", round_id):
+            return None
+        row = conn.execute(fan_public_review.SELECT + " AND p.round_id=?", (round_id,)).fetchone()
+        return row if row and row["opted_version"] == fan_review_version(row) else None
+
+    @staticmethod
+    def _public_review_owner(row, ident):
+        return row["user_kind"] == ident["kind"] and str(row["user_uid"]) == str(ident["uid"])
+
+    def _api_fan_public_review(self, qs):
+        ident = self._require_ident()
+        if not ident:
+            return
+        before = _first(qs, "before")
+        cursor = self._public_review_id(before) if before is not None else None
+        if before is not None and cursor is None:
+            self._json(400, {"error": "无效的公审游标"}); return
+        clause, args = (" AND f.id<?", (cursor,)) if cursor is not None else ("", ())
+        with contextlib.closing(db()) as conn:
+            conn.execute("BEGIN")
+            rows = conn.execute(fan_public_review.SELECT + clause + " ORDER BY f.id DESC LIMIT 21", args).fetchall()
+            characters = []
+            for row in rows[:20]:
+                if row["opted_version"] != fan_review_version(row):
+                    continue
+                public = {key: fan_gallery_history.safe_text(row[key]) for key in FAN_SYNC_COLUMNS if key != "image_data"}
+                public.update(round_id=row["round_id"], can_vote=not self._public_review_owner(row, ident),
+                              my_vote=fan_public_review.own_vote(conn, row["round_id"], ident),
+                              has_image=bool(row["image_data"]))
+                characters.append(public)
+        self._json(200, {"characters": characters, "before": rows[19]["id"] if len(rows) > 20 else None})
+
+    def _api_fan_public_review_image(self, qs):
+        if not self._require_ident():
+            return
+        with contextlib.closing(db()) as conn:
+            row = self._public_review_round(conn, _first(qs, "round"))
+        if not row or not row["image_data"]:
+            self.send_error(404); return
+        source = _safe_image_reference(row["image_data"], private_source=True)
+        if not source:
+            self.send_error(404); return
+        self._send_derived_image(source, False, False, None)
+
+    def _api_fan_public_review_write(self, manage):
+        ident = self._require_fan_reviewer() if manage else self._require_ident()
+        if not ident:
+            return
+        if not request_origin_allowed(self, missing=False, same_service=True):
+            self._json(403, {"error": "请求来源无效"}); return
+        body = self._read_json(max_bytes=2048)
+        if body is None:
+            return
+        with DB_LOCK, contextlib.closing(db()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if manage:
+                fid = self._public_review_id(body.get("id"))
+                enabled = body.get("enabled")
+                if not fid or type(enabled) is not bool:
+                    self._json(400, {"error": "无效的公审请求"}); return
+                row = conn.execute("SELECT * FROM fan_characters WHERE id=?", (fid,)).fetchone()
+                if not row or not row["is_public"] or row["review_status"] != "pending" or row["type"] == "配色海报":
+                    self._json(404, {"error": "找不到可送公审的待审设表"}); return
+                if self._public_review_owner(row, ident):
+                    self._json(403, {"error": "不能将自己的设表送公审"}); return
+                version = fan_review_version(row)
+                if body.get("review_version") != version:
+                    self._json(409, {"error": "稿件已变更，请刷新后再试"}); return
+                if enabled:
+                    fan_public_review.open_round(conn, fid, version)
+                else:
+                    removed = conn.execute("DELETE FROM fan_public_reviews WHERE fan_id=? AND round_id=?",
+                                           (fid, body.get("round_id") if isinstance(body.get("round_id"), str) else ""))
+                    if not removed.rowcount:
+                        self._json(409, {"error": "公审轮次已变更，请刷新后再试"}); return
+                result = {"ok": True, "enabled": enabled}
+            else:
+                vote = body.get("vote")
+                if vote not in ("approve", "revise"):
+                    self._json(400, {"error": "无效的公审意见"}); return
+                row = self._public_review_round(conn, body.get("round_id"))
+                if not row:
+                    self._json(404, {"error": "该轮公审已结束，请刷新"}); return
+                if self._public_review_owner(row, ident):
+                    self._json(403, {"error": "不能给自己的设表投票"}); return
+                fan_public_review.record_vote(conn, row["round_id"], ident, vote)
+                result = {"ok": True, "my_vote": vote}
+            conn.commit()
+        self._json(200, result)
+
     def _require_fan_reviewer(self):
         ident = self._require_ident()
         if not ident:
@@ -6345,6 +6463,7 @@ class Handler(BaseStaticHandler):
             return
         conn = db()
         try:
+            conn.execute("BEGIN")
             # 按规则文档的顺序审：立绘/约稿 → AI 立绘 → 纯文字 → 配色海报。
             kind_sql = """CASE WHEN COALESCE(type,'')='配色海报' THEN 'poster'
                                 WHEN COALESCE(image_data,'')='' THEN 'text'
@@ -6355,7 +6474,8 @@ class Handler(BaseStaticHandler):
                            code, art_source, review_status, created_at, updated_at,
                            ({FAN_REVISION_PENDING_SQL}) AS needs_independent_review,
                            (user_kind=? AND user_uid=?) AS is_own_revision,
-                           {kind_sql} AS kind
+                           {kind_sql} AS kind,
+                           (SELECT p.round_id FROM fan_public_reviews p WHERE p.fan_id=fan_characters.id) AS public_round
                    FROM fan_characters WHERE is_public=1 AND review_status='pending'
                    ORDER BY CASE {kind_sql} WHEN 'art' THEN 0 WHEN 'ai' THEN 1 WHEN 'text' THEN 2 ELSE 3 END,
                             updated_at, id LIMIT 100""",
@@ -6364,12 +6484,18 @@ class Handler(BaseStaticHandler):
             counts = {row["kind"]: row["n"] for row in conn.execute(
                 f"""SELECT {kind_sql} AS kind, COUNT(*) AS n FROM fan_characters
                     WHERE is_public=1 AND review_status='pending' GROUP BY kind""")}
+            public_counts = {row["id"]: fan_public_review.counts(conn, row["public_round"])
+                             for row in rows if row["public_round"]}
         finally:
             conn.close()
         characters = []
         for row in rows:
             item = dict(row, review_version=fan_review_version(row))
             own = item.pop("is_own_revision")
+            item.pop("public_round")
+            if row["id"] in public_counts:
+                item["public_review_counts"] = public_counts[row["id"]]
+                item["public_review_round_id"] = row["public_round"]
             item["needs_independent_review"] = bool(item["needs_independent_review"])
             # 自己提交的设表一律不能自己下决定，必须由另一位审核员或管理员处理。
             item["can_approve"] = not own

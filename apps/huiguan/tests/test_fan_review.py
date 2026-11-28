@@ -69,9 +69,11 @@ class Client:
         self.base = base
         self.session = ""
 
-    def call(self, path, body=None):
+    def call(self, path, body=None, *, origin=None):
         data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
         headers = {"Content-Type": "application/json"}
+        if origin is not None:
+            headers["Origin"] = origin
         if self.session:
             headers["Cookie"] = "session=" + self.session
         request = urllib.request.Request(self.base + path, data=data, headers=headers)
@@ -203,6 +205,116 @@ class FanReviewTest(unittest.TestCase):
         body["review_version"] = current["review_version"]
         self.assertEqual(reviewer.call("/api/fan/review/decide", body)[0], 200)
         self.assertIn("R-STALE", self.codes())
+
+    def test_signed_in_public_review_referral_votes_and_closure(self):
+        url = "/api/fan/public-review"
+        guest = Client(self.base)
+        author = self.login("author_user")
+        reader = self.login("applicant_user")  # ordinary Account, not staff or a creator
+        staff = self.login("reviewer_user")
+        code = "R-PUBLIC-ROUND"
+        self.publish(author, sheet(code, "燕回", "只展示这版故事\n联系 test@example.com"))
+        self.publish(staff, sheet(code, "相同编号的另一个作者", "此稿不该参审"))
+
+        def get_mine():
+            return self.my_row(author, code)
+
+        def get_rows():
+            status, payload = reader.call(url)
+            self.assertEqual(status, 200, payload)
+            return [row for row in payload["characters"] if row["name"] == "燕回"]
+
+        def manage(client, enabled, row=None, origin=None, round_id=None):
+            row = row or get_mine()
+            return client.call("/api/fan/review/public-round", {"id": row["id"], "enabled": enabled,
+                               "review_version": row["review_version"], "round_id": round_id},
+                               origin=origin or self.base)[0]
+
+        def vote(client, round_id, choice):
+            return client.call(url + "/vote", {"round_id": round_id, "vote": choice}, origin=self.base)[0]
+
+        def get_queue_item():
+            fan_id = get_mine()["id"]
+            return next(r for r in staff.call("/api/fan/review/queue")[1]["characters"] if r["id"] == fan_id)
+
+        self.assertEqual(guest.call(url)[0], 401)
+        self.assertEqual(get_rows(), [])
+        self.assertEqual(manage(reader, True), 403)
+        self.assertEqual(manage(author, True), 403)
+        self.assertEqual(manage(staff, True, row=self.my_row(staff, code)), 403)
+        self.assertEqual(manage(staff, True, origin="https://other.example"), 403)
+        self.assertEqual(manage(staff, True), 200)
+        self.assertTrue(get_mine()["public_review_open"])
+        first, = get_rows()
+        self.assertEqual(first["story"], "只展示这版故事\n联系 [隐去联系信息]")
+        self.assertEqual(set(first), {"round_id", "can_vote", "my_vote", "has_image",
+                                     "name", "type", "species", "gender", "faction", "ability", "appearance", "story"})
+        self.assertEqual(reader.call("/api/fan/review/queue")[0], 403)
+        self.assertEqual(guest.call(url + "/image?round=" + first["round_id"])[0], 401)
+        self.assertEqual(vote(guest, first["round_id"], "approve"), 401)
+        self.assertEqual(vote(author, first["round_id"], "approve"), 403)
+        self.assertEqual(vote(reader, first["round_id"], "approve"), 200)
+        self.assertEqual(vote(reader, first["round_id"], "revise"), 200)
+        self.assertEqual(get_rows()[0]["my_vote"], "revise")
+        self.assertEqual(get_queue_item()["public_review_counts"], {"approve": 0, "revise": 1})
+        self.assertEqual(get_mine()["review_status"], "pending")
+        self.assertNotIn(code, self.codes("text"))
+
+        self.assertEqual(manage(staff, False, round_id=first["round_id"]), 200)
+        self.assertEqual(get_rows(), [])
+        self.assertEqual(vote(reader, first["round_id"], "approve"), 404)
+        self.assertEqual(manage(staff, True), 200)
+        second, = get_rows()
+        self.assertNotEqual(second["round_id"], first["round_id"])
+        self.assertEqual(manage(staff, False, round_id=first["round_id"]), 409)
+        self.assertEqual(get_queue_item()["public_review_counts"], {"approve": 0, "revise": 0})
+        old = get_mine()
+        self.assertEqual(author.call("/api/save-character", sheet(code, "燕回", "新版尚未同意公审"))[0], 200)
+        self.assertEqual(manage(staff, True, row=old), 409)
+        self.assertEqual(get_rows(), [])
+        self.assertEqual(vote(reader, second["round_id"], "approve"), 404)
+
+        self.assertEqual(manage(staff, True), 200)
+        third, = get_rows()
+        item = get_queue_item()
+        decision = {"id": item["id"], "decision": "approve", "review_version": item["review_version"]}
+        self.assertEqual(reader.call("/api/fan/review/decide", decision)[0], 403)
+        self.assertEqual(staff.call("/api/fan/review/decide", decision)[0], 200)
+        self.assertNotIn("public_review_counts", get_mine())
+        self.assertEqual(get_rows(), [])
+        self.assertEqual(vote(reader, third["round_id"], "revise"), 404)
+        self.assertIn(code, self.codes("text"))
+
+    def test_public_review_image_requires_login_and_a_live_round(self):
+        from PIL import Image
+        author, staff = self.login("author_user"), self.login("elder_user")
+        reader = self.login("applicant_user")
+        asset = upload(778)
+        path = Path(self.root.name) / "test" / "assets" / "managed" / "huiguan" / "uploads" / asset.rsplit("/", 1)[-1]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (12, 12), "#b0bfa0").save(path)
+        code = "R-PUBLIC-IMAGE"
+        self.publish(author, sheet(code, "青山行", "立绘权限测试", asset, "human"))
+        row = self.my_row(author, code)
+        url = "/api/fan/review/public-round"
+        start = {"id": row["id"], "enabled": True, "review_version": row["review_version"]}
+        self.assertEqual(staff.call(url, start, origin=self.base)[0], 200)
+        _, listing = reader.call("/api/fan/public-review")
+        item = next(r for r in listing["characters"] if r["name"] == "青山行")
+        self.assertTrue(item["has_image"])
+        self.assertNotIn(asset, json.dumps(item))
+        image_url = "/api/fan/public-review/image?round=" + item["round_id"]
+        self.assertEqual(Client(self.base).call(image_url)[0], 401)
+        request = urllib.request.Request(self.base + image_url, headers={"Cookie": "session=" + reader.session})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            self.assertEqual(response.headers.get_content_type(), "image/webp")
+            self.assertEqual(response.headers["Cache-Control"], "private, no-store")
+            self.assertEqual(response.read()[:4], b"RIFF")
+        self.assertEqual(author.call("/api/fan/toggle", {"id": row["id"], "is_public": False})[0], 200)
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(request, timeout=10)
+        error.exception.close()
+        self.assertEqual(error.exception.code, 404)
 
     def test_other_reviewer_cannot_overwrite_a_completed_review(self):
         author = self.login("author_user")
