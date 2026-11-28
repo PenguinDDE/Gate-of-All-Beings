@@ -10,11 +10,28 @@ import re
 import secrets
 import time
 import lab_account_direct_web
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 PREFIX = "/api/lab-auth/"
 AUDIENCE = "huiguan-lab-v1"
-REQUEST_TTL = 300
+REQUEST_TTL = 600  # time to sign in or register on the way; LAB accepts up to 900
+PAGE_STYLE = (
+    "body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;box-sizing:border-box;font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;background:#f4f0e4;color:#2f3a2c}"
+    'main{width:min(460px,100%);background:#fffdf6;border:1px solid #d8d2bf;border-radius:18px;padding:28px 24px;box-shadow:0 10px 30px rgba(60,70,40,.08);line-height:1.7}'
+    '.eyebrow{margin:0;color:#6b7a63;font-size:13px;letter-spacing:.12em}'
+    'h1{margin:2px 0 14px;font-size:24px;font-weight:600}p{margin:0 0 12px}'
+    'small,.fine{color:#6b7a63;font-size:13px}form{display:grid;gap:10px;margin-top:16px}'
+    'label{display:grid;gap:6px;font-size:14px}'
+    'input{font:inherit;font-size:20px;letter-spacing:.3em;text-align:center;padding:10px;border:1px solid #d8d2bf;border-radius:10px}'
+    'button,a.button{display:block;box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:12px;border:0;border-radius:10px;background:#5f8a55;color:#fff;cursor:pointer;text-align:center;text-decoration:none}'
+    'button[value=deny],a.button.secondary{background:transparent;color:#466b3e;border:1px solid #5f8a55}'
+    '.error{color:#a4512f}@media (prefers-color-scheme:dark){body{background:#1d201b;color:#e8e6dc}'
+    'main{background:#262a23;border-color:#3b4136}.eyebrow,small,.fine{color:#a7ad9c}'
+    'input{background:#1f231c;color:#e8e6dc;border-color:#3b4136}'
+    'button[value=deny],a.button.secondary{color:#9cc58c}.error{color:#e3906c}}'
+)
+# Approval pages allow exactly this inline style block (CSP hash), nothing else.
+PAGE_STYLE_HASH = "sha256-" + base64.b64encode(sha256(PAGE_STYLE.encode("utf-8")).digest()).decode("ascii")
 CODE_TTL = 45
 GRANT_TTL = 3600
 MAX_BODY = 2048
@@ -92,6 +109,15 @@ def _hex(value):
 def _equal(a, b):
     return hmac.compare_digest(a.encode("ascii", errors="ignore"),
                                b.encode("ascii", errors="ignore")) and a.isascii() and b.isascii()
+
+
+def _query_request_id(path):
+    """The request_id of an approval URL, or "" when it is missing or malformed."""
+    try:
+        values = parse_qs(urlsplit(path).query, max_num_fields=3).get("request_id", [])
+    except ValueError:
+        return ""
+    return values[0] if len(values) == 1 and OPAQUE.fullmatch(values[0]) else ""
 
 
 class LabAccountBroker:
@@ -314,7 +340,7 @@ class LabAccountBroker:
         if html:
             target = " " + lab_account_direct_web.REDIRECT if allow_direct_callback else ""
             handler.send_header("Content-Security-Policy",
-                                "default-src 'none'; frame-ancestors 'none'; "
+                                f"default-src 'none'; style-src '{PAGE_STYLE_HASH}'; frame-ancestors 'none'; "
                                 f"form-action 'self'{target}; base-uri 'none'")
         handler.end_headers()
         handler.wfile.write(data)
@@ -324,8 +350,19 @@ class LabAccountBroker:
               allow_direct_callback=False):
         return self._response(handler, status,
             '<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><meta name="viewport" '
-            'content="width=device-width"><title>西木会馆 · LAB</title><h1>西木会馆 · LAB 登录</h1>' + body,
+            'content="width=device-width,initial-scale=1"><title>西木会馆 · LAB</title>'
+            f'<style>{PAGE_STYLE}</style><main><p class="eyebrow">众生之门 · 西木会馆</p>'
+            '<h1>西木会馆 · LAB 登录</h1>' + body + '</main>',
             html=True, referrer_policy=referrer_policy, allow_direct_callback=allow_direct_callback)
+
+    def _login_first(self, handler, approve_path, request_id):
+        """Sign in (or register) in this same tab, then come straight back to this approval."""
+        back = self.origin + approve_path + ("?" + urlencode({"request_id": request_id}) if request_id else "")
+        login = "/?" + urlencode({"openauth": "lab", "next": back})
+        return self._page(handler, 401,
+            '<p>先登录你的西木会馆账户。还没有账户的话，可以在同一页注册。</p>'
+            '<p class="fine">完成后会自动回到这里，再点一次「授权」即可进入游戏。</p>'
+            f'<a class="button" href="{escape(login, quote=True)}">登录 / 注册会馆账户</a>')
 
     def _read(self, handler, content_type):
         types = self._headers(handler, "Content-Type")
@@ -358,9 +395,7 @@ class LabAccountBroker:
             sid = handler._get_session()
             ident = handler._require_ident_optional() if sid else None
             if not ident:
-                return self._page(handler, 401, '<p>请先在同一浏览器'
-                                  '<a href="/account.html" target="_blank" rel="noopener noreferrer">登录西木会馆</a>，'
-                                  '再回到此页刷新。</p>')
+                return self._login_first(handler, PREFIX + "approve", _query_request_id(handler.path))
             if method == "GET":
                 try:
                     query = parse_qs(urlsplit(handler.path).query, max_num_fields=2)
@@ -398,8 +433,11 @@ class LabAccountBroker:
                 status = self.confirm(ident, sid, {k: v[0] for k, v in fields.items()})
             except ValueError:
                 status = 400
-            message = "已处理，请返回游戏。" if status == 200 else "未授权。请核对账户权限、配对码，或从游戏重新发起。"
-            return self._page(handler, status, "<p>" + message + "</p>")
+            message = ("<p>已授权，请回到游戏，几秒内会自动进入。</p>" if status == 200 else
+                       '<p class="error">没有授权成功。请核对六位配对码；如果显示没有权限，'
+                       '说明这个会馆账户还没开通 LAB 测试资格。也可以回到游戏重新发起。</p>'
+                       f'<p class="fine">错误码 H-{status}</p>')
+            return self._page(handler, status, message)
         if method != "POST" or action not in {"start", "poll", "redeem", "introspect", "revoke"}:
             return self._response(handler, 404, {"error": "not_found"})
         auth = self._headers(handler, "Authorization")

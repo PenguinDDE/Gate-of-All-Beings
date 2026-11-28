@@ -93,7 +93,7 @@ class Broker:
         self.auth.protect_linked_codes = True
 
     async def request(self, name, **body):
-        async with httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False) as c:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8, connect=5), follow_redirects=False, trust_env=False) as c:
             r = await c.post(f"{self.issuer}/api/lab-auth/{name}", json=body,
                              headers={"Authorization": f"Bearer {self.service_secret}"})
         if r.status_code in (400, 401, 403, 404, 409, 410):

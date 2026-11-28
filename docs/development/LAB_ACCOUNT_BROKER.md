@@ -22,3 +22,35 @@
 | `revoke` | `sub,grant` | `revoked=true`（幂等） |
 
 请求 300 秒，授权码最长 45 秒；状态/校验器/授权码只经服务端传送，客户端只取得自己的单独 LAB 轮询会话和没有凭证的回审地址。轮询同一笔至少间隔 2 秒，太快返回 `429 slow_down`；请求启动全局 120/分 `429 start_limit`。错误 JSON `error` 标签：`400 invalid_request/invalid_grant`、`401 service_auth_required`、`404 not_found`、`410 expired`、`503 lab_account_disabled`。每笔回审最多五次错误配对。LAB 端仍独立限制创建频率并验证轮询发起者；同一 grant 的活跃 socket 复核应设置短周期、有明确中断上限。Broker 不改变现有 Host/Origin/CORS；接线必须保留已有 Host 验证，并配置精确 HTTPS Origin 和会馆会话 audience；不支持由请求指定 issuer、redirect URL 或服务 audience。
+
+## 免码直连（direct）补充：时长、重试与常驻登录（2026-11-28）
+
+### 时长
+- 会馆直连授权请求（`direct/start` 的 `expires_in`）由 300 秒放宽到 **600 秒**，配对码流程同为 600 秒：玩家常常要在中途登录或注册会馆。LAB 接受不超过 900 秒；Windows / Android 客户端本地等待 900 秒。授权码与回传码仍是 45 秒。
+- **部署顺序：先更新 LAB，再更新会馆。** 旧 LAB 只接受 ≤300 秒，若会馆先升级，旧 LAB 会把所有直连登录判为 `account_unavailable`。
+
+### 会馆未登录时
+授权页不再让玩家“另开标签页登录再回来刷新”。401 页给出同页链接 `/?openauth=lab&next=<本授权页>`，登录或注册成功后由首页 `safeAuthNext` 校验并跳回授权页（只允许同根域的批准主机）。已登录时直接跳回。
+
+### 原生回传兑换可重试
+`POST /api/account/native/redeem`：
+- 会馆暂时不可达（`introspect` 超时/5xx）时 **不消耗** 回传码，返回 `503 account_unavailable`，客户端最多重试 4 次。
+- 成功后，同一客户端用完全相同的 `code/state/verifier` 重复请求，在 45 秒窗口内且会话仍有效时拿回同一个会话（应答丢失可恢复）；其他情况 `410 transfer_expired`。
+- 并发的同一回传码返回 `409 in_progress`。`403 authorization_denied` 表示 PKCE/状态不符或会馆已撤销。
+
+### 常驻登录（Device Sign-in）
+新增服务端点（仅 LAB 持服务凭证调用，均在 `/api/lab-auth/direct/` 下）：
+
+| 路径 | 字段 | 成功响应 |
+| --- | --- | --- |
+| `device` | `sub,grant`（刚经浏览器批准、仍绑定会馆会话的 grant） | 邮箱已验证：`device=true,device_token,expires_in`；未验证：`device=false,reason=email_unverified` |
+| `refresh` | `device_token` | `sub,grant,expires_in,device_token`（轮换后的新凭证）,`device_expires_in` |
+| `forget` | `device_token` | `forgotten=true`（幂等） |
+
+- 由 `refresh` 签发的 grant 不绑定浏览器会话，而绑定设备记录：`introspect` 同时核对设备未过期、邮箱仍验证、账户可用和准入。grant 本身仍 ≤1 小时，到期后客户端用设备凭证静默续上。
+- LAB 端：`redeem` 成功后尽力调用 `device`，把 `remember=on/email_unverified/unavailable` 和（如有）`device_token` 交给原生客户端；`POST /api/account/native/resume {device_token}` 换新会话并返回轮换后的凭证；`POST /api/account/native/forget` 退出时注销。LAB 不落盘任何设备凭证或 grant，**LAB 重启后客户端可用设备凭证自动回来**，不再全部掉线。
+- 客户端把 `device_token` 存在 `user://lab_account_device.json`（应用私有目录）。会话丢失（401、4401、LAB 重启）时先尝试 `resume`，失败才回到登录页。
+- 旧会馆不认识 `device`（404）时，登录照常成功，只是 `remember=unavailable`。
+
+### 错误码
+排查对照见 [`apps/huiguan-lab/docs/ACCOUNT-TROUBLESHOOTING.md`](../../apps/huiguan-lab/docs/ACCOUNT-TROUBLESHOOTING.md)。

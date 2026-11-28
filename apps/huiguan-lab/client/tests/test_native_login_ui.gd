@@ -42,5 +42,11 @@ func _run() -> void:
 		push_error("Legacy unexpectedly open after login screen rebuild")
 		quit(5)
 		return
+	var error := app.find_child("NativeLoginError", true, false) as Label
+	var help := app.find_child("NativeLoginHelp", true, false) as Button
+	if not (error and error.text == "Retry" and error.is_visible_in_tree() and help and help.is_visible_in_tree()):
+		push_error("Login error line or help entry missing")
+		quit(6)
+		return
 	print("PASS: primary account action first, hidden masked code until expanded, and collapsed after retry")
 	quit()

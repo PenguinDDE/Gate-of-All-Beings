@@ -8,11 +8,15 @@ signal state_changed(state: String, detail: String)
 signal account_link_prompt(match_code: String)
 signal account_link_result(ok: bool)
 signal admission_changed(snapshot: Dictionary, note: String)
+signal account_notice(text: String)
 
 const VERSION := "lab-client-2.2.2-minigames"
 const DIRECT_LAB := "https://pc-lab.iridescently.cn"
 const BrowserLogin = preload("res://scripts/native_browser_login.gd")
 const AndroidBrowserLogin = preload("res://scripts/native_android_browser_login.gd")
+## Device sign-in (常驻登录): issued by the Hall only for accounts with a verified email.
+const DEVICE_FILE := "user://lab_account_device.json"
+const REDEEM_ATTEMPTS := 4
 var socket := WebSocketPeer.new()
 var url := ""
 var cookie := ""
@@ -35,6 +39,9 @@ var _admission_reconnect := false
 var _hall_native := false
 var _browser_login: Variant
 var _browser_flow := 0
+var direct_login_url := ""   # the browser page the game opened; can be reopened or copied
+var direct_deadline_ms := 0
+var remember_state := ""     # last device sign-in answer: on / email_unverified / unavailable
 
 
 func _ready() -> void:
@@ -55,7 +62,10 @@ func _ready() -> void:
 func connect_to_server() -> void:
 	if not OS.has_feature("web"):
 		if cookie.is_empty():
-			require_login("")
+			if has_device_sign_in():
+				resume_device()
+			else:
+				require_login("")
 			return
 		_start_admission(true)
 		return
@@ -101,9 +111,9 @@ func require_login(detail: String) -> void:
 	_set_state("login", detail)
 
 
-func _native_request(base: String, path: String, method: HTTPClient.Method, headers: PackedStringArray, body := "") -> Array:
+func _native_request(base: String, path: String, method: HTTPClient.Method, headers: PackedStringArray, body := "", timeout := 8.0) -> Array:
 	var http := HTTPRequest.new()
-	http.timeout = 8.0
+	http.timeout = timeout
 	http.max_redirects = 0
 	add_child(http)
 	var response: Array = []
@@ -130,43 +140,179 @@ func login_account_direct(base: String) -> void:
 	var capability := _account_result(response)
 	var method := "android_app_link" if OS.has_feature("android") else "windows_loopback"
 	var methods: Variant = capability.get("methods")
+	if response.is_empty() or response[0] != HTTPRequest.RESULT_SUCCESS:
+		_set_state("login", "连不上 LAB 服务器，请检查网络后重试。（错误码 A-NET）")
+		return
 	if capability.get("enabled") != true or not methods is Array or not method in methods:
-		_set_state("login", "免码入口暂未开放。仍可用现有方式登录。")
+		_set_state("login", "会馆账户登录暂未开放，请稍后再试。（错误码 A-OFF）")
 		return
 	_browser_login = AndroidBrowserLogin.new() if OS.has_feature("android") else BrowserLogin.new()
 	var browser_url: String = _browser_login.start(DIRECT_LAB)
 	if browser_url.is_empty() or OS.shell_open(browser_url) != OK:
 		_browser_login.stop()
-		_set_state("login", "无法打开浏览器或接收授权，请重试。")
+		_set_state("login", "无法打开浏览器或接收授权，请重试。（错误码 A-BROWSER）")
 		return
+	direct_login_url = browser_url
+	direct_deadline_ms = Time.get_ticks_msec() + int(_browser_login.lease_ms())
 	_set_state("direct_browser")
 
 
+func reopen_direct_browser() -> bool:
+	return state == "direct_browser" and not direct_login_url.is_empty() and OS.shell_open(direct_login_url) == OK
+
+
+func copy_direct_login_url() -> bool:
+	if state != "direct_browser" or direct_login_url.is_empty():
+		return false
+	DisplayServer.clipboard_set(direct_login_url)
+	return true
+
+
 func cancel_direct_native() -> void:
-	if state in ["direct_check", "direct_browser", "direct_redeeming"]:
+	if state in ["direct_check", "direct_browser", "direct_redeeming", "resuming"]:
 		require_login("")
 
 
 func _redeem_direct_native(request: Dictionary) -> void:
+	# Retry-safe on the server: an outage keeps the code and a lost reply can be repeated as is.
 	var flow := _browser_flow
 	_set_state("direct_redeeming")
-	var reply := await _native_request(DIRECT_LAB, "/api/account/native/redeem", HTTPClient.METHOD_POST,
-			PackedStringArray(["Content-Type: application/json"]), JSON.stringify(request))
-	if flow != _browser_flow or state != "direct_redeeming":
+	var detail := ""
+	for attempt in REDEEM_ATTEMPTS:
+		if attempt > 0:
+			await get_tree().create_timer(1.5 * attempt).timeout
+			if flow != _browser_flow or state != "direct_redeeming":
+				return
+		var reply := await _native_request(DIRECT_LAB, "/api/account/native/redeem", HTTPClient.METHOD_POST,
+				PackedStringArray(["Content-Type: application/json"]), JSON.stringify(request), 20.0)
+		if flow != _browser_flow or state != "direct_redeeming":
+			return
+		if reply.is_empty() or reply[0] != HTTPRequest.RESULT_SUCCESS:
+			detail = "网络不稳定，没能把授权交给游戏。请检查网络后重新登录。（错误码 A-NET）"
+			continue
+		var code := int(reply[1])
+		var parsed: Variant = JSON.parse_string(reply[3].get_string_from_utf8())
+		var data: Dictionary = parsed if parsed is Dictionary else {}
+		if code == 200:
+			var pair := _session_cookie(reply[2])
+			if pair.is_empty():
+				detail = "会馆授权已通过，但游戏没收到登录凭据。请重新登录。（错误码 A-COOKIE）"
+				break
+			_remember_device(data)
+			_enter_with(pair)
+			return
+		if code in [409, 503, 502, 504]:
+			detail = "会馆账户服务暂时不可用，请稍后重新登录。（错误码 A-%d）" % code
+			continue
+		detail = {
+			410: "授权在交给游戏前过期了（超过 45 秒）。请重新点登录，不会产生第二个档案。（错误码 A-410）",
+			403: "会馆拒绝了这次授权，账户的 LAB 资格可能刚被调整。（错误码 A-403）",
+		}.get(code, "会馆授权没能完成，请重新登录。（错误码 A-%d）" % code)
+		break
+	require_login(detail)
+
+
+func _session_cookie(headers: PackedStringArray) -> String:
+	var pattern := RegEx.new()
+	pattern.compile("^zszm_lab_session=[A-Za-z0-9_-]{43}$")
+	for header: String in headers:
+		if header.to_lower().begins_with("set-cookie:"):
+			var pair := header.substr(header.find(":") + 1).strip_edges().get_slice(";", 0)
+			if pattern.search(pair):
+				return pair
+	return ""
+
+
+func _enter_with(pair: String) -> void:
+	cookie = pair
+	url = "wss://pc-lab.iridescently.cn/ws"
+	_hall_native = true
+	_retries = 0
+	connect_to_server()
+
+
+# ------------------------------------------------------------------ device sign-in (常驻登录)
+func has_device_sign_in() -> bool:
+	return can_direct_native(DIRECT_LAB) and not _device_token().is_empty()
+
+
+func _device_token() -> String:
+	if not FileAccess.file_exists(DEVICE_FILE):
+		return ""
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DEVICE_FILE))
+	var token := str(parsed.get("token", "")) if parsed is Dictionary else ""
+	return token if token.length() == 43 else ""
+
+
+func _store_device_token(token: String) -> void:
+	var file := FileAccess.open(DEVICE_FILE, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify({"token": token, "lab": DIRECT_LAB}))
+		file.close()
+
+
+func forget_device_sign_in() -> void:
+	if FileAccess.file_exists(DEVICE_FILE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(DEVICE_FILE))
+
+
+func _remember_device(data: Dictionary) -> void:
+	remember_state = str(data.get("remember", ""))
+	var token := str(data.get("device_token", ""))
+	if remember_state == "on" and token.length() == 43:
+		_store_device_token(token)
+		account_notice.emit("已开启常驻登录：这台设备下次打开会自动进入。")
+	elif remember_state == "email_unverified":
+		account_notice.emit("验证会馆邮箱后，这台设备就能保持登录，不用每次授权。")
+
+
+func resume_device() -> void:
+	var token := _device_token()
+	if token.is_empty() or OS.has_feature("web"):
+		require_login("")
 		return
-	if not _account_result(reply).is_empty():
-		var pattern := RegEx.new()
-		pattern.compile("^zszm_lab_session=[A-Za-z0-9_-]{43}$")
-		for header: String in reply[2]:
-			if header.to_lower().begins_with("set-cookie:"):
-				var pair := header.substr(header.find(":") + 1).strip_edges().get_slice(";", 0)
-				if pattern.search(pair):
-					cookie = pair
-					url = "wss://pc-lab.iridescently.cn/ws"
-					_hall_native = true
-					connect_to_server()
-					return
-	require_login("会馆授权没能完成，请重新登录。")
+	_browser_flow += 1
+	var flow := _browser_flow
+	_set_state("resuming")
+	var reply: Array = []
+	for attempt in 3:
+		if attempt > 0:
+			await get_tree().create_timer(2.0 * attempt).timeout
+			if flow != _browser_flow or state != "resuming":
+				return
+		reply = await _native_request(DIRECT_LAB, "/api/account/native/resume", HTTPClient.METHOD_POST,
+				PackedStringArray(["Content-Type: application/json"]), JSON.stringify({"device_token": token}), 20.0)
+		if flow != _browser_flow or state != "resuming":
+			return
+		if not reply.is_empty() and reply[0] == HTTPRequest.RESULT_SUCCESS and not (int(reply[1]) in [502, 503, 504]):
+			break
+	var code := int(reply[1]) if not reply.is_empty() and reply[0] == HTTPRequest.RESULT_SUCCESS else 0
+	if code == 200:
+		var parsed: Variant = JSON.parse_string(reply[3].get_string_from_utf8())
+		var rotated := str(parsed.get("device_token", "")) if parsed is Dictionary else ""
+		var pair := _session_cookie(reply[2])
+		if rotated.length() == 43 and not pair.is_empty():
+			_store_device_token(rotated)
+			_enter_with(pair)
+			return
+	if code in [400, 401]:
+		forget_device_sign_in()
+		require_login("常驻登录已失效（改过密码、移除了邮箱或在别处退出），请重新登录。（错误码 A-DEV）")
+		return
+	if code == 404:
+		require_login("")  # an older LAB server without device sign-in; keep the credential
+		return
+	require_login("暂时连不上会馆，常驻登录仍保留。点「继续上次的登录」重试。（错误码 A-%s）" % (str(code) if code else "NET"))
+
+
+func session_lost(detail: String) -> void:
+	## The server ended this session (restart, lease ran out). Resume silently when remembered.
+	if has_device_sign_in() and _hall_native:
+		close()
+		cookie = ""
+		resume_device()
+	else:
+		require_login(detail)
 
 
 func _start_admission(join_first: bool, reconnect := false) -> void:
@@ -229,7 +375,7 @@ func _request_admission(method: HTTPClient.Method, priority := "") -> void:
 	var parsed: Variant = JSON.parse_string(reply[3].get_string_from_utf8())
 	var result: Dictionary = parsed if parsed is Dictionary else {}
 	if code == 401:
-		require_login("会馆会话已失效，请重新登录。")
+		session_lost("会馆会话已失效，请重新登录。")
 		return
 	if method == HTTPClient.METHOD_GET and ((code == 404 and _admission_autojoin)
 			or (code == 200 and result.get("state") == "disabled")
@@ -396,8 +542,13 @@ func login_account_native(base: String, linking := false) -> void:
 func logout_native() -> void:
 	var session_cookie := cookie
 	var base := http_base()
+	var device := _device_token()
+	forget_device_sign_in()
 	close()
 	cookie = ""
+	if not device.is_empty():
+		_native_request(DIRECT_LAB, "/api/account/native/forget", HTTPClient.METHOD_POST,
+				PackedStringArray(["Content-Type: application/json"]), JSON.stringify({"device_token": device}))
 	_set_state("logging_out")
 	var reply := await _native_request(base, "/api/logout", HTTPClient.METHOD_POST,
 			PackedStringArray(["Cookie: " + session_cookie]))
@@ -412,7 +563,7 @@ func _retry_native() -> void:
 	if state != "checking_session":
 		return
 	if not reply.is_empty() and reply[0] == HTTPRequest.RESULT_SUCCESS and reply[1] == 401:
-		require_login("会话已过期或测试码已停用，请重新登录")
+		session_lost("会话已过期或测试码已停用，请重新登录")
 		return
 	_start_admission(true, true)
 
@@ -432,7 +583,7 @@ func _process(_delta: float) -> void:
 	if state == "direct_browser" and _browser_login:
 		var callback: Dictionary = _browser_login.tick()
 		if callback.get("expired", false):
-			require_login("浏览器授权已超时，请重试。")
+			require_login("浏览器授权超过 15 分钟没完成，已取消。请重新点登录。（错误码 A-TIMEOUT）")
 		elif callback.has("code"):
 			_redeem_direct_native(callback)
 	if state == "admission" and _admission_due > 0 and Time.get_ticks_msec() >= _admission_due:

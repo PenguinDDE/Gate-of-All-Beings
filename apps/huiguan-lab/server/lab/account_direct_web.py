@@ -29,11 +29,13 @@ ISSUER_APPROVAL = "/api/lab-auth/direct/approve"
 HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"}
 CLIENT_ID = "lab-web"
-TTL = 300
+TTL = 900  # Hall approval window; covers signing in or registering on the way
 CALLBACK_PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>会馆账户登录</title>
-<p id="status" data-android-callback="{android_callback}">正在验证西木会馆账户…</p>
-<script src="/static/direct-account-callback.js" defer></script></html>"""
+<link rel="stylesheet" href="/static/lab.css"><body class="gate"><main class="card">
+<p class="eyebrow">众生之门 · 西木会馆</p><h1>会馆账户登录</h1>
+<p id="status" class="status" role="status" aria-live="polite" data-android-callback="{android_callback}">正在验证西木会馆账户…</p>
+</main><script src="/static/direct-account-callback.js" defer></script></body></html>"""
 
 
 @dataclass(frozen=True)
@@ -156,7 +158,7 @@ def install(app, lab, broker):
         android_callback = ANDROID_CALLBACK if native and native.android(request) else ""
         page = CALLBACK_PAGE.format(android_callback=escape(android_callback, quote=True))
         return HTMLResponse(page, headers=HEADERS | {
-            "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self'; "
+            "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
                                       "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         })
 

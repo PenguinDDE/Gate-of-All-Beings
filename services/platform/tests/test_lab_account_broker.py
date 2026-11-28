@@ -260,5 +260,32 @@ class BrokerTest(unittest.TestCase):
         self.assertEqual(req.status, 503)
 
 
+    def test_signed_out_approval_links_back_in_same_tab(self):
+        from urllib.parse import parse_qs, urlsplit
+        import lab_account_broker
+        transaction = self.start()
+        req = Handler(transaction["approval_path"])
+        self.broker.handle(req, "GET", req.path.split("?")[0])
+        self.assertEqual(req.status, 401)
+        page = req.wfile.getvalue().decode()
+        self.assertNotIn('target="_blank"', page)
+        link = re.search(r'class="button" href="([^"]+)"', page)[1].replace("&amp;", "&")
+        query = parse_qs(urlsplit(link).query)
+        self.assertEqual(query["openauth"], ["lab"])
+        self.assertEqual(query["next"], [ORIGIN + transaction["approval_path"]])
+        # The only inline style allowed is the fixed page style, pinned by its hash.
+        self.assertIn(f"style-src '{lab_account_broker.PAGE_STYLE_HASH}'",
+                      req.response_headers["Content-Security-Policy"])
+
+    def test_malformed_request_id_is_not_echoed(self):
+        req = Handler("/api/lab-auth/approve?request_id=%3Cscript%3E")
+        self.broker.handle(req, "GET", "/api/lab-auth/approve")
+        self.assertEqual(req.status, 401)
+        page = req.wfile.getvalue().decode()
+        self.assertNotIn("script", page.lower())
+        # Without a valid request_id the link returns to the bare approval path.
+        self.assertIn("next=https%3A%2F%2Fhuiguan.example.test%2Fapi%2Flab-auth%2Fapprove&quot;", page.replace('"', "&quot;"))
+
+
 if __name__ == "__main__":
     unittest.main()

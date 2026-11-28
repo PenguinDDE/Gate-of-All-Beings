@@ -132,6 +132,7 @@ func _ready() -> void:
 	_apply_view()
 	Net.message.connect(_on_message)
 	Net.state_changed.connect(_on_net_state)
+	Net.account_notice.connect(func(text: String): toast(text, 6))
 	Net.account_link_prompt.connect(_show_account_link)
 	Net.account_link_result.connect(func(ok: bool):
 		_clear_panels()
@@ -773,25 +774,84 @@ func _check_update_manual() -> void:
 	Ota.check_manual(func(latest: String): toast("已是最新版本 %s" % latest, 4))
 
 
+func _login_note(box: Control, text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(label)
+	return label
+
+
+func _primary(button: Button) -> void:
+	## The one main action on a screen: accent fill, larger target.
+	button.custom_minimum_size.y = maxf(UiScale.min_touch, 48)
+	button.add_theme_font_size_override("font_size", 18)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var box := UiTheme.button_box(state)
+		box.bg_color = UiTheme.ACCENT if state != "pressed" else UiTheme.ACCENT_SOFT
+		if state == "hover":
+			box.bg_color = UiTheme.ACCENT.lightened(0.08)
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", Color("0f1a14"))
+	button.add_theme_color_override("font_hover_color", Color("0f1a14"))
+	button.add_theme_color_override("font_pressed_color", UiTheme.TEXT)
+
+
+func _direct_browser_panel() -> void:
+	var box := _panel("在浏览器里完成授权", 480.0, false)
+	_login_note(box, "1. 浏览器已打开西木会馆。没登录的话先登录或注册，完成后会自动回到授权页。\n"
+			+ "2. 点「授权进入游戏」。\n3. 回到这里，会自动进入。")
+	var left := _login_note(box, "")
+	left.name = "DirectCountdown"
+	left.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	var tick := func():
+		var ms := maxi(0, Net.direct_deadline_ms - Time.get_ticks_msec())
+		left.text = "等待授权中… 还剩 %d:%02d" % [floori(ms / 60000.0), floori(ms / 1000.0) % 60]
+	tick.call()
+	var timer := Timer.new()
+	timer.wait_time = 1.0
+	timer.autostart = true
+	timer.timeout.connect(tick)
+	box.add_child(timer)
+	_add_button(box, "浏览器没打开？重新打开", func():
+		if not Net.reopen_direct_browser():
+			toast("无法打开浏览器，请用下方「复制登录链接」"), "DirectReopen")
+	_add_button(box, "复制登录链接（换个浏览器打开）", func():
+		if Net.copy_direct_login_url():
+			toast("已复制。粘贴到你登录了会馆的浏览器里打开。", 5), "DirectCopy")
+	var cancel := _add_button(box, "取消", Net.cancel_direct_native, "DirectCancel")
+	cancel.flat = true
+
+
 func _native_login_form(detail: String) -> void:
-	var box := _panel("登录西木会馆", 460.0, false)
+	var box := _panel("西木会馆 LAB", 480.0, false)
 	panel_holder.move_to_front()
+	var lede := _login_note(box, "用你的西木会馆账户进入。会馆和 LAB 是同一个账户，不需要另外注册。")
+	lede.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	var server := LineEdit.new()
 	server.name = "NativeServer"
 	server.placeholder_text = "服务器地址（https://…）"
 	server.text = Net.http_base()
 
+	if not detail.is_empty():
+		var hint := _login_note(box, detail)
+		hint.name = "NativeLoginError"
+		hint.add_theme_color_override("font_color", Color("f0b38f"))
+
+	if Net.has_device_sign_in():
+		var resume := _add_button(box, "继续上次的登录", Net.resume_device, "NativeResume")
+		_primary(resume)
 	var account := _add_button(box, "使用西木会馆账户登录", func():
 		if Net.can_direct_native(server.text):
 			Net.login_account_direct(server.text)
 		else:
 			Net.login_account_native(server.text), "NativeAccountLogin")
+	if not Net.has_device_sign_in():
+		_primary(account)
 	account.custom_minimum_size.y = UiScale.min_touch
-	if not detail.is_empty():
-		var hint := Label.new()
-		hint.text = detail
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(hint)
+	var remember := _login_note(box, "验证过会馆邮箱的账户，这台设备会保持登录，下次打开直接进入。")
+	remember.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	remember.add_theme_font_size_override("font_size", 13)
 
 	var legacy := VBoxContainer.new()
 	legacy.name = "NativeLegacyOptions"
@@ -800,6 +860,7 @@ func _native_login_form(detail: String) -> void:
 	toggle.name = "NativeLegacyToggle"
 	toggle.text = "有旧测试码？展开其他登录方式"
 	toggle.toggle_mode = true
+	toggle.flat = true
 	toggle.custom_minimum_size.y = UiScale.min_touch
 	box.add_child(toggle)
 	box.add_child(legacy)
@@ -817,7 +878,24 @@ func _native_login_form(detail: String) -> void:
 	_add_button(legacy, "用测试码登录", submit, "NativeLogin")
 	code.text_submitted.connect(func(_value): submit.call())
 	legacy.add_child(server)
-	_add_button(box, "在 GitHub 给项目点 Star", func(): OS.shell_open("https://github.com/iridescent1208234593-debug/Gate-of-All-Beings"), "GitHubStar")
+
+	var help := Button.new()
+	help.name = "NativeLoginHelp"
+	help.text = "登录遇到问题？"
+	help.toggle_mode = true
+	help.flat = true
+	box.add_child(help)
+	var help_text := _login_note(box, "· 授权后没进去：直接再点一次登录，不会产生第二个档案。\n"
+			+ "· 浏览器里没登录会馆：在授权页登录或注册，完成后会自动回到授权页。\n"
+			+ "· 平时用别的浏览器：登录中点「复制登录链接」，粘贴到那个浏览器打开。\n"
+			+ "· 显示「没有此登录权限」：这个账户还没开通 LAB 资格，请联系馆长。\n"
+			+ "· 反馈问题时请附上界面上的错误码（例如 A-410）。")
+	help_text.add_theme_font_size_override("font_size", 13)
+	help_text.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	help_text.hide()
+	help.toggled.connect(func(on: bool): help_text.visible = on)
+	var star := _add_button(box, "在 GitHub 给项目点 Star ↗", func(): OS.shell_open("https://github.com/iridescent1208234593-debug/Gate-of-All-Beings"), "GitHubStar")
+	star.flat = true
 	if local_test_driver:
 		server.text_changed.connect(func(value: String):
 			_write_test_json("user://lab-loopback.json", {"endpoint": value if value.begins_with("http://127.0.0.1:") else ""}))
@@ -1041,7 +1119,7 @@ func _native_admission_panel() -> void:
 func _on_net_state(state: String, detail: String) -> void:
 	if state != "open":
 		_finish_action()
-	if activity_layer != null and state in ["login", "account_approval", "authenticating", "logging_out", "unauthorized"]:
+	if activity_layer != null and state in ["login", "account_approval", "authenticating", "logging_out", "unauthorized", "resuming"]:
 		_close_activity()
 	match state:
 		"login":
@@ -1059,10 +1137,15 @@ func _on_net_state(state: String, detail: String) -> void:
 			var box := _panel("请在会馆网站确认，并输入匹配码：" + Net.account_match_code, 460.0, false)
 			_add_button(box, "打开会馆网站", func(): OS.shell_open(Net.account_approval_url))
 			_add_button(box, "取消", Net.cancel_account_login)
-		"direct_check", "direct_browser", "direct_redeeming":
+		"direct_browser":
 			welcomed = false
 			hud.layer = 20
-			var caption: String = {"direct_check": "正在核对免码入口…", "direct_browser": "请在浏览器登录会馆并同意，然后回到游戏。", "direct_redeeming": "正在完成会馆授权…"}[state]
+			_direct_browser_panel()
+		"direct_check", "direct_redeeming", "resuming":
+			welcomed = false
+			hud.layer = 20
+			var caption: String = {"direct_check": "正在连接西木会馆…", "direct_redeeming": "授权已收到，正在进入…",
+					"resuming": "正在用常驻登录进入…"}[state]
 			var box := _panel(caption, 460.0, false)
 			_add_button(box, "取消", Net.cancel_direct_native)
 		"admission":
@@ -1086,7 +1169,7 @@ func _on_net_state(state: String, detail: String) -> void:
 			connected_once = true
 		"unauthorized":
 			if not WebBridge.is_web():
-				Net.require_login("会话已过期或服务器拒绝连接，请重新登录")
+				Net.session_lost("会话已过期或服务器拒绝连接，请重新登录")
 				return
 			status_label.text = "测试码已失效或会话已过期，请重新输入测试码"
 			status_label.visible = true

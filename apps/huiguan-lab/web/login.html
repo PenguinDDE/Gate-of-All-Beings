@@ -9,30 +9,50 @@
 </head>
 <body class="gate">
 <main class="card">
-  <p class="eyebrow">众生之门 · 测试世界</p>
-  <h1>西木会馆 LAB</h1>
-  <p class="lede">这里是独立的测试世界，测试数据与会馆网站分开保存。你可以使用管理员发给你的有效测试码。</p>
-  <form id="f" autocomplete="off">
-    <label for="code">测试码</label>
-    <input id="code" name="code" inputmode="text" spellcheck="false" placeholder="ZSZM-XXXX-XXXX-XXXX-XXXX" maxlength="40" required autofocus>
-    <button id="go" type="submit">进入会馆</button>
-    <p id="msg" role="status" aria-live="polite"></p>
-  </form>
-  <p class="fine">登录后 7 天内免输入。你的 OC 图片只保存在这台设备的浏览器里，联机时只临时展示给同一空间的玩家。</p>
-  <section id="direct-account-entry" hidden>
-    <h2>用西木会馆账户登录</h2>
-    <p>无需输入配对码。前往西木会馆确认账户后会返回游戏。</p>
-    <button type="button" id="direct-account-start">前往西木会馆</button>
-    <button type="button" id="direct-account-restore" hidden>用此设备上的旧档进入</button>
-    <p id="direct-account-status" role="status" aria-live="polite"></p>
+  <p class="eyebrow">众生之门 · 西木会馆</p>
+  <h1>进入 LAB</h1>
+  <p class="lede">用你的西木会馆账户登录。会馆和 LAB 是同一个账户，不需要另外注册。</p>
+
+  <section id="direct-account-entry" class="primary" hidden>
+    <button type="button" id="direct-account-start">用西木会馆账户登录</button>
+    <button type="button" id="direct-account-restore" class="secondary" hidden>用此设备上的旧档进入</button>
+    <p id="direct-account-status" class="status" role="status" aria-live="polite"></p>
+    <ol class="steps">
+      <li>跳转到西木会馆。没登录的话先登录或注册，完成后会自动回来。</li>
+      <li>点「授权进入游戏」。</li>
+      <li>自动回到 LAB。</li>
+    </ol>
   </section>
-<section id="account-entry" hidden>
-    <p class="fine">会馆账号须另外开通 LAB 测试资格。注册或获得共创身份不会自动开通。普通登录不会自动绑定旧档。</p>
-    <button type="button" id="account-start">用西木会馆账号登录</button>
-    <p id="account-hint" aria-live="polite"></p>
-    <a id="account-approve" rel="noopener noreferrer" target="_blank" hidden>打开会馆网站确认</a>
-</section>
-  <p class="fine"><a href="https://github.com/iridescent1208234593-debug/Gate-of-All-Beings" target="_blank" rel="noopener noreferrer">在 GitHub 给项目点 Star ↗</a></p>
+
+  <section id="account-entry" hidden>
+    <button type="button" id="account-start">用西木会馆账户登录</button>
+    <p id="account-hint" class="status" aria-live="polite"></p>
+    <a id="account-approve" class="button-link" rel="noopener noreferrer" target="_blank" hidden>打开会馆网站确认</a>
+    <p class="fine">会馆账号须另外开通 LAB 测试资格。普通登录不会自动绑定旧档。</p>
+  </section>
+
+  <details class="alt">
+    <summary>有测试码？用测试码登录</summary>
+    <form id="f" autocomplete="off">
+      <label for="code">测试码</label>
+      <input id="code" name="code" inputmode="text" spellcheck="false" placeholder="ZSZM-XXXX-XXXX-XXXX-XXXX" maxlength="40" required>
+      <button id="go" type="submit" class="secondary">用测试码进入</button>
+      <p id="msg" role="status" aria-live="polite"></p>
+    </form>
+  </details>
+
+  <details class="alt">
+    <summary>登录遇到问题？</summary>
+    <ul class="help">
+      <li><b>授权后没进去：</b>回到这里重新点一次登录。之前的授权不会重复扣次数，也不会生成第二个档案。</li>
+      <li><b>浏览器显示「授权已失效」：</b>授权页 10 分钟内有效，请从游戏重新开始。</li>
+      <li><b>显示「没有此登录权限」：</b>这个会馆账户还没开通 LAB 测试资格，请联系馆长。</li>
+      <li>界面上的错误码（例如 <code>A-410</code>）请一并发给管理员，便于定位。</li>
+    </ul>
+  </details>
+
+  <p class="fine">登录后 7 天内免输入。OC 图片只保存在这台设备的浏览器里，联机时只临时展示给同一空间的玩家。
+    <a href="https://github.com/iridescent1208234593-debug/Gate-of-All-Beings" target="_blank" rel="noopener noreferrer">在 GitHub 给项目点 Star ↗</a></p>
 </main>
 <script src="/static/login.js"></script>
 <script src="/static/account-login.js"></script>

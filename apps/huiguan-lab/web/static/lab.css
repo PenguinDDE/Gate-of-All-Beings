@@ -14,6 +14,28 @@ button { margin-top:14px; width:100%; font:inherit; font-size:16px; padding:12px
 button:hover { background:var(--leaf-d); } button:disabled { opacity:.6; cursor:wait; }
 #msg { min-height:1.4em; margin:12px 0 0; color:var(--warn); font-size:14px; }
 .fine { margin:18px 0 0; font-size:12.5px; color:var(--soft); line-height:1.7; }
+.card section { margin:0 0 6px; }
+.card section > button:first-child { margin-top:0; font-size:17px; padding:14px; }
+button.secondary, .button-link { background:transparent; color:var(--leaf-d); border:1px solid var(--leaf); }
+button.secondary:hover { background:#eef3e6; }
+.button-link { display:block; margin-top:12px; padding:12px; border-radius:10px; text-align:center; text-decoration:none; }
+.status { min-height:1.4em; margin:10px 0 0; font-size:14px; color:var(--soft); }
+.status.error { color:var(--warn); }
+.steps { margin:14px 0 6px; padding-left:20px; color:var(--soft); font-size:13.5px; line-height:1.8; }
+details.alt { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+details.alt summary { cursor:pointer; color:var(--leaf-d); font-size:14px; }
+details.alt form, details.alt ul { margin-top:12px; }
+.help { padding-left:18px; font-size:13px; line-height:1.8; color:var(--soft); }
+.help b { color:var(--ink); font-weight:600; }
+code { font-family:ui-monospace,Consolas,monospace; background:#f1ede0; padding:0 4px; border-radius:4px; }
+.code-badge { display:inline-block; margin-left:6px; font-size:12px; color:var(--soft); }
+@media (prefers-color-scheme: dark) {
+  body.gate { --ink:#e8e6dc; --soft:#a7ad9c; --paper:#1d201b; --card:#262a23; --line:#3b4136; --leaf:#5f8a55; --leaf-d:#9cc58c; --warn:#e3906c;
+    color:var(--ink); background:var(--paper); }
+  body.gate input { background:#1f231c; }
+  body.gate button.secondary:hover { background:#2f3a2a; }
+  body.gate code { background:#30352c; }
+}
 /* admin / monitor */
 body.console { padding:16px; max-width:1280px; margin:0 auto; }
 .console h1 { font-size:22px; } .console h2 { font-size:16px; margin:22px 0 8px; }
