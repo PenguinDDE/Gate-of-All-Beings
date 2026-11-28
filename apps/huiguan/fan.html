@@ -164,6 +164,11 @@ button{font-family:inherit}
 .review-main .s{font-size:12px;line-height:1.7;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .review-ops{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:auto}
 .review-ops select{font-family:inherit;font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text)}
+.public-review-card{padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);min-width:0}
+.public-review-card .review-ops{margin-top:8px}
+.public-review-field{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.public-review-art{display:block;max-width:100%;max-height:320px;object-fit:contain;margin:8px 0}
+[data-public-vote][aria-pressed="true"]{font-weight:700;outline:2px solid currentColor;outline-offset:2px}
 /* 管理员审核历史：不改动待审队列或画廊卡片内容。 */
 .fan-history{margin:0 16px 16px;padding:12px 0 0;border-top:1px solid var(--line);scroll-margin-top:76px}
 .fan-history>summary,.fan-history details>summary{padding:6px 0;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
@@ -264,6 +269,15 @@ button{font-family:inherit}
   </section>
 
   <!-- 审核台（审核员 / 长老 / 管理员可见） -->
+  <details class="review-desk" id="publicReviewDesk" hidden>
+    <summary><strong>设表公审</strong><small>审核员挑选疑难稿 · 登录后可参与 · 审核员最终决定</small></summary>
+    <div class="review-sync">
+      <button type="button" class="mini-btn" id="publicReviewRefresh">刷新公审</button>
+      <span id="publicReviewStatus" role="status"></span>
+    </div>
+    <div class="review-list" id="publicReviewList"></div>
+    <button type="button" class="mini-btn" id="publicReviewMore" hidden>加载更多</button>
+  </details>
   <details class="review-desk" id="reviewDesk" hidden open>
     <summary><strong>审核台</strong><span class="count" id="reviewCount">0</span><small>先到先审 · 通过后进入画廊 · 退回需写理由</small></summary>
     <div class="review-sync"><button type="button" class="mini-btn" id="reviewRefresh">刷新待审</button><label>待审类型 <select id="reviewType">
@@ -666,6 +680,7 @@ function myCardHTML(c, idx) {
       ${status === 'pending' ? '<div class="card-meta">审核通过前暂不在画廊展示</div>' : ''}
       <div class="card-actions">
         <a class="mini-btn" href="${esc(ownedHref(c.code))}" data-stop>查看设表</a>
+        ${status === 'pending' && rec.public_review_open ? '<span class="status pending">公审中</span>' : ''}
         ${published ? `<a class="mini-btn" href="${esc(editHref(c.code))}" data-stop>编辑</a><button type="button" class="mini-btn danger" data-unpublish="${idx}">取消公开</button>` : ''}
       </div>
     </div>
@@ -782,6 +797,104 @@ $('publishBtn').onclick = () => {
   });
 };
 
+// ====== 设表公审 ======
+const publicReviewURL = '/api/fan/public-review';
+let publicReviewCursor = null, publicReviewLoading = false;
+const publicReviewVoteLabels = { approve: '建议通过', revise: '建议修改' };
+const publicReviewFields = { type: '类型', species: '种族', gender: '性别', faction: '阵营',
+  ability: '能力', appearance: '外貌', story: '故事' };
+
+function changePublicReview(id) {
+  const rec = rowCache.get(id);
+  if (!rec) return;
+  const enabled = !rec.public_review_round_id;
+  openModal({
+    title: enabled ? '把这份疑难设表送公审？' : '结束这轮公审？',
+    body: enabled
+      ? '所有登录用户都能看到这版的基础设定和立绘，并提交建议。请先检查设表里是否包含不宜展示的内容。公审投票不会代替最终审核。'
+      : '结束后，其他用户将无法再看这份公审稿，本轮票数会清除。稿件仍保留在原审核队列。',
+    okText: enabled ? '确认送公审' : '确认结束',
+    onOk: async () => {
+      const d = await postJSON('/api/fan/review/public-round', { id: rec.id, enabled, review_version: rec.review_version,
+        round_id: rec.public_review_round_id })
+        .catch(() => ({ error: '网络错误，请稍后再试' }));
+      if (!d.ok) { $('modalErr').textContent = d.error || '未能更新公审'; return false; }
+      toast(enabled ? '已送公审' : '已结束公审');
+      if ($('publicReviewDesk').open) loadPublicReview();
+      await loadQueue();
+    }
+  });
+}
+
+function publicReviewCard(c) {
+  const fields = Object.entries(publicReviewFields).filter(([key]) => c[key]).map(([key, label]) =>
+    `<div class="m public-review-field"><strong>${label}：</strong>${esc(c[key])}</div>`).join('');
+  const image = c.has_image ? `<img class="public-review-art" loading="lazy" alt="${esc(c.name)}的立绘" src="${publicReviewURL}/image?round=${encodeURIComponent(c.round_id)}">` : '';
+  const votes = c.can_vote ? Object.entries(publicReviewVoteLabels).map(([vote, label]) =>
+    `<button class="mini-btn" type="button" data-public-vote="${vote}" aria-pressed="${vote === c.my_vote}">${label}</button>`).join('') : '这是你的设表';
+  return `<article class="public-review-card" data-public-round="${esc(c.round_id)}">
+    <details><summary><strong>${esc(c.name)}</strong><small>${esc(metaLine(c))}</small></summary>
+      ${image}${fields}
+    </details>
+    <div class="review-ops">${votes}</div>
+  </article>`;
+}
+
+async function loadPublicReview(more = false) {
+  if (publicReviewLoading || (more && !publicReviewCursor)) return;
+  publicReviewLoading = true;
+  const list = $('publicReviewList'), status = $('publicReviewStatus');
+  status.textContent = '正在加载公审稿件…';
+  try {
+    const suffix = more ? '?before=' + encodeURIComponent(publicReviewCursor) : '';
+    const data = await getJSON(publicReviewURL + suffix, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+    if (data.error) throw new Error(data.error);
+    if (!$('publicReviewDesk').open) return;
+    const html = (data.characters || []).map(publicReviewCard).join('');
+    if (more) list.insertAdjacentHTML('beforeend', html);
+    else list.innerHTML = html;
+    publicReviewCursor = data.before;
+    $('publicReviewMore').hidden = !publicReviewCursor;
+    status.textContent = list.childElementCount ? '每人每稿一票，可改票。票数仅审核员可见。' : '目前没有开放公审的设表。';
+  } catch (_) {
+    list.replaceChildren();
+    publicReviewCursor = null;
+    $('publicReviewMore').hidden = true;
+    status.textContent = '未能加载公审稿件，请刷新重试。';
+  } finally {
+    publicReviewLoading = false;
+  }
+}
+$('publicReviewRefresh').onclick = () => loadPublicReview();
+$('publicReviewMore').onclick = () => loadPublicReview(true);
+$('publicReviewDesk').addEventListener('toggle', () => {
+  if ($('publicReviewDesk').open) loadPublicReview();
+  else $('publicReviewList').replaceChildren();
+});
+$('publicReviewList').addEventListener('click', async e => {
+  const button = e.target.closest('[data-public-vote]');
+  if (!button) return;
+  const card = button.closest('[data-public-round]');
+  const buttons = [...card.querySelectorAll('[data-public-vote]')];
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    const data = await postJSON(publicReviewURL + '/vote', { round_id: card.dataset.publicRound, vote: button.dataset.publicVote });
+    if (!data.ok) {
+      if (data.httpStatus === 404) { card.remove(); $('publicReviewRefresh').focus(); }
+      toast(data.error || '没能记录意见，请重试');
+      return;
+    }
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.publicVote === data.my_vote)));
+    toast('已记录你的建议');
+    loadQueue();
+  } catch (_) {
+    toast('网络错误，请稍后再试');
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+    if (button.isConnected) button.focus();
+  }
+});
+
 // ====== 审核台 ======
 let queueBusy = false, queueRefreshAgain = false;
 const pendingReviews = new Set();
@@ -803,11 +916,13 @@ function reviewItemHTML(c) {
         : (c.needs_independent_review === true ? '<div class="m">这是修改后重新送审的版本。</div>' : '')}
       <div class="review-ops">
         ${c.type === '配色海报' ? '' : `<a class="mini-btn" href="${esc(reviewHref(c))}" target="_blank" rel="noopener">查看待审设表</a>`}
+        ${c.type !== '配色海报' && c.can_approve !== false ? `<button class="mini-btn" type="button" data-public-review-manage="${c.id}">送公审</button>` : ''}
         ${c.image_data ? `<select aria-label="立绘来源" data-art>${opts}</select>` : ''}
         <button type="button" class="pb-btn green" data-approve="${c.id}"${c.can_approve === false ? ' disabled' : ''}>通过</button>
         <button type="button" class="pb-btn ghost" data-reject="${c.id}"${c.can_approve === false ? ' disabled' : ''}>退回…</button>
         ${currentUser?.logged_in && currentUser.is_admin ? historyButton(c) : ''}
       </div>
+      <div class="m" data-public-review-tally hidden></div>
     </div>
   </div>`;
 }
@@ -850,6 +965,12 @@ async function loadQueue() {
       }
       if (container.children[index] !== row) container.insertBefore(row, container.children[index] || null);
       rowCache.set(String(c.id), c);
+      const tally = row.querySelector('[data-public-review-tally]');
+      tally.hidden = !c.public_review_counts;
+      tally.textContent = c.public_review_counts
+        ? `公审参考：${c.public_review_counts.approve} 票建议通过 · ${c.public_review_counts.revise} 票建议修改` : '';
+      const publicReviewManage = row.querySelector('[data-public-review-manage]');
+      if (publicReviewManage) publicReviewManage.textContent = c.public_review_round_id ? '结束公审' : '送公审';
       row.querySelectorAll('button,select').forEach(el => { el.disabled = reviewControlDisabled(el, c, pendingReviews.has(String(c.id))); });
     });
     $('reviewCount').textContent = d.total || 0;
@@ -899,6 +1020,8 @@ function askReject(id) {
   });
 }
 $('reviewList').addEventListener('click', e => {
+  const manage = e.target.closest('[data-public-review-manage]');
+  if (manage) { changePublicReview(manage.dataset.publicReviewManage); return; }
   const ap = e.target.closest('[data-approve]');
   if (ap && !ap.disabled) {
     const row = ap.closest('.review-item');
@@ -967,6 +1090,7 @@ async function init() {
   canReview = !!(currentUser && currentUser.logged_in && currentUser.can_review_fan);
   if (currentUser?.logged_in && currentUser.is_admin) window.HuiguanFanHistory?.enable();
   paintRecruit();
+  $('publicReviewDesk').hidden = !currentUser?.logged_in;
   if (currentUser && currentUser.logged_in) await loadMy();
   else {
     $('myGrid').innerHTML = '<div class="login-prompt">请先<a href="/?openauth=1">登录 / 注册</a>后查看和公开你的已登记人设</div>';
