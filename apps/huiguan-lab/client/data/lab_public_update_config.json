@@ -1,5 +1,5 @@
 {
-  "build": 7,
+  "build": 8,
   "metadata_public_key_pem": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAyrf2QRqxah6DAXJsRaGx\n6HubydfI5jeovs0A02RW2jOGIJ29DnmbIU2IbGOn7KPsqJcS2ApyLcxj9L40wOuo\nSjzgKGcW9naD1aeA4Tdxv6nqZSO7Ccb7uo6Izy5zcFgONEBS3OO7BDYwwRUV3M/r\nOLIeMw41BnVI2jutfoqBR7zk/OLN0OeJd0w3QglhockLVhUaxkELIDpvPKb2kAzZ\n/41oPk1Mj9pyX2CJrwE7YkY2xfoVI1J2f0xi2PenK0YvHWH1G9NqmVKXG4hKUSs/\nGIR2Avn8lUaP3b7/H8PC6BHfHFPErj9oipkzSnHg54GyLUSsfG/1LCH6eM7wWucz\nTmfHV+9nSieWWY1BgY+Al0Hnc088D3UiR7kmUw0scdZvbrgGCupCbeAfNuvfET/J\nxUCCw9IghEiI70v+Zdj5FUoh82mg/JzjgPqkIH820FMCY2goNpezylHmSQxhtNTs\nd+MP9rFw5Pqqfe8errd+0zXd04nPPwiRV6vCdJjgMJvxAgMBAAE=\n-----END PUBLIC KEY-----\r\n",
   "android_signer_sha256": "5778fe88f6096166d33087852e3c8698421952fb8dc95dd1c96f14c0ef516192"
 }
