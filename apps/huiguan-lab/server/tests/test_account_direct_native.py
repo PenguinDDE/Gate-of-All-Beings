@@ -9,7 +9,9 @@ from test_account_direct_hall_e2e import hall
 from lab.app import create_app
 from lab.auth import SESSION_COOKIE
 from lab.account_direct_web import CALLBACK, START
-from lab.account_direct_native import START as ENTRY,REDEEM,AVAILABLE,encode,Native,TRANSFER_SECONDS,ANDROID_ASSETLINKS,ANDROID_PATH
+import sqlite3
+import httpx
+from lab.account_direct_native import START as ENTRY,REDEEM,RESUME,FORGET,AVAILABLE,encode,Native,TRANSFER_SECONDS,ANDROID_ASSETLINKS,ANDROID_PATH
 from lab import r4bridge
 
 
@@ -65,7 +67,7 @@ class NativeGateway(e2e.HallAndGateway):
         body=self.native_prepare()
         n=TestClient(create_app(self.lab),base_url=self.origin)  # independent app misses memory; actual game must use same gateway process
         self.addCleanup(n.close)
-        self.assertEqual(n.post(REDEEM,json=body).status_code,403)
+        self.assertEqual(n.post(REDEEM,json=body).json()["error"],"transfer_expired")
         self.assertEqual(self.client.post(REDEEM,json=body|{"verifier":encode(b"x"*32)}).status_code,403)
         self.assertEqual(self.client.post(REDEEM,json=body|{"state":encode(b"x"*32)}).status_code,403)
         self.assertEqual(self.client.post(REDEEM,json=body,headers={"Origin":self.origin}).status_code,403)
@@ -76,10 +78,15 @@ class NativeGateway(e2e.HallAndGateway):
         header=accepted.headers["Set-Cookie"].lower()
         for marker in ("zszm_lab_session=", "secure","httponly","samesite=strict"): self.assertIn(marker,header)
         self.assertEqual(self.client.get("/api/me").json()["role"],"player")
-        self.assertEqual(self.client.post(REDEEM,json=body).status_code,403)
         token=self.client.cookies.get(SESSION_COOKIE)
+        # A game whose reply was lost repeats the identical request and gets the same session back.
+        again=self.client.post(REDEEM,json=body)
+        self.assertEqual(again.status_code,200,again.text)
+        self.assertEqual(again.cookies.get(SESSION_COOKIE),token)
+        self.assertEqual(self.client.post(REDEEM,json=body|{"verifier":encode(b"x"*32)}).status_code,410)
         self.assertEqual(self.client.post("/api/logout").status_code,200)
         self.assertIsNone(self.lab.auth.session(token))
+        self.assertEqual(self.client.post(REDEEM,json=body).status_code,410)
     def test_native_expiry_before_gateway_session(self):
         self.enable()
         ticks=[100.]
@@ -90,7 +97,7 @@ class NativeGateway(e2e.HallAndGateway):
         self.addCleanup(self.client.close)
         body=self.native_prepare()
         ticks[0]+=TRANSFER_SECONDS
-        self.assertEqual(self.client.post(REDEEM,json=body).status_code,403)
+        self.assertEqual(self.client.post(REDEEM,json=body).status_code,410)
         self.assertEqual(self.client.get("/api/me").status_code,401)
     def test_native_revoked_before_transfer(self):
         self.enable()
@@ -171,4 +178,77 @@ class NativeGateway(e2e.HallAndGateway):
         accepted = self.client.post(REDEEM,json=body)
         self.assertEqual(accepted.status_code,200,accepted.text)
         self.assertIn(SESSION_COOKIE, accepted.cookies)
-        self.assertEqual(self.client.post(REDEEM,json=body).status_code,403)
+        self.assertEqual(self.client.post(REDEEM,json=body).cookies.get(SESSION_COOKIE), accepted.cookies.get(SESSION_COOKIE))
+
+    def test_issuer_outage_keeps_transfer_for_retry(self):
+        self.enable()
+        body = self.native_prepare()
+        real = self.lab_broker().request
+        async def down(name, **kw):
+            if name == "direct/introspect":
+                raise httpx.ConnectTimeout("hall unreachable")
+            return await real(name, **kw)
+        with patch.object(self.lab_broker(), "request", down):
+            failed = self.client.post(REDEEM, json=body)
+        self.assertEqual((failed.status_code, failed.json()["error"]), (503, "account_unavailable"))
+        accepted = self.client.post(REDEEM, json=body)
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+
+    def lab_broker(self):
+        return self.lab.account
+
+    def verify_email(self, who="member"):
+        account = self.accounts[who]
+        with sqlite3.connect(self.database) as db:
+            db.execute("INSERT OR REPLACE INTO account_emails VALUES (?,?,?,?,?)",
+                       ("local", str(account["uid"]), who + "@example.invalid", who + "@example.invalid",
+                        "2026-11-28T00:00:00+00:00"))
+        def unverify():
+            with sqlite3.connect(self.database) as db:
+                db.execute("DELETE FROM account_emails WHERE kind='local' AND uid=?", (str(account["uid"]),))
+        self.addCleanup(unverify)
+        return unverify
+
+    def test_device_sign_in_needs_verified_email(self):
+        self.enable()
+        accepted = self.client.post(REDEEM, json=self.native_prepare())
+        self.assertEqual(accepted.json()["remember"], "email_unverified")
+        self.assertNotIn("device_token", accepted.json())
+
+    def test_device_sign_in_survives_gateway_restart_and_rotates(self):
+        self.enable()
+        unverify = self.verify_email()
+        accepted = self.client.post(REDEEM, json=self.native_prepare())
+        self.assertEqual(accepted.json()["remember"], "on", accepted.text)
+        device = accepted.json()["device_token"]
+        self.assertEqual(len(device), 43)
+        # A new gateway process (restart) knows nothing; the app resumes with its device sign-in.
+        fresh = TestClient(create_app(self.lab), base_url=self.origin)
+        self.addCleanup(fresh.close)
+        self.assertEqual(fresh.post(RESUME, json={"device_token": device}, headers={"Origin": self.origin}).status_code, 403)
+        resumed = fresh.post(RESUME, json={"device_token": device})
+        self.assertEqual(resumed.status_code, 200, resumed.text)
+        self.assertIn(SESSION_COOKIE, resumed.cookies)
+        self.assertEqual(fresh.get("/api/me").json()["role"], "player")
+        rotated = resumed.json()["device_token"]
+        self.assertNotEqual(rotated, device)
+        # The previous credential still works once within the short grace window (lost reply).
+        # Lost reply: the app still holds the previous credential; it works once within the grace window
+        # and rotates again, so only the newest credential stays valid afterwards.
+        retried = fresh.post(RESUME, json={"device_token": device})
+        self.assertEqual(retried.status_code, 200, retried.text)
+        self.assertEqual(fresh.post(RESUME, json={"device_token": rotated}).status_code, 401)
+        latest = fresh.post(RESUME, json={"device_token": retried.json()["device_token"]})
+        self.assertEqual(latest.status_code, 200, latest.text)
+        # Removing the verified email ends device sign-in.
+        unverify()
+        self.assertEqual(fresh.post(RESUME, json={"device_token": latest.json()["device_token"]}).json()["error"],
+                         "device_revoked")
+
+    def test_device_forget(self):
+        self.enable()
+        self.verify_email()
+        device = self.client.post(REDEEM, json=self.native_prepare()).json()["device_token"]
+        self.assertEqual(self.client.post(FORGET, json={"device_token": device}).json(), {"forgotten": True})
+        self.assertEqual(self.client.post(RESUME, json={"device_token": device}).status_code, 401)
+        self.assertEqual(self.client.post(RESUME, json={"device_token": "x"}).status_code, 400)

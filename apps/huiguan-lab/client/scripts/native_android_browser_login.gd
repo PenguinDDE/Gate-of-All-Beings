@@ -2,7 +2,7 @@ extends RefCounted
 ## Companion to the public Android App Link activity. Verifier only lives in memory.
 
 const PREFS := "lab_public_app_link"
-const TTL := 300000
+const TTL := 900000
 var _prefs: Variant
 var _state := ""
 var _verifier := ""
@@ -66,3 +66,7 @@ func stop() -> void:
 	_state = ""
 	_verifier = ""
 	_deadline = 0
+
+
+func lease_ms() -> int:
+	return TTL

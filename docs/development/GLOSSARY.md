@@ -27,6 +27,9 @@
 ### Controller
 控制某个 Actor 的控制主体或控制关系。Controller 与登录账户、身份和 Actor 之间的映射必须显式，不允许把 `controller_id` 当作账户 ID 使用。
 
+### Device Sign-in（常驻登录）
+LAB 原生客户端（Windows / Android 官方包）在会馆账户邮箱已验证时获得的设备凭证 `device_token`，用于下次打开时直接换取新的 LAB 会话，不再走浏览器授权。会馆签发、只存摘要、30 天滑动有效、每次使用轮换（上一个凭证有 120 秒宽限），每个账户最多 5 台设备；只有持服务凭证的 LAB 能兑换。改密码、账户级会话撤销、移除已验证邮箱、关闭 LAB 准入或在游戏里退出登录都会让它失效。它不是会馆 cookie、不是 `grant`，也不代表 Account 本身。详见 [LAB 会馆账户授权契约](LAB_ACCOUNT_BROKER.md#常驻登录device-sign-in)。
+
 ## 所有权与范围
 
 ### Owner

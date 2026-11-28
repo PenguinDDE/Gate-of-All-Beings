@@ -2,10 +2,11 @@
 "use strict";
 (async () => {
     const status = document.getElementById("status");
+    const fail = (text) => { status.className = "status error"; status.textContent = text; };
     const args = new URLSearchParams(location.hash.slice(1));
     history.replaceState(null, "", location.pathname);
     if (args.size !== 2 || args.getAll("state").length !== 1 || args.getAll("code").length !== 1) {
-        status.textContent = "登录验证未完成，请从游戏登录页重新开始。";
+        fail("登录验证未完成，请从游戏登录页重新开始。（错误码 C-ARGS）");
         return;
     }
     try {
@@ -16,8 +17,13 @@
             cache: "no-store", redirect: "error"
         });
         if (!response.ok) {
-            status.textContent = response.status === 409 ? "此账户已有其他存档，未自动合并。"
-                : "登录验证未完成，请重新开始。";
+            const reasons = {
+                403: "这次授权已用过或已过期。请回到游戏重新点「用西木会馆账户登录」。",
+                409: "此账户已有其他存档，未自动合并。",
+                429: "登录的人有点多，请回到游戏几秒后再试。",
+                503: "暂时连不上会馆账户服务，请回到游戏稍后再试。"
+            };
+            fail((reasons[response.status] || "登录验证未完成，请回到游戏重新开始。") + `（错误码 C-${response.status}）`);
             return;
         }
         const result = await response.json();
@@ -31,8 +37,9 @@
                 const grant = "[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]";
                 if (!new RegExp("^#code=" + grant + "&state=" + grant + "$").test(native.hash))
                     throw new Error("unexpected_result");
-                status.textContent = "授权完成，点下方返回游戏。";
+                status.textContent = "授权完成，点下方按钮回到游戏。";
                 const button = document.createElement("a");
+                button.className = "button-link";
                 button.href = native.href;
                 button.textContent = "返回 LAB";
                 button.referrerPolicy = "no-referrer";
@@ -44,12 +51,13 @@
                 native.searchParams.size !== 2 || !native.searchParams.has("code") ||
                 !native.searchParams.has("state") || native.username || native.password || native.hash)
                 throw new Error("unexpected_result");
+            status.textContent = "授权完成，正在交还给游戏…";
             location.replace(native.href);
             return;
         }
         if (!["/play/", "/admission"].includes(result.next)) throw new Error("unexpected_result");
         location.replace(result.next);
     } catch (_) {
-        status.textContent = "暂时无法完成登录验证，请重新开始。";
+        fail("暂时无法完成登录验证，请回到游戏重新开始。（错误码 C-NET）");
     }
 })();

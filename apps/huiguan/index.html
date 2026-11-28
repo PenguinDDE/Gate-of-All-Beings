@@ -1794,7 +1794,10 @@ async function submitRegister() {
       ['authRegPassword', 'authRegPassword2', 'authEmail', 'authRegUsername'].forEach(id => { document.getElementById(id).value = ''; });
       checkRegPassword();
       authLegal.reset();
-      setTimeout(async () => { await checkLogin(); closeAuthModal(); flushPending(); }, 600);
+      // 从 LAB 等授权页过来（?next=）时，注册即登录，直接回到原授权页。
+      const next = window.__AUTH_NEXT && window.safeAuthNext(window.__AUTH_NEXT);
+      if (next) setTimeout(() => { location.href = next; }, 1200);
+      else setTimeout(async () => { await checkLogin(); closeAuthModal(); flushPending(); }, 600);
     } else {
       // 409「既有 USSO 账号」时顺手把用户名填到登录页签，切过去即可登录
       if (r.status === 409) document.getElementById('authUsername').value = username;
@@ -4467,7 +4470,12 @@ if (editFromQuery) initialLoginCheck.then(() => {
   else showToast('error', '没有在你的人设里找到「' + escapeHtml(editFromQuery) + '」。请确认已登录创建它的账户。', 7000);
 });
 if (new URLSearchParams(location.search).get('openauth')) initialLoginCheck.then(() => {
-  if (!currentUser) openAuthModal('登录会馆账号后，保存的数据才能更可靠地关联到你。');
+  const fromLab = new URLSearchParams(location.search).get('openauth') === 'lab' && window.__AUTH_NEXT;
+  // Already signed in (e.g. via another tab): go straight back to the LAB approval page.
+  if (fromLab && currentUser && currentUser.logged_in) { location.href = window.__AUTH_NEXT; return; }
+  if (!currentUser || !currentUser.logged_in) openAuthModal(fromLab
+    ? '登录或注册会馆账户后，会自动回到 LAB 授权页。会馆和 LAB 是同一个账户。'
+    : '登录会馆账号后，保存的数据才能更可靠地关联到你。');
 });
 </script>
 

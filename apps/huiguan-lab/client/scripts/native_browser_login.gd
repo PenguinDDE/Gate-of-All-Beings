@@ -3,7 +3,7 @@ extends RefCounted
 
 const CALLBACK := "/lab-account/callback"
 const LIMIT := 8192
-const LEASE_MS := 300000
+const LEASE_MS := 900000  # signing in or registering at the Hall fits in this window
 var _listener := TCPServer.new()
 var _clients: Array[Dictionary] = []
 var _pattern := RegEx.new()
@@ -122,8 +122,17 @@ func _parse(request: String) -> Dictionary:
 
 
 func _reply(peer: StreamPeerTCP, accepted: bool) -> void:
-	var html := "<!doctype html><meta charset=utf-8><title>西木会馆</title><p>" + (
-			"浏览器授权已返回，请回到游戏查看登录结果。" if accepted else "无法返回游戏，请在游戏内重新发起登录。") + "</p>"
-	var header := "HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % [
+	var html := ("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">"
+			+ "<title>西木会馆 LAB</title><body style=\"margin:0;min-height:100vh;display:grid;place-items:center;"
+			+ "font-family:'Microsoft YaHei',system-ui,sans-serif;background:#f4f0e4;color:#2f3a2c\">"
+			+ "<main style=\"max-width:420px;padding:28px;background:#fffdf6;border:1px solid #d8d2bf;border-radius:18px\">"
+			+ "<h1 style=\"font-size:22px;margin:0 0 10px\">" + ("已交还给游戏" if accepted else "没能交还给游戏") + "</h1><p>" + (
+			"授权已返回。现在可以关掉这个页面，切回游戏。" if accepted else "请回到游戏重新点「用西木会馆账户登录」。（错误码 A-LOOP）")
+			+ "</p></main></body>")
+	var header := "HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % [
 			"200 OK" if accepted else "400 Bad Request", html.to_utf8_buffer().size()]
 	peer.put_data((header + html).to_utf8_buffer())
+
+
+func lease_ms() -> int:
+	return LEASE_MS

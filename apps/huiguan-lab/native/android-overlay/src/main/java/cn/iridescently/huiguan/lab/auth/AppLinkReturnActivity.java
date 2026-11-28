@@ -34,7 +34,7 @@ public final class AppLinkReturnActivity extends Activity {
         if (!m.matches()) return;
         SharedPreferences local = getSharedPreferences(PREFS, MODE_PRIVATE);
         long remaining = local.getLong(VALID_UNTIL, 0L) - System.currentTimeMillis();
-        if (remaining <= 0 || remaining > 300000L) return;
+        if (remaining <= 0 || remaining > 900000L) return;
         String expected = local.getString(EXPECTED_STATE, "");
         String responseState = m.group(2);
         if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII),
