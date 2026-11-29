@@ -32,7 +32,7 @@ function markFirstFrame() {
 }
 
 // paused: held while something covers the intro (the phone rotate prompt), resumed where it stopped.
-export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leaving: boolean; paused?: boolean; onEnter: () => void; onSkip: () => void }) {
+export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFrame }: { leaving: boolean; paused?: boolean; onEnter: () => void; onSkip: () => void; onFirstFrame: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<GateSceneHandle | null>(null);
   const fallbackPlaying = useRef(true);
@@ -90,11 +90,18 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
       if (fallbackPlaying.current) fallbackRaf = requestAnimationFrame(fallbackTick);
     };
 
+    let firstFrameSeen = false;
+    const firstFrame = () => {
+      if (firstFrameSeen) return;
+      firstFrameSeen = true;
+      markFirstFrame();
+      onFirstFrame();
+    };
     let fallbackStarted = false;
     const startFallback = () => {
       if (cancelled) return;
       fallbackStarted = true;
-      markFirstFrame();
+      firstFrame();
       setSceneReady(true);
       setUsing3D(false);
       if (reducedMotion.matches) {
@@ -152,7 +159,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
           scrollFriendly: false,
           pixelRatio: 1.5,
           onFrame: ({ t }) => {
-            markFirstFrame();
+            firstFrame();
             const now = performance.now();
             if (t >= DURATION || now - lastUiUpdate.current >= 1000 * FRAME_CAP) {
               lastUiUpdate.current = now;
@@ -194,7 +201,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
       sceneRef.current = null;
       syncPlayback.current = () => {};
     };
-  }, []);
+  }, [onFirstFrame]);
   const wasPaused = useRef(paused);
   useEffect(() => {
     if (wasPaused.current === paused) return;
