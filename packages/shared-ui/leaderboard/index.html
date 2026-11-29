@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout leaderboard-page">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -56,6 +56,9 @@
     .rules { font-size: 13px; color: var(--dim); }
     .rules summary { cursor: pointer; color: var(--text); }
   </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="./ranking-layout.css">
+<script defer src="/shared/shared-ui/choice-navigation.js"></script>
 </head>
 <body>
 <main>
@@ -64,16 +67,17 @@
     <a class="back" id="back" href="/">返回</a>
   </header>
 
-  <section class="card" id="me" aria-live="polite"><p class="muted">正在读取你的等级……</p></section>
-
-  <section class="card" id="chains" aria-live="polite"><p class="muted">正在读取任务链……</p></section>
-
-  <section class="card">
-    <div class="tabs" role="tablist" id="tabs" aria-label="选择排行榜"></div>
+  <section class="card ranking-board">
+    <div class="tabs" role="tablist" data-choice-navigation="tabs" id="tabs" aria-label="选择排行榜"></div>
     <div class="board-head"><h2 id="board-title">排行榜</h2><span class="muted" id="board-metric"></span></div>
     <ol class="rows" id="rows"><li class="empty">加载中……</li></ol>
     <p class="muted" id="mine"></p>
   </section>
+  <aside class="ranking-sections">
+
+  <section class="card" id="me" aria-live="polite"><p class="muted">正在读取你的等级……</p></section>
+
+  <section class="card" id="chains" aria-live="polite"><p class="muted">正在读取任务链……</p></section>
 
   <details class="card rules">
     <summary>积分怎么来</summary>
@@ -84,6 +88,7 @@
     <p>访客可以照常游玩，但只有登录会馆账号后，成绩才会上榜。</p>
     <p>排行榜是荣誉 / 娱乐榜：成绩由各玩法在浏览器里结算后上报，服务器只做合理性检查，不能证明对局真实。个人最佳一天内上升过多时会先进入复核，确认后再上榜；上报过于频繁会被暂时拒绝。</p>
   </details>
+  </aside>
 </main>
 <script type="module">
   import { fetchBoards, fetchLeaderboard, fetchMyProgress, fetchChains, claimChain } from '/shared/shared-session/progress.js';
@@ -163,7 +168,11 @@
 
   async function loadBoard(board) {
     current = board;
-    for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.dataset.board === board));
+    for (const b of $('tabs').children) {
+      const selected = b.dataset.board === board;
+      b.setAttribute('aria-selected',String(selected));
+      b.tabIndex = selected ? 0 : -1;
+    }
     history.replaceState(null, '', '?board=' + encodeURIComponent(board));
     $('rows').innerHTML = '<li class="empty">加载中……</li>';
     $('mine').textContent = '';

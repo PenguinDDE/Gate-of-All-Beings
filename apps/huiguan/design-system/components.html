@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout component-manual manual-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -73,9 +73,12 @@
     .code pre{padding-top:46px;}
   }
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="manual-layout.css">
 </head>
 <body class="qc-body">
 <div class="wrap">
+  <header class="manual-index">
   <p class="crumb"><a href="./">设计系统</a> / 游戏界面组件库</p>
   <h1>lxh-ui · 游戏界面组件库</h1>
   <p class="lede">众生之门、各游戏模块和会馆页面共用的游戏画面组件：HUD、面板、气泡、按钮、输入框、加载与出错。乳白圆角卡、赭金与灰绿双色按钮、深橄榄 HUD，配手写体。本页所有示例都由真实的 <code>lxh-ui.css</code> / <code>lxh-ui.js</code> 渲染，改源码后刷新就能看到。</p>
@@ -92,6 +95,7 @@
     <a href="#feedback">加载与出错</a><a href="#dialog">确认框</a><a href="#hud">HUD</a><a href="#panels">面板</a>
     <a href="#social">社交</a><a href="#data">数值</a><a href="#select">选择</a><a href="#icons">图标</a><a href="#rules">规则</a>
   </nav>
+  </header>
 
   <section id="start">
     <h2 class="qc-h2">接入</h2>
@@ -280,6 +284,36 @@ LXHUI.avaframe({ gold: true, avatar: url, onEdit: () =&gt; pickAvatar() });</pre
 
 <script>
 (function () {
+  function bindContents(toc) {
+    if (!toc) return;
+    const sections = [...toc.querySelectorAll('a[href^="#"]')].map(link =>
+      [link,document.getElementById(decodeURIComponent(link.hash.slice(1)))]).filter(pair => pair[1]);
+    if (!sections.length) return;
+    let queued = false;
+    const sync = () => {
+      queued = false;
+      const navBottom = document.querySelector('#qc-nav')?.getBoundingClientRect().bottom || 0;
+      const anchorOffset = parseFloat(getComputedStyle(sections[0][1]).scrollMarginTop) || 0;
+      const threshold = Math.max(48,navBottom + 12,anchorOffset + 2);
+      let active = sections[0][0];
+      for (const [link, section] of sections)
+        if (section.getBoundingClientRect().top <= threshold) active = link;
+      if (scrollY > 0 && Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1)
+        active = sections[sections.length-1][0];
+      for (const [link] of sections) {
+        if (link === active) link.setAttribute('aria-current','location');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(sync); } };
+    addEventListener('scroll',schedule,{passive:true});
+    addEventListener('resize',schedule);
+    addEventListener('hashchange',schedule);
+    document.fonts?.ready.then(schedule);
+    sync();
+  }
+
+  bindContents(document.querySelector('.toc'));
   var U = window.LXHUI;
   var AVA = '/design-system/ui/lxh/ai-avatars/';
   var BASE5 = ['beast-heicat','beast-fox','beast-rabbit','beast-dog','divine-phoenix'];
@@ -444,6 +478,6 @@ LXHUI.avaframe({ gold: true, avatar: url, onEdit: () =&gt; pickAvatar() });</pre
   });
 })();
 </script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 </body>
 </html>

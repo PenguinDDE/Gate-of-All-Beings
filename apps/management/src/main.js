@@ -16,6 +16,8 @@ import { UIManager } from './ui/uiManager.js';
 import { openSave, readLocalSave, sameOwner, saveGame } from './systems/saveGame.js';
 import { restoreSession, currentUser } from './systems/account.js';
 import { getCurrentTheme, applyThemeToDom } from './core/theme.js';
+import '../../../packages/shared-ui/site-layout.css';
+import '../board-layout.css';
 
 // 启动即应用持久化主题（首帧兜底用 styles.css :root 默认，此处覆盖为真实主题）
 applyThemeToDom(getCurrentTheme());

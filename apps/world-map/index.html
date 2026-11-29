@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="light" class="site-layout world-atlas">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -17,7 +17,8 @@
       }catch(e){}})();
     </script>
     <script src="/shared/shared-ui/theme.js?v=20261027z"></script>
-  </head>
+  <script defer src="/shared/shared-ui/choice-navigation.js"></script>
+</head>
   <body>
     <main class="observatory" id="app">
       <header class="masthead hud" data-ui>
@@ -37,13 +38,9 @@
         <div class="node-tooltip hud" id="node-tooltip" role="status" aria-live="polite"></div>
         <div class="vignette" aria-hidden="true"></div>
 
-        <div class="viewport-controls hud" data-ui aria-label="地图视角控制">
-          <button id="zoom-in" type="button" aria-label="放大地图">＋</button>
-          <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
-          <button id="reset-view" type="button">RESET</button>
-        </div>
 
-        <aside class="city-panel hud" id="city-panel" data-ui aria-live="polite"></aside>
+
+
         <div class="author-tools hud" data-ui>
           <span id="author-position"></span>
         </div>
@@ -53,8 +50,14 @@
         </div>
         <div class="author-toast hud" id="author-toast" data-ui aria-live="polite"></div>
       </section>
+      <div class="viewport-controls hud" data-ui aria-label="地图视角控制">
+          <button id="zoom-in" type="button" aria-label="放大地图">＋</button>
+          <button id="zoom-out" type="button" aria-label="缩小地图">−</button>
+          <button id="reset-view" type="button">RESET</button>
+        </div>
+      <aside class="city-panel hud" id="city-panel" data-ui aria-live="polite"></aside>
 
-      <nav class="node-rail hud" id="node-rail" data-ui aria-label="节点索引"></nav>
+      <nav class="node-rail hud" id="node-rail" data-choice-navigation="tabs" data-ui aria-label="节点索引"></nav>
       <footer class="footer">
         <span class="footer-status"><i class="ready-lamp" aria-hidden="true"></i><span id="viewport-status">AZ 000.0° · ZOOM 100%</span><span id="cursor-status">X — · Y —</span></span>
         <span class="footer-note">8 NAMED · 58 UNNAMED · MANUAL EDITOR READY</span>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout pigment-library manual-theme">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,27 +24,32 @@
   .sw .t small{display:block;color:var(--qc-dim);font-size:10px;}
   #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--qc-text);color:#fff;padding:8px 18px;border-radius:999px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="manual-layout.css">
+<script defer src="/shared/shared-ui/choice-navigation.js"></script>
 </head>
 <body class="qc-body">
 <div class="wrap">
+  <header class="pigment-index">
   <h1>中国古色 · 五行色库</h1>
   <p class="sub">西木会馆设计系统 · 479+ 种传统色，按金木水火土归类 · 点击色块复制 HEX</p>
   <div class="bar">
     <input class="qc-input" id="q" placeholder="搜色名 / HEX…" oninput="render()">
-    <button class="el-tab on" data-el="" onclick="setEl('',this)">全部</button>
-    <button class="el-tab" data-el="金" onclick="setEl('金',this)">金</button>
-    <button class="el-tab" data-el="木" onclick="setEl('木',this)">木</button>
-    <button class="el-tab" data-el="水" onclick="setEl('水',this)">水</button>
-    <button class="el-tab" data-el="火" onclick="setEl('火',this)">火</button>
-    <button class="el-tab" data-el="土" onclick="setEl('土',this)">土</button>
+    <button class="el-tab on" aria-pressed="true" data-el="" onclick="setEl('',this)">全部</button>
+    <button class="el-tab" aria-pressed="false" data-el="金" onclick="setEl('金',this)">金</button>
+    <button class="el-tab" aria-pressed="false" data-el="木" onclick="setEl('木',this)">木</button>
+    <button class="el-tab" aria-pressed="false" data-el="水" onclick="setEl('水',this)">水</button>
+    <button class="el-tab" aria-pressed="false" data-el="火" onclick="setEl('火',this)">火</button>
+    <button class="el-tab" aria-pressed="false" data-el="土" onclick="setEl('土',this)">土</button>
   </div>
+  </header>
   <div id="box"></div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-atomic="true"></div>
 <script src="ancient-colors.js"></script>
 <script>
 let curEl='';
-function setEl(el,btn){ curEl=el; document.querySelectorAll('.el-tab').forEach(b=>b.classList.toggle('on',b===btn)); render(); }
+function setEl(el,btn){ curEl=el; document.querySelectorAll('.el-tab').forEach(b=>{ b.classList.toggle('on',b===btn); b.setAttribute('aria-pressed',String(b===btn)); }); render(); }
 function render(){
   const q=(document.getElementById('q').value||'').trim().toLowerCase();
   const A=window.ANCIENT_COLORS||{};
@@ -53,8 +58,8 @@ function render(){
   els.forEach(el=>{
     const list=(A[el]||[]).filter(c=>!q||c.n.toLowerCase().includes(q)||c.h.toLowerCase().includes(q));
     if(!list.length) return;
-    html+=`<div class="el-sec"><div class="el-title">${el} · ${list.length} 色</div><div class="grid">`+
-      list.map(c=>`<div class="sw" onclick="copy('${c.h}','${c.n}')"><div class="c" style="background:${c.h}"></div><div class="t">${c.n}<small>${c.h}</small></div></div>`).join('')+
+    html+=`<div class="el-sec"><div class="el-title">${el} · ${list.length} 色</div><div class="grid" data-choice-navigation="grid">`+
+      list.map((c,index)=>`<button type="button" class="sw" tabindex="${index === 0 ? 0 : -1}" onclick="copy('${c.h}','${c.n}')"><span class="c" style="background:${c.h}"></span><span class="t">${c.n}<small>${c.h}</small></span></button>`).join('')+
       `</div></div>`;
   });
   document.getElementById('box').innerHTML=html||'<p style="color:var(--qc-dim)">没有匹配的颜色。</p>';

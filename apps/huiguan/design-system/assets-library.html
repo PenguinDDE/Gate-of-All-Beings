@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout asset-library archive-theme">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -55,13 +55,23 @@
   .lxhshow .pane{background:#20261c;border-radius:12px;padding:16px;}
   .lxhshow .pane h3{margin:0 0 12px;font-size:13px;color:#f2ead6;letter-spacing:2px;font-weight:normal;}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="manual-layout.css">
+<script defer src="/shared/shared-ui/choice-navigation.js"></script>
 </head>
 <body class="qc-body">
 <div class="wrap">
+  <section class="library-layout">
+  <header class="library-intro">
   <h1>素材库 · Asset Library</h1>
+  <div class="source-notes">
   <p class="sub">《罗小黑战记》世界观库统一素材出口 · 角色与图片走 <code class="url">/api/official/*</code>，游戏端通过 <code class="url">lxh-assets.js</code> 复用，勿再复制图片到各游戏目录 · <a href="index.html" style="color:var(--qc-accent)">← 设计系统</a> · <a href="components.html" style="color:var(--qc-accent)">游戏界面组件库 lxh-ui →</a></p>
+  <p class="sub" style="margin:-8px 0 16px;">数据口径与 <a href="/gallery.html" style="color:var(--qc-accent)">角色画廊</a> 一致：<code class="url">/api/official/characters</code> · 未合并角色全量 · 每页 30 条分页 · 点击卡片查看该角色全部素材</p>
+  </div>
+  </header>
+  <div class="library-entries">
   <div class="toolbar">
-    <input id="kw" type="search" placeholder="搜索角色名 / 别名…">
+    <input data-clear-search id="kw" type="search" placeholder="搜索角色名 / 别名…">
     <select id="cat">
       <option value="0-8">全部分类 · 设定完备度</option>
       <option value="1-3">设定少 1-3</option>
@@ -70,13 +80,14 @@
     </select>
     <span id="stat" style="color:var(--qc-dim);font-size:12px;"></span>
   </div>
-  <p class="sub" style="margin:-8px 0 16px;">数据口径与 <a href="/gallery.html" style="color:var(--qc-accent)">角色画廊</a> 一致：<code class="url">/api/official/characters</code> · 未合并角色全量 · 每页 30 条分页 · 点击卡片查看该角色全部素材</p>
   <div id="grid" class="grid"></div>
   <button id="more" class="more" type="button" style="display:none">加载更多</button>
+  </div>
+  </section>
 
   <h2 class="sec">种族头像 · ComfyUI 官方剪纸风</h2>
   <p class="sub">Z-Image-Turbo 按官方种族网格画风（无描边 / 低饱和莫兰迪）批量生成 23 张 · 存放 <code class="url">ui/lxh/avatars/</code> · 点击卡片复制 URL</p>
-  <div id="avaGrid" class="avagrid"></div>
+  <div id="avaGrid" class="avagrid" data-choice-navigation="grid"></div>
 
   <h2 class="sec">LXH UI 组件 · lxh-ui 组件库</h2>
   <p class="sub"><code class="url">ui/lxh-ui.css</code> + <code class="url">ui/lxh-ui.js</code>（window.LXHUI）· 这里只展示接入素材库头像后的效果。全部组件、状态、token 和可复制用法见 <a href="components.html" style="color:var(--qc-accent)">游戏界面组件库 →</a></p>
@@ -234,8 +245,8 @@ const AVA_KEYS = ['beast-heicat','beast-fox','beast-rabbit','beast-dog',
   'frog-treefrog','frog-bullfrog','frog-dartfrog','frog-toad',
   'divine-phoenix','divine-dragon','divine-qilin'];
 const AVA_BASE = BASE + '/design-system/ui/lxh/avatars/';
-document.getElementById('avaGrid').innerHTML = AVA_KEYS.map(k =>
-  `<div class="avacard" onclick="copyURL('${AVA_BASE}${k}.png?v=20261027z')"><img data-original-image src="${AVA_BASE}${k}.png?v=20261027z" loading="lazy" decoding="async" onerror="imgFail(this)"><div class="nm">${k}</div></div>`).join('');
+document.getElementById('avaGrid').innerHTML = AVA_KEYS.map((k,index) =>
+  `<button type="button" class="avacard" tabindex="${index === 0 ? 0 : -1}" onclick="copyURL('${AVA_BASE}${k}.png?v=20261027z')"><img alt="" data-original-image src="${AVA_BASE}${k}.png?v=20261027z" loading="lazy" decoding="async" onerror="imgFail(this)"><span class="nm">${k}</span></button>`).join('');
 
 // ---- lxh-ui 组件精选 ----
 window.addEventListener('load', function () {

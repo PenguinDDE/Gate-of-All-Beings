@@ -1,0 +1,83 @@
+.aeon-game .mode-cards {
+  gap: 36px;
+}
+
+.aeon-game .mode-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 24px 28px;
+  text-align: left;
+  background: #191f2a;
+}
+
+.aeon-game .mode-title {
+  font-size: 25px;
+}
+
+.aeon-game .mode-desc {
+  line-height: 1.7;
+}
+
+.aeon-game .start-logo {
+  letter-spacing: .12em;
+  text-shadow: none;
+}
+
+@media (min-width:900px) {
+  .aeon-game #start-screen .start-inner {
+    display: grid;
+    grid-template-columns: minmax(240px,1fr) minmax(0,1.2fr);
+    gap: 8px 48px;
+    width: 85%;
+    max-width: 1180px;
+    text-align: left;
+    align-items: start;
+  }
+
+  .aeon-game .start-logo {
+    font-size: clamp(64px,8vw,114px);
+    line-height: 1;
+    margin: 0;
+  }
+
+  .aeon-game .start-tag {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .aeon-game .mode-cards {
+    grid-column: 2;
+    grid-row: 1/span 3;
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .aeon-game .mode-card {
+    display: grid;
+    grid-template-columns: 50px 1fr;
+    gap: 3px 12px;
+  }
+
+  .aeon-game .mode-card>*:not(.mode-ico) {
+    grid-column: 2;
+  }
+
+  .aeon-game .start-foot {
+    grid-column: 1;
+    font-size: 14px;
+  }
+
+}
+.aeon-game #start-screen .start-logo {
+  font-weight: 700;
+  letter-spacing: .035em;
+  color: #e6e5de;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+.aeon-game #start-screen .mode-card {
+  padding: 18px 20px;
+  min-height: 76px;
+}

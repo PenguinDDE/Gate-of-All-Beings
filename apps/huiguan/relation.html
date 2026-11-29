@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout relationship-map archive-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -24,9 +24,12 @@ h1{font-size:22px;letter-spacing:3px;margin-bottom:4px}
 .tip{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.7}
 .loading{text-align:center;padding:60px;color:var(--dim)}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="character-layout.css">
 </head>
 <body>
 <div class="wrap">
+  <aside class="graph-tools">
   <a class="back" href="gallery.html">← 返回角色画廊</a>
   <h1>人物关系图</h1>
   <p class="subtitle">罗小黑战记 · 官方角色关系网络 · 拖拽节点 / 滚轮缩放 / 点击节点查看角色</p>
@@ -34,11 +37,12 @@ h1{font-size:22px;letter-spacing:3px;margin-bottom:4px}
     <input class="search" id="search" placeholder="搜索角色并高亮其关系…" oninput="focusChar(this.value)">
     <span class="stat" id="stat"></span>
   </div>
-  <div id="chart"><div class="loading">加载关系中…</div></div>
   <div class="tip">颜色按物种类别区分：人类（金）/ 妖精（绿）/ 动物（棕）/ 同人角色（紫色虚线框）/ 非角色（灰色方形）。拥有神/仙身份的节点叠加标识：「神·」「仙·」标签前缀，神为菱形、仙为三角。连线标注关系（师徒 / 同门 / 亲友 / 敌对 等）。点击节点跳转到该角色详情页；搜索可高亮某角色及其直接关系。</div>
+  </aside>
+  <div id="chart"><div class="loading">加载关系中…</div></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script>
 let chart=null, nodes=[], edges=[], byName={};
 const CAT_COLOR={'人类':'#d4a840','妖精':'#5a9e8f','动物':'#c08050','神':'#e0b63a','同人角色':'#8a7fb5','非角色':'#9a9a9a'};

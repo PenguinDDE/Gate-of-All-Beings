@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout module-shell">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -45,9 +45,11 @@
   @media (prefers-reduced-motion: reduce) { .module-state[role="status"]::before { animation: none; } }
   @media (max-width: 640px) { .shell-topbar a { padding: 0 9px; font-size: 13px; } .shell-topbar a.active::after { left: 9px; right: 9px; } }
 </style>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script src="/shared/shared-ui/landscape-hint.js?v=20261110a" defer></script>
 <script defer src="/shared/shared-ui/server-recovery.js"></script>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="/shared/shared-ui/module-layout.css">
 </head>
 <body>
 <header class="shell-topbar" id="iridescently-shell-chrome" aria-label="众生之门模块">
@@ -308,6 +310,11 @@ function render() {
   if (activeMount) { releaseMount(activeMount); activeMount = null; }
   setBase(BASE_PATH);
   const r = route();
+  const embeddedLayouts = { management:'management-board', ecology:'ecology-editor', juling:'juling-game', slay:'rebirth-game', aeon:'aeon-game' };
+  for (const [key, cssClass] of Object.entries(embeddedLayouts)) {
+    const selected = r.name === 'module' && r.key === key && portal.links.some(link => link.key === key && link.embed);
+    document.documentElement.classList.toggle(cssClass, selected);
+  }
   // 横屏提示跟随当前路由：离开玩法页立刻撤销，避免遮住竖屏可用的页面。
   if (window.IridescentlyLandscape) {
     const landscape = r.name === 'module' && LANDSCAPE_MODULES.has(r.key);

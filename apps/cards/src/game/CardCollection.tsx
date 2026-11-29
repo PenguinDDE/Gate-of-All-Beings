@@ -10,11 +10,14 @@ import {downloadJSON} from './storage';
 import './card-admin.css';
 
 export function CardCollection({service,individuals,renderCard}:{service:CardBalanceService;individuals:EcoIndividual[];renderCard:(card:Card,open:()=>void)=>ReactNode}){
+  const [showConfig,setShowConfig]=useState(false);
   const [search,setSearch]=useState(''),[owner,setOwner]=useState('全部'),[selected,setSelected]=useState<string|null>(null),[notice,setNotice]=useState('');
   const cards=Object.values(CARDS).filter(c=>!c.id.startsWith('rebirth:')&&(owner==='全部'||(c.owner==='all'?'通用':HEROES[c.owner].name)===owner)&&`${c.name} ${c.id} ${c.text}`.toLowerCase().includes(search.toLowerCase()));
   const card=selected?CARDS[selected]:undefined,individual=individuals.find(i=>i.id===selected);
   return <section className="card-library"><div className="section-heading"><div><span className="eyebrow">SPIRIT CARD COLLECTION</span><h1>灵卡图鉴</h1><p className="subtle">收录 {Object.keys(CARDS).length} 张灵卡 · 点击卡牌查看效果、调整数值。</p></div><button className="secondary" onClick={()=>void service.reload()} disabled={service.busy}>重新加载配置</button></div>
-    <div className="balance-status"><span role="status">{service.busy?'正在连接数值后台…':service.error||`数值配置已连接 · 版本 ${service.snapshot?.revision??0} · ${Object.keys(service.snapshot?.overrides||{}).length} 张已调整`}</span><span>{service.snapshot?.editable?'本机可编辑':'只读模式 · 本机打开后可调整'}</span>{service.snapshot?.backup&&<button className="text-button" onClick={()=>downloadJSON(service.snapshot!.backup,'card-balance-export.json')}>导出数值备份</button>}</div>
+    <button type="button" className="collection-config-toggle" aria-controls="collection-balance-status"
+      aria-expanded={showConfig} onClick={()=>setShowConfig(open=>!open)}>配置详情</button>
+    <div className="balance-status" id="collection-balance-status" hidden={!showConfig}><span role="status">{service.busy?'正在连接数值后台…':service.error||`数值配置已连接 · 版本 ${service.snapshot?.revision??0} · ${Object.keys(service.snapshot?.overrides||{}).length} 张已调整`}</span><span>{service.snapshot?.editable?'本机可编辑':'只读模式 · 本机打开后可调整'}</span>{service.snapshot?.backup&&<button className="text-button" onClick={()=>downloadJSON(service.snapshot!.backup,'card-balance-export.json')}>导出数值备份</button>}</div>
     {notice&&<p className="admin-notice" role="status">{notice}</p>}
     <div className="card-search"><label>搜索灵卡<input type="search" placeholder="名称、效果或编号" value={search} onChange={e=>setSearch(e.target.value)}/></label><label>适用同行者<select value={owner} onChange={e=>setOwner(e.target.value)}>{['全部','罗小黑','无限','风息','通用'].map(x=><option key={x}>{x}</option>)}</select></label><span>显示 {cards.length} 张</span></div>
     <div className="collection-grid">{cards.map(c=><div key={c.id} className="collection-entry">{renderCard(c,()=>{setSelected(c.id);setNotice('');})}{service.snapshot?.overrides[c.id]&&<span className="adjusted-badge">已调整</span>}</div>)}</div>
