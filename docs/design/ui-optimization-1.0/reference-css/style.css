@@ -1,0 +1,302 @@
+/* 门庭与旅途：以原场景的山色和题字为基准。 */
+html[data-desk-family=journal]{
+  --sheet:#f6f4ea;--leaf:#e5e8d7;--ink:#24382e;--copy:#49594c;--binding:#263f34;
+  --ds-paper:var(--sheet);--ds-ink:var(--ink);--ds-muted:var(--copy);--ds-current:#334e3d;
+}
+html[data-desk-family=journal][data-theme=dark]{
+  --sheet:#262e29;--leaf:#364239;--ink:#f6f2e8;--copy:#d2dbce;--ds-current:#bfcec0;--ds-on:#1b2c23;
+}
+[data-desk-family=journal] .game-main .feature-guide summary{line-height:1.6}
+[data-desk-family=journal] .section-heading .eyebrow,[data-desk=home] .mode-hall__eyebrow{font:600 12px/1.5 var(--ds-ui);letter-spacing:.10em;color:var(--copy)}
+[data-desk-family=journal] .collection-grid{row-gap:26px;column-gap:16px}
+[data-desk=collection] .card-library .card-search{margin-block:20px 14px}
+[data-desk=collection] .card-library .balance-status{font-variant-numeric:tabular-nums}
+:is([data-desk=world],[data-desk=journey]) .guide-grid>article p{font-size:15px;line-height:1.85;max-width:38em}
+:is([data-desk=journal],[data-desk=hall]) .resource-bar{gap:12px 30px}
+:is([data-desk=journal],[data-desk=hall]) .resource-bar b{font:600 24px/1.15 var(--book);font-variant-numeric:tabular-nums}
+@media(min-width:1000px){
+  [data-desk-family=journal] .zszm-game>.game-header{padding-top:36px}
+  [data-desk-family=journal] .zszm-game .game-header nav{gap:6px}
+  [data-desk-family=journal] .zszm-game .game-header nav button.active{background:#e9efdd;color:#243a2c}
+  [data-desk=home] .mode-hall__heading h1{letter-spacing:.005em}
+  [data-desk=home] .mode-hall__row--feature .game-card{background:#e3e7d4;min-height:355px}
+  [data-desk=home] .mode-hall__row--feature .game-card .game-card__body{background:#e3e7d4;color:#263f31}
+  [data-desk=home] .mode-hall__row--feature .game-card .game-card__body :is(small,strong,.game-card__desc){color:#243c30;text-shadow:none}
+  [data-desk=home] .mode-hall__row--feature .game-card .game-card__body .game-card__points em{color:#445b49}
+  [data-desk=home] .mode-hall__row--feature .game-card .game-card__body>b{background:#2b4737;color:#fffdf4}
+  [data-desk=home] .mode-hall__row--feature .game-card:hover .game-card__body>b{background:#182e24}
+  :is([data-desk=journal],[data-desk=hall]) .hall-actions{padding:clamp(18px,2.5vw,36px);align-items:flex-start}
+  :is([data-desk=world],[data-desk=journey]) .world-guide .guide-grid>article{grid-template-columns:minmax(125px,.68fr) minmax(0,2fr);padding-block:22px}
+  :is([data-desk=world],[data-desk=journey]) .world-guide .guide-grid h3{font:600 clamp(22px,2vw,32px)/1.22 var(--writing);margin:0}
+}
+@media(min-width:1240px){
+  [data-desk=home] .mode-hall__row--feature .game-card .game-card__body{
+    width:40%;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto;
+    align-content:center;align-items:start;justify-content:start;gap:12px 23px;padding:32px clamp(22px,2.2vw,35px);
+  }
+  [data-desk=home] .mode-hall__row--feature .game-card__scene{width:60%}
+  [data-desk=home] .mode-hall__row--feature .game-card .game-card__body>strong{
+    grid-column:1;grid-row:1/4;writing-mode:vertical-rl;align-self:center;white-space:nowrap;
+    font:600 clamp(44px,3.8vw,63px)/1.06 var(--writing);letter-spacing:.07em;
+  }
+  [data-desk=home] .mode-hall__row--feature .game-card__body>small{grid-column:2;grid-row:1}
+  [data-desk=home] .mode-hall__row--feature .game-card__more{grid-column:2;grid-row:2;min-width:0}
+  [data-desk=home] .mode-hall__row--feature .game-card__body>b{grid-column:2;grid-row:3}
+}
+
+/* 会馆档案：同册索引用印泥色，图版和原画保留自身颜色。 */
+html:is([data-desk=p02],[data-desk=p15],[data-desk=p17],[data-desk=p18],[data-desk=p22],[data-desk=p26],[data-desk=p27],[data-desk=p39]){
+  --archive-accent:#783e38;--archive-sheet:#f7f3eb;--archive-mount:#e8e1d7;
+  --sheet:var(--archive-sheet);--leaf:var(--archive-mount);--ink:#302e2a;--copy:#58524b;
+  --ds-paper:var(--sheet);--ds-ink:var(--ink);--ds-muted:var(--copy);--ds-wash:var(--leaf);--ds-current:var(--archive-accent);--ds-on:#fffaf1;
+}
+html:is([data-desk=p02],[data-desk=p15],[data-desk=p17],[data-desk=p18],[data-desk=p22],[data-desk=p26],[data-desk=p27],[data-desk=p39])[data-theme=dark]{
+  --archive-accent:#dec2b6;--archive-sheet:#292723;--archive-mount:#38332e;--ink:#f6efe5;--copy:#d7cbc0;--ds-on:#271d18;
+}
+[data-desk=p15] .archive-intro [data-archive-volume] .qc-tabs a.qc-tab.is-active,
+[data-desk=p17] .wrap .qc-tabs .qc-tab.is-active{background:var(--archive-accent);color:var(--ds-on);border-radius:2px}
+[data-desk=p15] .volume-search .toolbar .fbtn.active{background:var(--archive-accent);color:var(--ds-on)}
+[data-desk=p15] .archive-entries .card-meta{font-size:14px;line-height:1.6;color:var(--copy)}
+[data-desk=p15] .archive-related{background:transparent}
+[data-desk=p26] .character-links a,[data-desk=p18] .sticker-index>a,[data-desk=p22] .gazette-title>a{color:var(--archive-accent);text-underline-offset:.2em}
+[data-desk=p26] .wrap .character-text h2{border:0;padding:0;margin:1.2em 0 .55em;font:600 clamp(22px,2.2vw,34px)/1.2 var(--writing);color:var(--ink)}
+[data-desk=p26] .wrap .info-table :is(td,th){padding-block:10px;font-size:14px;line-height:1.55}
+[data-desk=p18] .sticker-part .group{font:600 20px/1.4 var(--writing)}
+[data-desk=p22] .stats .num{font-family:var(--book);color:var(--ink);font-variant-numeric:tabular-nums}
+@media(min-width:900px){
+  [data-desk=p15] .wrap{gap:24px clamp(24px,3vw,54px)}
+  [data-desk=p15] .wrap .archive-intro{padding:18px 0 24px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  [data-desk=p15] .wrap .archive-intro>h1{font:600 clamp(46px,4.7vw,74px)/1.09 var(--writing)!important;color:var(--ink)}
+  [data-desk=p15] .archive-entries #grid{gap:24px 30px}
+  [data-desk=p15] .archive-entries #grid :is(.card,.card:first-child){grid-template-columns:clamp(84px,9.5vw,154px) minmax(0,1fr);gap:18px}
+  [data-desk=p15] .archive-entries #grid .card img.card-img{width:100%;height:clamp(115px,10.5vw,162px);object-fit:contain;background:var(--archive-mount)}
+  [data-desk=p15] .archive-related{padding:0 0 0 12px}
+  [data-desk=p26] .wrap{grid-template-columns:minmax(240px,.88fr) minmax(0,1.5fr);column-gap:clamp(32px,5vw,84px)}
+  [data-desk=p26] .wrap .portrait-plate{padding:clamp(12px,1.5vw,24px);background:var(--archive-mount)}
+  [data-desk=p26] .wrap .hero{padding-block:10px 18px}
+  [data-desk=p26] .wrap .hero h1{font:600 clamp(44px,5.2vw,80px)/1.08 var(--writing)!important}
+  :is([data-desk=p27],[data-desk=p39]) :is(.wrap,body>main){align-content:start;grid-template-columns:minmax(220px,.8fr) minmax(0,1.05fr);padding-top:clamp(50px,11vh,120px)}
+  :is([data-desk=p27],[data-desk=p39]) :is(#content,#loading){background:var(--leaf);padding:clamp(20px,3vw,44px);text-align:start}
+}
+
+/* 同人画廊及作品册：连续的图版及图下签，不压原画。 */
+html:is([data-desk=p16],[data-desk=p34]){--mat:#eeece7;--caption:#393832}
+html:is([data-desk=p16],[data-desk=p34])[data-theme=dark]{--mat:#343530;--caption:#eeeae1}
+[data-desk=p16] .wrap .hero h1,[data-desk=p34] .wrap>h1{letter-spacing:.04em}
+[data-desk=p16] #gridArt .card-body,[data-desk=p34] #artGrid .art-body{padding:12px 0 18px;background:transparent;color:var(--caption)}
+[data-desk=p16] #gridArt .card .card-name{font:600 22px/1.3 var(--writing);color:var(--caption)}
+[data-desk=p16] #gridArt .card-author,[data-desk=p34] #artGrid .art-meta{font:13px/1.6 var(--ds-ui);color:var(--copy)}
+[data-desk=p16] #gridArt .card-figure img,[data-desk=p34] #artGrid img.art-img{object-fit:contain;background:var(--mat)}
+@media(min-width:900px){
+  [data-desk=p16] .wrap .review-fan-works #gridArt,[data-desk=p34] .wrap #artGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(18px,2.5vw,42px);align-items:start}
+  [data-desk=p16] .wrap #gridArt .card:first-child,[data-desk=p34] .wrap #artGrid .art:first-child{grid-column:auto;grid-row:auto}
+  [data-desk=p16] .wrap .review-fan-works #gridArt .card .card-figure,[data-desk=p34] .wrap #artGrid .art .art-img{height:clamp(220px,22vw,365px);width:100%;aspect-ratio:auto;background:var(--mat)}
+  [data-desk=p16] #gridArt .card-figure img{width:100%;height:100%;object-fit:contain}
+  [data-desk=p16] .review-fan-tools{background:transparent;padding:14px 4px}
+  [data-desk=p17] .volume-title h1{max-width:9em;text-wrap:balance}
+}
+
+/* 地图、画廊及场景的操作区贴合各自的绘图区域。 */
+[data-desk=p12] .observatory{--atlas-ink:#29392f;--atlas-paper:#e6e9dc}
+[data-desk=p12] .observatory .masthead h1{color:var(--ink)}
+[data-desk=p12] .observatory .node-rail button.active{background:#33473a;color:#fffdf5}
+[data-desk=p12] .observatory .node-rail button.active :is(span,small){color:inherit}
+[data-desk=p12] .observatory .city-panel>p{font-size:15px;line-height:1.72}
+[data-desk=p12] .observatory .city-panel dl{font-variant-numeric:tabular-nums}
+@media(min-width:1000px) and (min-height:600px){
+  [data-desk=p12] .observatory{--index-width:clamp(225px,20vw,320px)}
+  [data-desk=p12] .observatory .masthead{padding:28px 22px 8px}
+  [data-desk=p12] .observatory .node-rail{top:178px;gap:3px}
+  [data-desk=p12] .observatory .node-rail button{min-height:50px;grid-template-columns:2.5em minmax(0,1fr);padding-inline:12px}
+  [data-desk=p12] .observatory .city-panel{grid-template-columns:minmax(145px,.75fr) minmax(200px,1.35fr) minmax(120px,.65fr);padding:24px 26px}
+  [data-desk=p12] .observatory .city-panel header strong{font:600 clamp(44px,4.8vw,76px)/1.12 var(--writing)}
+}
+[data-desk=p14] .gallery-controls{font-variant-numeric:tabular-nums}
+[data-desk=p14] .gallery-controls .gallery-controls__step{min-width:44px;min-height:44px}
+[data-desk=p14] .plane-label-overlay__index{font-variant-numeric:tabular-nums}
+[data-desk=p19] .graph-tools .toolbar input{min-height:44px}
+[data-desk=p20] .stage .stage-caption{font-size:14px;line-height:1.55}
+[data-desk=p20] .editor-heading h1{font-family:var(--writing)}
+[data-desk=p13] #stage #overlay .dialog{background:#f6f4e9;color:#24413b}
+[data-desk=p13] #dialog-description{font:15px/1.7 var(--ds-ui)}
+[data-desk=p13] #overlay #primary{min-height:44px;background:#294943;color:#fffef4}
+[data-desk=p11] #start-screen .start-logo{font-weight:700;letter-spacing:.035em;color:#e6e5de;background:none;-webkit-text-fill-color:currentColor}
+[data-desk=p11] #start-screen .mode-card{padding:18px 20px;min-height:76px}
+[data-desk=p06] #hud .hud-resources b,[data-desk=p13] #hud b{font-variant-numeric:tabular-nums}
+[data-desk=p07] #ling-space .space-heading{align-items:baseline}
+[data-desk=p07] #ling-space .space-actions button{min-height:44px}
+[data-desk=p09] .Splash .Splash-elementTitle{font-family:var(--writing);font-size:21px}
+[data-desk=p08] #overlayBox .muted{color:#d5d8de;line-height:1.65}
+[data-desk=p10] .spirit-help,[data-desk=p25] .spirit-panel-intro{line-height:1.7}
+[data-desk=p03] .page .content :is(h2,h3){text-wrap:balance}
+[data-desk=p23] .connections .project-credit__role{max-width:40em;line-height:1.7}
+
+/* 工具与工作台：纸面中性，颜色留给要挑选的材料。 */
+[data-desk=p40] .pigment-index .bar .el-tab.on{background:#35382f;color:#fffef8}
+[data-desk=p40] .wrap #box .el-title{font:600 clamp(21px,2.2vw,34px)/1.25 var(--writing);padding:0;margin:0 0 16px;border:0;color:var(--ink)}
+[data-desk=p40] .wrap #box .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,122px),1fr));gap:20px 10px}
+[data-desk=p40] .wrap #box .sw{display:block;min-width:0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;transform:none}
+[data-desk=p40] .wrap #box .sw .c{width:100%;height:clamp(62px,5.8vw,96px);border:0;border-radius:0}
+[data-desk=p40] .wrap #box .sw .t{display:block;background:transparent;text-align:left;color:var(--ink);padding:7px 0 2px;font:600 16px/1.4 var(--book)}
+[data-desk=p40] .wrap #box .sw .t small{display:block;color:var(--copy);font:12px/1.65 Consolas,monospace;letter-spacing:.02em}
+[data-desk=p40] #box .el-sec{margin-bottom:42px}
+:is([data-desk=p35],[data-desk=p40]) :is(.avacard,.sw):focus-visible{outline:3px solid #42573e;outline-offset:2px}
+[data-desk=p35] .wrap>h2.sec{border:0;padding-left:0;color:var(--ink);font:600 clamp(23px,2.5vw,38px)/1.25 var(--writing);margin:1.5em 0 .4em}
+[data-desk=p38] main>header h1{font:600 clamp(30px,3.6vw,55px)/1.2 var(--writing);margin:0}
+[data-desk=p38] main>.ranking-sections{background:var(--leaf)}
+[data-desk=p38] .ranking-sections .tasks li{background:transparent;border:0;line-height:1.6}
+[data-desk=p38] .ranking-board .rows li{padding-block:9px}
+@media(min-width:900px){
+  :is([data-desk=p35],[data-desk=p36],[data-desk=p37],[data-desk=p40]) .wrap .sub{line-height:1.75}
+  [data-desk=p40] .wrap{grid-template-columns:minmax(220px,.68fr) minmax(0,2fr)}
+  [data-desk=p40] .wrap .pigment-index h1{font:600 clamp(29px,2.8vw,45px)/1.2 var(--book)!important;text-wrap:balance;letter-spacing:0}
+  [data-desk=p35] .desk-library .toolbar{padding:14px 0;background:transparent}
+  [data-desk=p35] .desk-library #grid .acard{column-gap:16px}
+  [data-desk=p38] .ranking-board .rows li{min-height:44px}
+}
+@media(max-width:640px){
+  [data-desk=p40] .wrap #box .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:17px 8px}
+  [data-desk=p40] .wrap #box .sw .c{height:58px}
+  [data-desk=p26] .wrap .info-table :is(th,td){overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+  [data-desk=p40] .wrap #box .sw:hover .t,[data-desk=p15] #grid .card:hover .card-name{ text-decoration:underline;text-underline-offset:.19em }
+}
+/* 画面周边的工具与游戏内当前态；不处理画布的像素。 */
+[data-desk=p01] .gate .gate-content{background:#17251e;color:#f4f0de}
+[data-desk=p01] .gate .gate-content .gate-title{color:#f4f0de;line-height:1.1}
+[data-desk=p01] .gate .gate-content .gate-enter{min-height:44px}
+[data-desk=shore] .world-header .world-status__item strong{font-variant-numeric:tabular-nums}
+[data-desk=p06] .paper-panel .panel-heading{padding:12px 14px 8px}
+[data-desk=p06] .paper-panel .panel-tabs{display:flex;align-items:stretch;flex-wrap:wrap;gap:2px}
+[data-desk=p06] .paper-panel .panel-tabs button{min-height:40px;flex:1 1 auto;border:0;color:#424e3d;background:#eeede1}
+[data-desk=p06] .paper-panel .panel-tabs button.active,[data-desk=p06] #hud .speed-btn.active{background:#344936;color:#faf9f1;font-weight:700}
+[data-desk=p06] #build-list .build-item{min-height:45px;align-items:center}
+[data-desk=p06] #build-list .bi-cost{font-variant-numeric:tabular-nums;line-height:1.5}
+[data-desk=p07] #ling-space .space-heading{margin-bottom:14px}
+[data-desk=p07] #ling-space .space-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+[data-desk=p07] #ling-space .space-actions button{width:100%;min-width:0;font-size:13px;white-space:normal}
+[data-desk=p07] #ling-space .space-actions #eco-harvest{grid-column:1/-1;background:#344c3c;color:#fffef6}
+[data-desk=p07] #ling-space :is(select,input[type=range]){max-width:100%}
+[data-desk=p08] #overlayBox{color:#f3f1e7;background:#26332d}
+[data-desk=p08] #overlayBox #diffSlider{accent-color:#c4d4b9}
+[data-desk=p08] #overlayBox button.primary{background:#e4ebda;color:#26332a}
+:is([data-desk=p10],[data-desk=p25]) .spirit-status .review-status-line{max-width:28em;padding:18px 22px;font-size:15px;line-height:1.65}
+[data-desk=p25] .spirit-settings :is(input[type=range],input[type=checkbox]){accent-color:#455e4d}
+[data-desk=p25] .spirit-settings label{font-size:14px;line-height:1.6}
+[data-desk=p14] .gallery-controls{background:#20221f;color:#f6f2e7}
+[data-desk=p23] .connections .history-date{font-variant-numeric:tabular-nums}
+[data-desk=p23] .connections-index a{min-height:36px;display:inline-flex;align-items:center}
+@media(min-width:900px){
+  [data-desk=p01] .gate .gate-content{padding:24px 30px 27px;bottom:10vh;left:6.5vw}
+  [data-desk=p01] .gate-content .gate-title{font-size:clamp(54px,6vw,88px)}
+  :is([data-desk=management],[data-desk=ecosystem]) .game-main .section-heading{margin-bottom:12px}
+  :is([data-desk=management],[data-desk=ecosystem]) .game-main .ecology-summary{padding-block:8px 14px;line-height:1.65}
+  [data-desk=p02] .archive-room .archive-door .door-title{font:600 clamp(24px,2.4vw,36px)/1.2 var(--writing)}
+  [data-desk=p02] .archive-room .archive-door .door-number{font-variant-numeric:tabular-nums}
+  [data-desk=p19] .wrap .graph-tools{padding:12px 6px 20px 0}
+  [data-desk=p19] .graph-tools .toolbar{gap:12px}
+  [data-desk=p19] .graph-tools .stat{font-variant-numeric:tabular-nums;font-size:14px}
+  [data-desk=p20] body>.stage{background:#292c27;padding:clamp(20px,3vw,42px)}
+  [data-desk=p23] .connections>section{margin-block:34px}
+  [data-desk=p23] .connections .connections-section__heading h2{font:600 clamp(26px,2.5vw,40px)/1.22 var(--book)}
+  [data-desk=p36] .wrap .manual-index h1{font:600 clamp(27px,2.2vw,36px)/1.24 var(--book)!important;text-wrap:balance}
+  [data-desk=p37] .wrap section > .note{font-size:14px;line-height:1.75;color:var(--copy)}
+  [data-desk=p40] .pigment-index .bar{gap:6px}
+}
+[data-desk=p06] #app #era-panel{background:#34483c!important;color:#fbfaf0}
+[data-desk=p06] #app #era-panel :is(.era-current,.era-detail,.era-desc,.era-state-cur,b){color:#f4f5e9}
+[data-desk=p06] #app #era-panel .era-tab{color:#f2f5e8;background:transparent;border-color:#879888;opacity:1}
+[data-desk=p06] #app #era-panel .era-tab.active{background:#eef0df;color:#253b2d;font-weight:700}
+[data-desk=p06] #colonist-list .colonist-item{display:grid;grid-template-columns:10px minmax(2em,1fr) auto auto;align-items:center;gap:3px 5px}
+[data-desk=p06] #colonist-list .ci-need{grid-column:2/-1;text-align:left;min-width:0;white-space:normal;font-size:12px}
+[data-desk=p16] .review-fan-tools .co-group .co-copy{display:inline-flex;align-items:center;white-space:nowrap;min-height:36px;margin:3px 4px 3px 0}
+[data-desk=p40] .pigment-index .bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:4px}
+[data-desk=p40] .pigment-index .bar input{grid-column:1/-1;width:100%;min-width:0}
+[data-desk=p40] .pigment-index .bar .el-tab{min-height:44px;padding:4px 5px;font-size:14px}
+@media(max-width:700px){
+  [data-desk=p07] body #ling-space{
+    inset:auto 10px 49px 10px!important;width:calc(100% - 20px)!important;max-width:none;max-height:42dvh;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 12px;
+    box-sizing:border-box;overflow:auto;padding:12px 14px;scroll-padding:10px;
+  }
+  [data-desk=p07] #ling-space :is(.space-heading,#ling-metrics,.space-actions,small,p){grid-column:1/-1;margin:0}
+  [data-desk=p07] #ling-space .space-heading{display:flex;align-items:center;gap:6px}
+  [data-desk=p07] #ling-space #eco-details{margin-left:auto;min-height:40px;padding-inline:8px;white-space:nowrap}
+  [data-desk=p07] #ling-space>label{display:flex;flex-flow:column;align-items:stretch;min-width:0;width:100%;margin:0;gap:3px}
+  [data-desk=p07] #ling-space>label :is(input,select){width:100%;min-width:0;min-height:36px;box-sizing:border-box}
+  [data-desk=p07] #ling-space .space-actions{gap:4px}
+  [data-desk=p07] #ling-space .space-actions button{height:auto;min-height:44px;line-height:1.4}
+  [data-desk=p07] body.show-observations #eco-panel{inset:58px 10px auto 10px;width:auto;max-height:24dvh;overflow:auto;box-sizing:border-box}
+}
+@media(min-width:900px){
+  [data-desk=p07] body.show-observations #eco-panel{inset:70px 16px auto auto;max-height:calc(100dvh - 130px);overflow:auto}
+}
+/* 佳霖设定页自带夜色、角色题名和放映区，保留角色自己的阅读气氛。 */
+[data-desk=p03] body{background:#241f24;color:#ede8de}
+[data-desk=p03] .page{
+  --text:#eee9df;--dim:#cfc4c8;--gold-light:#f1dfd1;--outline:#5e5259;--paper:#43323b;--surface:#2a242a;
+  background:var(--surface);border:0;box-shadow:none;border-radius:0;
+}
+[data-desk=p03] .page .header{background:#41343c;color:#e6dbd9;border:0;letter-spacing:.04em}
+[data-desk=p03] .page .hero{background:transparent;border:0;padding:24px 12px}
+[data-desk=p03] .page .hero h1{font:600 clamp(35px,4.5vw,68px)/1.18 var(--writing);letter-spacing:.04em;color:#f2e7d9}
+[data-desk=p03] .page .hero .sub{font:15px/1.75 var(--ds-ui);letter-spacing:0;color:#d6cbcd}
+[data-desk=p03] .page .hero .tags{justify-content:flex-start;gap:7px 16px}
+[data-desk=p03] .page .hero .tags span{background:transparent;border:0;padding:0;color:#e1b2b0}
+[data-desk=p03] .page .content h2{font:600 clamp(21px,2.15vw,33px)/1.3 var(--writing);border:0;padding:0;margin:1.2em 0 .6em;color:#f0dfd3}
+[data-desk=p03] .page .table-wrapper{border:0;box-shadow:none;border-radius:0}
+[data-desk=p03] .page :is(table,th,td){border:0}
+[data-desk=p03] .page table :is(th,td){padding:10px 12px}
+[data-desk=p03] .page thead th{color:#f5ede2;background:#4b3842}
+[data-desk=p03] .page tbody tr:nth-child(even){background:#352e34}
+[data-desk=p03] .page td.f{background:transparent;color:#e1c3bc}
+[data-desk=p03] .page .ability-card{border:0;border-radius:0;background:#342c32;box-shadow:none}
+[data-desk=p03] .page .ability-card .a-name{color:#e8c8bf}
+[data-desk=p03] .page .reveal{animation:none;opacity:1;transform:none}
+/* 时间线继续支持横向滑动，日期、事件和归属形成稳定的阅读顺序。 */
+[data-desk=p23] .connections #project-history{padding:12px 0 24px;border:0}
+[data-desk=p23] .connections .history-track{scroll-snap-type:x proximity;scroll-padding-inline:4px}
+[data-desk=p23] .connections .history-track li{scroll-snap-align:start;flex-basis:clamp(190px,17vw,270px);padding:18px 22px 0 0}
+[data-desk=p23] .connections .history-track h3{font:600 20px/1.35 var(--book);margin:6px 0}
+[data-desk=p23] .connections .history-track p{font:14px/1.65 var(--ds-ui)}
+[data-desk=p23] .connections .history-date{font:600 14px/1.5 var(--ds-ui)}
+@media(max-width:700px){
+  [data-desk=p03] .page .hero .tags{justify-content:center}
+  [data-desk=p03] .page table :is(th,td){padding:7px}
+}
+/* 灵体的交互提示、服务器入口和场景操作各占一个位置。 */
+[data-desk=p10] .spirit-playground .spirit-arena .spirit-arena-tools{
+  inset:auto 18px 18px auto!important;max-width:126px;display:flex;flex-direction:column;gap:6px;
+}
+[data-desk=p10] .spirit-arena #spirit-help{
+  inset:auto auto 18px 50%;transform:translateX(-50%);width:max-content;
+  max-width:calc(100% - 420px);box-sizing:border-box;color:#faf8ef;background:#303b2fe8;text-align:center;
+}
+[data-desk=p25] body.playing-spirit{background:#e9ebdd}
+[data-desk=p25] .spirit-playground .spirit-panel{background:#f9f7ee;color:#29372e}
+[data-desk=p25] .spirit-panel :is(.spirit-panel-intro,.spirit-account-row,.spirit-field-note){color:#4e594c}
+[data-desk=p25] .spirit-panel .spirit-settings{gap:12px 24px;align-items:start}
+[data-desk=p25] .spirit-settings :is(label,.spirit-account-status){color:#354336}
+[data-desk=p25] .spirit-settings .spirit-range output{font-variant-numeric:tabular-nums;color:#384c3d}
+[data-desk=p25] .spirit-settings :is(#spirit-name-input,#spirit-skin){min-width:0;width:100%;height:44px;background:#e9ebdf;color:#28392c;border:0;border-radius:2px;box-sizing:border-box}
+[data-desk=p25] .spirit-settings .spirit-color-row{display:flex;align-items:center;justify-content:flex-start;gap:18px}
+[data-desk=p25] .spirit-settings .spirit-range input[type=range]{appearance:none;width:100%;height:30px;background:transparent;border:0;margin:0}
+[data-desk=p25] .spirit-range input[type=range]::-webkit-slider-runnable-track{height:5px;background:#8d9b88;border-radius:3px}
+[data-desk=p25] .spirit-range input[type=range]::-webkit-slider-thumb{appearance:none;margin-top:-6px;width:17px;height:17px;border-radius:50%;border:1px solid #f6f5ec;background:#324b39}
+[data-desk=p25] .spirit-range input[type=range]::-moz-range-track{height:5px;background:#8d9b88;border-radius:3px}
+[data-desk=p25] .spirit-range input[type=range]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;border:1px solid #f6f5ec;background:#324b39}
+[data-desk=p25] .spirit-range input[type=range]:disabled{opacity:.48}
+[data-desk=p25] .spirit-settings .spirit-save{background:#344e3b;color:#fffef6;min-height:44px}
+@media(min-width:900px){
+  [data-desk=p25] .spirit-settings label[for=spirit-name-input]{grid-area:2/1}
+  [data-desk=p25] .spirit-settings #spirit-name-input{grid-area:3/1}
+  [data-desk=p25] .spirit-settings label[for=spirit-skin]{grid-area:2/2}
+  [data-desk=p25] .spirit-settings #spirit-skin{grid-area:3/2}
+  [data-desk=p25] .spirit-settings .spirit-color-row{grid-area:4/1/5/-1}
+  [data-desk=p25] .spirit-settings .spirit-draw{grid-column:1/-1}
+}
+@media(max-width:700px){
+  [data-desk=p10] .spirit-arena #spirit-help{inset:auto auto 67px 12px;transform:none;max-width:calc(100% - 150px);text-align:left;line-height:1.5}
+  [data-desk=p10] .spirit-playground .spirit-arena .spirit-arena-tools{inset:auto 10px 14px auto!important}
+}

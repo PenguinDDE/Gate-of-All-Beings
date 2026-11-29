@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI 优化 1.0 · 档案与牌录排版样张</title>
+  <style>
+    :root {
+      --ds-ui: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      --ds-serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+      --archive-accent: #783e38;
+      --archive-mount: #e8e1d7;
+      --review-ink: #26372c;
+      --review-action: #344f3c;
+      --ledger-gutter: clamp(28px, 4vw, 72px);
+    }
+    * { box-sizing: border-box }
+    body { margin: 0; color: #302e2a; background: #f7f3eb; font: 16px/1.65 var(--ds-ui) }
+    main { max-width: 1100px; margin: auto; padding: clamp(18px, 4vw, 54px) }
+    header p { margin: .25rem 0; color: #58524b }
+    h1,h2,h3,p { overflow-wrap: anywhere }
+    h1,h2,h3 { font-family: var(--ds-serif) }
+    header h1 { margin: 0; font-size: clamp(26px, 4vw, 44px) }
+    .sample { margin-block: clamp(2rem, 5vw, 4.5rem) }
+    .sample > h2 { margin-bottom: .8rem; font-size: 1.3rem }
+    .wrap { display: grid; gap: 1rem; align-items: start }
+    .portrait-plate { background: var(--archive-mount); padding: 14px; margin: 0; display: grid; grid-template-columns: repeat(2,1fr); gap: 8px }
+    .portrait-plate span { display: grid; place-items: center; background: #f7f3eb; aspect-ratio: 1.7; color: #58524b }
+    .portrait-plate span:first-child { grid-column: 1/-1; aspect-ratio: 1.6 }
+    .hero h3 { margin: 0; font: 600 clamp(32px,3.2vw,48px)/1.18 var(--ds-serif) }
+    .hero p { color: #58524b; margin: .5rem 0 }
+    .info-table { width: 100%; border-collapse: collapse; text-align: start; font-size: 14px }
+    .info-table th,.info-table td { text-align: start; padding-inline: 8px }
+    .info-table tr:nth-child(even) { background: var(--archive-mount) }
+    .residents article { display: grid }
+    .resident-head strong,.resident-head small { display: block }
+    .residents label { min-width: 0; align-items: center }
+    .residents select,.residents button { font: inherit; min-height: 42px; max-width: 100%; color: var(--review-action) }
+    .residents button { cursor: pointer; border: 0; background: transparent; text-decoration: underline; text-underline-offset: .22em; padding: 4px 0 }
+    button:focus-visible,select:focus-visible { outline: 2px solid var(--review-action); outline-offset: 2px }
+    @media(max-width:899px) { .portrait-plate { max-width: 380px; width: 100% } }
+  </style>
+  <link rel="stylesheet" href="reference-css/round-three-character.css">
+  <link rel="stylesheet" href="reference-css/round-three-journal.css">
+</head>
+<body><main>
+  <header><h1>档案与牌录排版样张</h1><p>图版使用占位。可切换封灵状态或改变窗口宽度，查看文字与操作的对齐。</p></header>
+  <section class="sample" data-desk="p26" aria-label="角色资料排版">
+    <h2>角色资料</h2>
+    <div class="wrap">
+      <figure class="portrait-plate" aria-label="主图与副图位置"><span>主图</span><span>副图</span><span>副图</span></figure>
+      <div class="character-text">
+        <div class="hero"><h3>示例角色</h3><p>主册 · 角色资料</p></div>
+        <section><h2>基本档案</h2><table class="info-table"><tbody>
+          <tr><th scope="row">所属</th><td>会馆</td></tr><tr><th scope="row">住处</th><td>会馆附近的小镇</td></tr>
+          <tr><th scope="row">记录</th><td>较长的字段值会在资料栏内换行。</td></tr>
+        </tbody></table></section>
+      </div>
+    </div>
+  </section>
+  <section class="sample" data-desk="journal" aria-label="众生牌录排版">
+    <h2>众生牌录</h2>
+    <div class="view-journal game-main"><div class="residents" id="residents"></div></div>
+    <template id="resident">
+      <article>
+        <div class="resident-head"><strong></strong><small>默契 12 / 9</small></div>
+        <label>日常安排<select><option>照看灵田</option><option>同行练习</option><option>休息</option></select></label>
+        <button class="wide" type="button"></button>
+      </article>
+    </template>
+  </section>
+</main>
+<script>
+  function displayState(button, sealed) {
+    button.setAttribute('aria-pressed', String(sealed));
+    button.textContent = sealed ? '下一次出行可用「封灵之契」' : '封灵成卡 · 12 灵质';
+  }
+  for (const [index, name] of ['同行者甲','同行者乙','同行者丙'].entries()) {
+    const row = document.querySelector('#resident').content.cloneNode(true);
+    row.querySelector('strong').textContent = name;
+    const button = row.querySelector('button');
+    displayState(button, index === 1);
+    button.addEventListener('click', () => displayState(button, button.getAttribute('aria-pressed') !== 'true'));
+    document.querySelector('#residents').append(row);
+  }
+</script>
+</body></html>

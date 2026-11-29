@@ -1,0 +1,144 @@
+/* 档案目录与专页沿用同一版心；选中栏目只切换内容，不拉伸邻栏。 */
+html[data-desk=p02] #archiveRoom {
+  --archive-desk:#f7f3eb;
+  --archive-field:#fffdf7;
+  --archive-type:#302e29;
+  --archive-sub:#56534b;
+  --archive-edge:#aaa598;
+  --archive-mark:#753e36;
+  --archive-current:#fffaf2;
+  --archive-bed:#eae5d9;
+  background:var(--archive-desk);color:var(--archive-type);
+}
+html[data-desk=p02][data-theme=dark] #archiveRoom {
+  --archive-desk:#292823;--archive-field:#34342e;--archive-type:#f4f0e5;--archive-sub:#d1cabc;
+  --archive-edge:#878579;--archive-mark:#e6b7a6;--archive-current:#32261f;--archive-bed:#3b3a32;
+}
+html[data-desk=p02] body.huiguan-homepage #qc-nav {
+  --qc-fg:var(--review-ink);--qc-fg-soft:var(--review-copy);--qc-nav-paper:var(--archive-sheet);
+  color:var(--review-ink)!important;
+}
+html[data-desk=p02] body #qc-nav :is(a.qc-brand,.qc-brand span,.site-language-toggle,.fan-corner-btn,.cream-corner-btn::before) {
+  color:var(--review-ink)!important;text-shadow:none;
+}
+html[data-desk=p02] body #qc-nav .qc-brand {opacity:1;filter:none}
+html[data-desk=p02] body #qc-nav .qc-brand img {background:#e6e1d4;border-radius:4px;opacity:1;filter:none}
+html[data-desk=p02] body.huiguan-homepage #qc-nav .cream-corner-btn::before {color:var(--review-ink)}
+html[data-desk=p02] #homeFlow #archiveRoom {padding-block:clamp(20px,3vw,44px) 56px}
+[data-desk=p02] #archiveRoom .archive-room-heading {padding:0;margin:0 0 12px}
+[data-desk=p02] #archiveRoom .archive-room-heading :is(h2,p) {color:var(--archive-type)!important}
+[data-desk=p02] #archiveRoom .archive-room-heading p {max-width:48em;font:15px/1.7 var(--ds-ui);color:var(--archive-sub)!important}
+[data-desk=p02] #archiveRoom .archive-room-tools {display:flex;flex-wrap:wrap;align-items:center;justify-content:start;gap:4px 16px;margin:4px 0 17px}
+[data-desk=p02] #archiveRoom .archive-room-tools button {color:var(--archive-sub)!important;font:14px/1.45 var(--ds-ui);min-height:36px}
+[data-desk=p02] #archiveRoom .archive-room-tools button[hidden] {display:none}
+[data-desk=p02] #archiveRoom .archive-door-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:clamp(16px,2.4vw,40px);transition:none}
+[data-desk=p02] #archiveRoom .archive-door-grid .archive-door {
+  position:relative;inset:auto;display:block;width:auto;min-width:0;min-height:0;margin:0;padding:0;
+  background:none;border:0;box-shadow:none;opacity:1;transition:none;transform:none;overflow:visible;
+}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-focus] .archive-door {opacity:1}
+[data-desk=p02] #archiveRoom .archive-door-grid .door-main {
+  display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;
+  align-items:baseline;justify-content:start;gap:3px 8px;width:100%;min-height:46px!important;
+  height:auto!important;padding:2px 0 12px;margin:0;writing-mode:horizontal-tb!important;transition:none;transform:none;
+}
+[data-desk=p02] #archiveRoom .archive-door .door-main .door-title {grid-area:1/2;font:600 clamp(21px,1.7vw,28px)/1.25 var(--writing);letter-spacing:0}
+[data-desk=p02] #archiveRoom .door-main .door-number {grid-area:1/1;font:600 12px/1.5 var(--ds-ui)}
+[data-desk=p02] #archiveRoom .door-main .door-english {grid-area:2/2;display:block;white-space:normal;letter-spacing:.02em;font:12px/1.4 var(--ds-ui)}
+[data-desk=p02] #archiveRoom .door-main .door-arrow {grid-area:1/3;display:block;position:static;transform:none}
+[data-desk=p02] #archiveRoom .door-head {align-items:start}
+[data-desk=p02] #archiveRoom .door-sub {align-self:start;margin:0 0 0 8px}
+[data-desk=p02] #archiveRoom .door-sub-spine {min-height:52px;box-shadow:none}
+[data-desk=p02] #archiveRoom .archive-body {transition:none;transform:none}
+[data-desk=p02] #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;
+}
+[data-desk=p02] #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid > :nth-child(n+7) {display:none}
+[data-desk=p02] #archiveRoom .archive-door-grid:not([data-selected]) .home-character figure {
+  height:clamp(74px,7.5vw,106px);border:0;background:var(--archive-bed);
+}
+[data-desk=p02] #archiveRoom .home-character :is(img,figure) {transition:none}
+[data-desk=p02] #archiveRoom .home-character:is(:hover,:focus) img {transform:none}
+[data-desk=p02] #archiveRoom .archive-door-grid .registration-preview {
+  max-width:100%;min-height:0;background:var(--archive-bed);color:var(--archive-type);
+}
+[data-desk=p02] #archiveRoom .registration-preview :is(p,span) {color:var(--archive-type)}
+[data-desk=p02] #archiveRoom .registration-preview button {justify-self:start;align-self:start;margin:6px 0 0;padding:7px 14px;min-height:42px;border:0;border-radius:4px;background:var(--archive-mark);color:var(--archive-current);font:600 15px/1.4 var(--ds-ui);cursor:pointer}
+[data-desk=p02] #archiveRoom .archive-links {gap:4px 12px}
+[data-desk=p02] #archiveRoom :is(.archive-links a,.archive-links button,.registration-poster,.archive-more) {color:var(--archive-mark);font:14px/1.55 var(--ds-ui);text-underline-offset:.22em}
+[data-desk=p02] #archiveRoom :is(.archive-search input,.archive-search input::placeholder,.archive-note,.my-character-prompt p,.fan-public-heading) {color:var(--archive-sub)}
+[data-desk=p02] #archiveRoom :is(.my-character-prompt h3,.my-character-prompt strong,.character-name) {color:var(--archive-type)}
+[data-desk=p02] #archiveRoom .my-character-prompt {background:var(--archive-bed);padding:12px 14px}
+[data-desk=p02] #archiveRoom .archive-search input {background:var(--archive-field);border:1px solid var(--archive-edge)}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] {display:block}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected=official] > :not([data-door=official]),
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected=character] > :not([data-door=character]),
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected=fan] > :not([data-door=fan]) {display:none}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .door-main {display:none!important}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .door-head {justify-content:end}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .door-head .door-sub {width:auto;margin:0 0 8px}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .door-sub-spine {min-height:0;position:static;border:0;background:none;color:var(--archive-mark)}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .door-sub-spine>span {position:static;writing-mode:horizontal-tb;transform:none}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .door-sub-face {display:none}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .archive-body {max-height:none;opacity:1;visibility:visible;overflow:visible;transform:none;padding-top:0}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .home-character-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(146px,100%),1fr));gap:16px}
+[data-desk=p02] #archiveRoom .archive-door-grid[data-selected] .home-character-grid figure {height:148px}
+[data-desk=p02] #archiveRoom .archive-sections,[data-desk=p02] #archiveRoom .registration-modes {
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;
+}
+[data-desk=p02] #archiveRoom .archive-sections {margin:0 0 20px}
+[data-desk=p02] #archiveRoom .archive-sections[hidden] {display:none}
+[data-desk=p02] #archiveRoom .archive-sections button,[data-desk=p02] #archiveRoom .registration-modes button {
+  min-height:42px;padding:6px 15px;border:0;background:none;color:var(--archive-sub);border-radius:4px;
+  font:500 15px/1.45 var(--ds-ui);cursor:pointer;letter-spacing:0;
+}
+[data-desk=p02] #archiveRoom .archive-sections button[aria-current] {background:var(--archive-mark);color:var(--archive-current);font-weight:650}
+[data-desk=p02] #archiveRoom .registration-modes {margin:0 0 16px}
+[data-desk=p02] #archiveRoom .registration-reading-hint:not([hidden]) {display:block;margin:-5px 0 15px;font:13px/1.55 var(--ds-ui);color:var(--archive-sub)}
+[data-desk=p02] #archiveRoom .registration-modes button[aria-pressed=true] {background:var(--archive-bed);color:var(--archive-type);font-weight:700}
+[data-desk=p02] #archiveRoom :is(.archive-sections,.registration-modes) button:focus-visible {outline:2px solid var(--archive-mark);outline-offset:2px}
+
+/* 角色自定义的色值继续用于作品预览，表单文字和底色由同一套阅读色控制。 */
+[data-desk=p02] #archiveRoom #characterRegistration {
+  --bg:var(--archive-desk);--paper:var(--archive-field);--surface:var(--archive-field);--surface-hover:var(--archive-bed);
+  --text:var(--archive-type);--text-dim:var(--archive-sub);--border:var(--archive-edge);--outline:var(--archive-edge);
+  --accent:var(--archive-mark);--gold:var(--archive-mark);--gold-dim:var(--archive-sub);
+  --error:#a03534;--success:var(--review-action);color:var(--text);font:15px/1.65 var(--ds-ui);
+}
+[data-desk=p02] #archiveRoom .archive-door[data-door=character] .archive-body:has(#characterRegistration:not([hidden])) {width:min(100%,880px);margin:0 auto}
+[data-desk=p02] #archiveRoom #characterRegistration .container {width:100%;max-width:none;margin:0;padding:0}
+[data-desk=p02] #archiveRoom #characterRegistration :is(form,#savedSection)[hidden] {display:none!important}
+[data-desk=p02] #archiveRoom #charForm .section {
+  width:100%;max-width:none;margin:0 0 22px;padding:clamp(16px,2.7vw,30px);background:var(--archive-field);
+  border:0;box-shadow:none;border-radius:4px;color:var(--archive-type);
+}
+[data-desk=p02] #archiveRoom #charForm .form-chapter {opacity:1;transform:none;transition:none}
+[data-desk=p02] #archiveRoom #characterRegistration :is(.section h2,.saved-section h2) {
+  margin:0 0 16px;padding:0;color:var(--archive-type);border:0;
+  font:600 clamp(21px,2vw,28px)/1.35 var(--writing);letter-spacing:0;
+}
+[data-desk=p02] #archiveRoom #charForm .section h2::before {content:none}
+[data-desk=p02] #archiveRoom #charForm .form-row {min-width:0}
+[data-desk=p02] #archiveRoom #charForm .form-row label {color:var(--archive-type);font-size:15px;letter-spacing:0}
+[data-desk=p02] #archiveRoom #charForm :is(textarea,select,input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color])) {
+  min-width:0;max-width:100%;color:var(--archive-type);background:var(--archive-field);border:1px solid var(--archive-edge);
+  border-radius:4px;font:15px/1.55 var(--ds-ui);min-height:42px;
+}
+[data-desk=p02] #archiveRoom #charForm :is(input,textarea)::placeholder {color:var(--archive-sub);opacity:1}
+[data-desk=p02] #archiveRoom #charForm :is(.hint,.registration-submit-hint,.section h2 span) {color:var(--archive-sub);font:13px/1.65 var(--ds-ui)}
+[data-desk=p02] #archiveRoom #charForm .btn-row .btn {background:var(--archive-bed);color:var(--archive-type);border:0;min-height:44px}
+[data-desk=p02] #archiveRoom #charForm .btn-row .primary {background:var(--archive-mark);color:var(--archive-current)}
+[data-desk=p02] #archiveRoom #savedSection {padding:14px 0 30px;margin:0}
+[data-desk=p02] #archiveRoom #savedSection .empty-tip {background:var(--archive-field);color:var(--archive-sub);padding:20px;text-align:start;font-size:15px}
+[data-desk=p02] #archiveRoom #characterRegistration :is(.oc-legal a,.req,.pal-cta,.registration-submit-hint a) {color:var(--archive-mark)}
+@media(max-width:900px) {
+  [data-desk=p02] #archiveRoom .archive-door-grid:not([data-selected]) {grid-template-columns:1fr;gap:32px}
+  [data-desk=p02] #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid {grid-template-columns:repeat(auto-fit,minmax(min(100px,30%),1fr))}
+}
+@media(max-width:600px) {
+  [data-desk=p02] #archiveRoom .archive-sections {gap:4px}
+  [data-desk=p02] #archiveRoom .archive-sections button {padding-inline:9px;font-size:14px;min-height:44px}
+  [data-desk=p02] #archiveRoom .registration-modes button {min-height:44px}
+  [data-desk=p02] #archiveRoom #charForm .row-flex {flex-direction:column;gap:14px}
+  [data-desk=p02] #archiveRoom #charForm .row-flex>.form-row {width:100%;margin-bottom:0}
+}

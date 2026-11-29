@@ -1,0 +1,24 @@
+[data-desk="p39"] main #loading {
+  background: transparent;
+  min-block-size: 0;
+  padding: 0;
+  gap: 0.65rem;
+  place-content: start;
+  justify-items: start;
+  text-align: start;
+  color: var(--ink);
+}
+
+[data-desk="p39"] #loading:has(.qc-loading__actions)::before {
+  content: none;
+}
+
+[data-desk="p39"] #loading .qc-loading__actions {
+  justify-content: start;
+}
+
+@media (min-width: 900px) {
+  [data-desk="p39"] main #loading {
+    margin-block-start: 2rem;
+  }
+}
