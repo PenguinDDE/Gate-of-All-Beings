@@ -110,6 +110,9 @@ CHECKS = [
     ("zszm.iridescently.xyz", "/", 200),
     ("zszm.iridescently.xyz", "/playtest/shengsheng-shoot/", 200),
     ("zszm.iridescently.xyz", "/playtest/shengsheng-shoot/index.html", 200),
+    ("zszm.iridescently.xyz", "/playtest/dongdong-rescue/", 200),
+    ("zszm.iridescently.xyz", "/playtest/dongdong-rescue/index.html", 200),
+    ("zszm.iridescently.xyz", "/playtest/dongdong-rescue/three.min.js", 200),
     ("zszm.iridescently.xyz", "/api/sso-user", 200),
     ("zszm.iridescently.xyz", "/api/progress/boards", 200),
     ("spirit.iridescently.xyz", "/api/progress/me", 200),
@@ -242,7 +245,7 @@ def main():
     log_stream = server_log.open("wb")
     proc = subprocess.Popen([sys.executable, str(PLATFORM / "portal_server.py")], env=env,
                             stdout=log_stream, stderr=subprocess.STDOUT)
-    total = len(CHECKS) * len(ROOTS) + len(REJECTED_HOSTS) + len(REDIRECTS) * len(ROOTS) + len(ROOTS) + 3
+    total = len(CHECKS) * len(ROOTS) + len(REJECTED_HOSTS) + len(REDIRECTS) * len(ROOTS) + 2 * len(ROOTS) + 3
     fails = 0
     try:
         if not wait(PORT, proc):
@@ -269,6 +272,11 @@ def main():
                 ok = st in (302, 308) and headers.get("Location") == location.format(root=root)
                 fails += 0 if ok else 1
                 print("%s  %s%s -> %s %s" % ("PASS" if ok else "FAIL", host.format(root=root), path, st, headers.get("Location")))
+            st, body, headers = req("zszm." + root, "/playtest/dongdong-rescue/", full=True)
+            ok = (st == 200 and "text/html" in headers.get("Content-Type", "")
+                  and "<title>冬冬拯救行动模拟器</title>".encode() in body)
+            fails += 0 if ok else 1
+            print("%s  冬冬试玩返回游戏 HTML (%s)" % ("PASS" if ok else "FAIL", root))
             _, _, headers = req("zszm." + root, "/", full=True)
             policy = headers.get("Content-Security-Policy-Report-Only", "")
             foreign = [other for other in ALLOWED_ROOTS if other != root and other in policy]

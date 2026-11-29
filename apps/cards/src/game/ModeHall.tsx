@@ -10,6 +10,7 @@ import slayMap from './previews/slay-map.webp';
 import slayBattle from './previews/slay-battle.webp';
 import shootPlay from './previews/shoot-play.webp';
 import shootReady from './previews/shoot-ready.webp';
+import dongdongPlay from './previews/dongdong-play.webp';
 import julingPlay from './previews/juling-play.webp';
 import management from './previews/management.webp';
 import ecology from './previews/ecology.webp';
@@ -41,6 +42,8 @@ const GAMES: Game[] = [
     desc: '你是森林中一簇初聚的生灵。汇聚生灵与五行物质灵，跨越境界，终可化形为妖。', points: ['五行物质灵', '境界突破', '轮回多世'] },
   { key: 'shore', view: 'shore', title: '雾隐浅滩', genre: '探索 · 轻量小游戏', shots: [shore],
     desc: '回应雾中的三束灵息，拾起世界留下的回声。', points: ['三束灵息', '轻松探索'] },
+  { key: 'dongdong-rescue', title: '冬冬拯救行动', genre: '动作潜行 · 年年今天也在补坑中', shots: [dongdongPlay],
+    desc: '读球波、瞬移补坑，救出冬冬后反向突围。', points: ['双阶段营救', '3D 球波', '可选自动或手动补坑'] },
   { key: 'management', view: 'management', title: '灵境会馆', genre: '经营 · 家园', shots: [management],
     desc: '在灵质空间里建造据点、招募小妖、研究与远征，经营大家共同的会馆。', points: ['等距建造', '小妖五行分工', '聚落 → 结盟 → 会馆'] },
   { key: 'ecology', view: 'ecosystem', title: '生态进化', genre: '模拟 · 万灵', shots: [ecology],
