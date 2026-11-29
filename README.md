@@ -1,5 +1,7 @@
 # 众生之门—西木会馆 · Gate of All Beings
 
+## 项目介绍
+
 《众生之门—西木会馆》是一个非商业、非官方的《罗小黑战记》同人共创企划。
 
 - **西木会馆**是网站和共创社区。你可以为自己的原创角色（OC）登记设表，在同人画廊分享创作，也可以翻阅原作角色档案。
@@ -9,7 +11,7 @@
 
 | 想做什么 | 去哪里 |
 | --- | --- |
-| 了解两个项目及其关系 | [项目介绍](https://huiguan.iridescently.cn/project.html) |
+| 了解两个项目及其关系 | [项目介绍](#项目介绍) |
 | 登记 OC、看馆友的设定 | [西木会馆](https://huiguan.iridescently.cn/) · [同人画廊](https://huiguan.iridescently.cn/fan.html) |
 | 和馆友联机 | [浏览器打开 LAB](https://pc-lab.iridescently.cn/) · [Windows EXE][lab-windows] · [Android APK][lab-android] |
 | 玩卡牌、经营或探索网页玩法 | [众生之门网页入口](https://zszm.iridescently.cn/) |
@@ -43,7 +45,7 @@
 | --- | --- |
 | <https://iridescently.cn/> | 项目首页（当前进入西木会馆） |
 | <https://huiguan.iridescently.cn/> | 西木会馆 |
-| <https://oc.iridescently.cn/> | OC 设定 |
+| <https://oc.iridescently.cn/> | Iridescent（虹）的 OC 设定 |
 | <https://zszm.iridescently.cn/> | 众生之门网页入口；`/app/shell/m/<key>` 为内部模块 |
 | <https://spirit.iridescently.cn/games/spirit-playground?room=forest> | 灵体互动 |
 
