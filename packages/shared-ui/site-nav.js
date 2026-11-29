@@ -36,7 +36,7 @@
   var SITES = [
       { host: new URL(domains.url('huiguan')).hostname, label: '西木会馆', path: '/' },
       { host: new URL(domains.url('zszm')).hostname, label: '众生之门', path: '/', beta: true },
-      { host: new URL(domains.url('oc')).hostname, label: 'Iridescent 设定', path: '/' },
+      { host: new URL(domains.url('oc')).hostname, label: '馆长：佳霖的设定', path: '/' },
       { host: new URL(domains.url('main')).hostname, label: '节气画廊', path: '/homepage.html' }
     ];
   var MORE_GROUPS = [
