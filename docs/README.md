@@ -4,6 +4,7 @@ Gate of All Beings / 众生之门 工作区文档。总览见根 [README.md](../
 
 | 文档 | 内容 |
 | --- | --- |
+| [网页 UI 优化 1.0 交接](design/ui-optimization-1.0/README.md) | 39 个网站入口的源码映射、定版参考 CSS、排版样张和全量实施验收规范 |
 | [architecture.md](architecture.md) | 整体架构：统一入口、壳 SPA、模块 embed 协议、构建管线 |
 | [database.md](database.md) | 所有数据存储：世界观库、用户库、IndexedDB、SQLite、统一存档 |
 | [auth.md](auth.md) | 用户系统：hx_sso 跨站 SSO、会馆账号、OAuth、账号找回 |

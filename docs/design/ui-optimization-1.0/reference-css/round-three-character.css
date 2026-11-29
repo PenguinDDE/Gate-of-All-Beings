@@ -1,0 +1,23 @@
+/* 恢复第四版细化的档案栏级、行距和图文比例，沿用现行会馆主题色。 */
+[data-desk=p26] .wrap .character-text section > h2 {
+  margin:0 0 12px;
+  padding:0 0 6px;
+  border-bottom:2px solid var(--archive-accent);
+  font:700 16px/normal var(--ds-ui);
+}
+
+[data-desk=p26] .wrap .info-table :is(td,th) {
+  padding-block:9px;
+  line-height:1.65;
+  overflow-wrap:break-word;
+}
+
+@media (min-width:900px) {
+  [data-desk=p26] .wrap {
+    grid-template-columns:minmax(260px,.95fr) minmax(0,1.8fr);
+    column-gap:56px;
+  }
+  [data-desk=p26] .wrap .portrait-plate {padding:20px}
+  [data-desk=p26] .wrap .hero {padding:0 0 24px}
+  [data-desk=p26] .wrap .hero h1 {font:600 clamp(32px,3.2vw,48px)/1.18 var(--ds-serif)!important}
+}
