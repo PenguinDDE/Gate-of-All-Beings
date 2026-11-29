@@ -302,9 +302,10 @@ def route(host, path):
         return StaticHandler, {"root": str(SHELL_DIR), "strip": "/app"}
     if p == "/app/modules" or p.startswith("/app/modules/"):
         return StaticHandler, {"root": str(MODULES_DIR), "strip": "/app/modules"}
-    # The shooter lives in the main site's static tree, not the Cards SPA.
-    if p == "/playtest/shengsheng-shoot" or p.startswith("/playtest/shengsheng-shoot/"):
-        return www.Handler, {}
+    # These independent playtests live in the main site's static tree.
+    for playtest in ("/playtest/shengsheng-shoot", "/playtest/dongdong-rescue"):
+        if p == playtest or p.startswith(playtest + "/"):
+            return www.Handler, {}
     if p == "/ecology" or p.startswith("/ecology/"):
         return StaticHandler, {"root": str(MODULES_DIR / "ecology"), "strip": "/ecology"}
     if h == "zszm":

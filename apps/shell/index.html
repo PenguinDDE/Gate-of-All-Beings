@@ -29,6 +29,7 @@
   #iridescently-shell-navlinks { display: flex; align-items: stretch; gap: 2px; }
   #iridescently-shell-user { display: none; }
   .shell-topbar .shell-board { margin-left: auto; flex: none; }
+  .shell-board[hidden] { display: none; }
   main { height: calc(100dvh - var(--qc-nav-h, 48px) - var(--shell-h)); }
   iframe.view { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
   .module-embed.view { width: 100%; height: 100%; overflow: auto; background: var(--qc-bg, #f5f0e8); }
@@ -151,8 +152,10 @@ function renderHome() {
 
 function renderModule(key) {
   // 排行榜入口默认打开当前玩法的榜单
-  document.getElementById('iridescently-shell-board').href = '/shared/shared-ui/leaderboard/index.html?board=' + encodeURIComponent(key);
   const l = portal.links.find(x => x.key === key && isInternal(x.url));
+  const boardLink = document.getElementById('iridescently-shell-board');
+  boardLink.href = '/shared/shared-ui/leaderboard/index.html?board=' + encodeURIComponent(key);
+  boardLink.hidden = l?.leaderboard === false;
   if (!l) { IridescentlyRecovery.render(view, {message:'这个玩法入口不存在，请返回门庭选择其他玩法。'}); return; }
   if (l.embed) { mountEmbed(l); return; }
   setBase(BASE_PATH);
