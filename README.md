@@ -45,7 +45,7 @@
 | --- | --- |
 | <https://iridescently.cn/> | 项目首页（当前进入西木会馆） |
 | <https://huiguan.iridescently.cn/> | 西木会馆 |
-| <https://oc.iridescently.cn/> | Iridescent（虹）的 OC 设定 |
+| <https://oc.iridescently.cn/> | 馆长：佳霖的设定 |
 | <https://zszm.iridescently.cn/> | 众生之门网页入口；`/app/shell/m/<key>` 为内部模块 |
 | <https://spirit.iridescently.cn/games/spirit-playground?room=forest> | 灵体互动 |
 
