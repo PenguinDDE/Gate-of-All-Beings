@@ -33,6 +33,8 @@ function GateFlow() {
   const music = useOpeningMusic();
   const [skipIntro] = useState(introRecentlySeen);
   const [entered, setEntered] = useState(skipIntro);
+  const [introReady, setIntroReady] = useState(false);
+  const onIntroReady = useCallback(() => setIntroReady(true), []);
   const [phase, setPhase] = useState<OpeningPhase>(skipIntro ? 'destination' : 'intro');
   const [doorRevealed, setDoorRevealed] = useState(false);
   const [appReady, setAppReady] = useState(false);
@@ -46,13 +48,23 @@ function GateFlow() {
   useEffect(() => { if (skipIntro) music.setInside(true); }, [music.setInside, skipIntro]);
   useEffect(() => { if (profile.account.logged_in) setAccountReminder(false); }, [profile.account.logged_in]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
-  // Fetch the app while the intro plays, so entering never stops on a loading page.
+  // Give the opening renderer the first download window. Skip and returning players
+  // still warm the hall immediately; otherwise start once the opening has a real frame.
+  const mayWarmHall = introReady || entered;
   useEffect(() => {
+    if (!mayWarmHall) return;
     startPreload();
-    const load = () => { void import('../game/GameApp'); void import('../game/ModeHall'); };
-    const idle = (window as Window & { requestIdleCallback?: (callback: () => void) => number }).requestIdleCallback;
-    if (idle) idle(load); else window.setTimeout(load, 1200);
-  }, []);
+    const load = () => {
+      void import('../game/GameApp').catch(() => {}); // The rendered lazy route owns error reporting.
+      void import('../game/ModeHall').catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const job = window.requestIdleCallback(load);
+      return () => window.cancelIdleCallback(job);
+    }
+    const job = window.setTimeout(load, 1200);
+    return () => window.clearTimeout(job);
+  }, [mayWarmHall]);
   const onboarding = entered && !profile.loading && profile.resolved && (creatingNew || !identityComplete(profile.identity));
   // The shared site bar belongs to the app and its loading state, not to the intro or onboarding screens.
   const gateVisible = phase === 'intro' || phase === 'intro-exit';
@@ -133,7 +145,7 @@ function GateFlow() {
       {accountReminder && !profile.account.logged_in && <AccountLinkReminder onContinue={() => setAccountReminder(false)} />}
       {entered && profile.resolved && profile.error && <div className="gate-profile-status" role="status">{profile.error}<button type="button" onClick={() => void profile.refresh()}>重试</button></div>}
     </div>}
-    {gateVisible && <EntryGate leaving={leaving} paused={orientation.blocked} onEnter={enter} onSkip={enter} />}
+    {gateVisible && <EntryGate leaving={leaving} paused={orientation.blocked} onEnter={enter} onSkip={enter} onFirstFrame={onIntroReady} />}
     {doorVisible && <DoorScene onFlashStart={() => music.setInside(true)} onReveal={() => { setDoorRevealed(true); beginAppTransition(); }} onFinish={() => { beginAppTransition(); setPhase('destination'); setDoorRevealed(false); }} />}
     {(appCurtain || (awaitingApp && !appReady)) && <div className={`gate-app-curtain${appReady ? ' is-opening' : ''}`} aria-hidden="true" />}
     <OrientationGuard {...orientation} />
