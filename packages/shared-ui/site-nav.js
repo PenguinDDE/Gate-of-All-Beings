@@ -149,7 +149,7 @@
     '#qc-nav .auth-bar>a:first-child:last-child{padding:0 10px}',
     '}',
     '@media(max-width:380px){#qc-nav .qc-links>a{padding:0 5px}}',
-    '@media(max-width:560px){#qc-nav .qc-links>a{display:none}#qc-nav .qc-more>summary{font-size:inherit;padding:0 8px}#qc-nav .qc-more-panel .qc-panel-site{display:flex}#qc-nav .qc-more-panel .qc-panel-site[aria-current]{color:var(--qc-fg)}#qc-nav .qc-more-panel .qc-panel-sites-head{display:block}}',
+    '@media(max-width:880px){#qc-nav .qc-links>a{display:none}#qc-nav .qc-more>summary{font-size:inherit;padding:0 8px}#qc-nav .qc-more-panel .qc-panel-site{display:flex}#qc-nav .qc-more-panel .qc-panel-site[aria-current]{color:var(--qc-fg)}#qc-nav .qc-more-panel .qc-panel-sites-head{display:block}}',
     'body:has(#qc-nav) #QcAccountBar{display:none}',
     '@media(prefers-reduced-motion:reduce){#qc-nav *{transition:none}}'
   ].join('\n');
@@ -198,7 +198,7 @@
     var menu = el('details', 'qc-more');
     menu.innerHTML = '<summary aria-label="更多去处">更多</summary>';
     var panel = el('div', 'qc-more-panel');
-    // 窄屏（≤420px）下顶部站点链接收纳进面板，桌面端隐藏以避免重复。
+    // 窄屏（≤880px）下顶部站点链接收纳进面板，桌面端隐藏以避免重复。
     panel.appendChild(el('small', 'qc-panel-sites-head', '站点'));
     SITES.forEach(function (site) {
       var link = el('a', 'qc-panel-site', site.label); link.href = href(site);
