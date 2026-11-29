@@ -36,6 +36,7 @@
   var SITES = [
       { host: new URL(domains.url('huiguan')).hostname, label: '西木会馆', path: '/' },
       { host: new URL(domains.url('zszm')).hostname, label: '众生之门', path: '/', beta: true },
+      { host: new URL(domains.url('oc')).hostname, label: 'Iridescent 设定', path: '/' },
       { host: new URL(domains.url('main')).hostname, label: '节气画廊', path: '/homepage.html' }
     ];
   var MORE_GROUPS = [
@@ -53,7 +54,8 @@
       { host: new URL(domains.url('zszm')).hostname, label: '灵境会馆 · 据点经营', path: '/', hash: '#management' }
     ] },
     { title: '其他', items: [
-      { host: new URL(domains.url('oc')).hostname, label: '佳霖馆长设定', path: '/' },
+      { host: new URL(domains.url('huiguan')).hostname, label: '项目介绍', path: '/project.html' },
+      { host: 'github.com', label: 'GitHub 主仓库', path: '/iridescent1208234593-debug/Gate-of-All-Beings', external: true },
       { host: new URL(domains.url('huiguan')).hostname, label: '会馆信息', path: '/info.html' },
       { host: new URL(domains.url('main')).hostname, label: '连接与鸣谢', path: '/connections.html' },
       { host: 'feedback.acgn-world.com', label: '意见反馈', path: '/', external: true },
@@ -147,7 +149,7 @@
     '#qc-nav .auth-bar>a:first-child:last-child{padding:0 10px}',
     '}',
     '@media(max-width:380px){#qc-nav .qc-links>a{padding:0 5px}}',
-    '@media(max-width:420px){#qc-nav .qc-links>a{display:none}#qc-nav .qc-more>summary{font-size:inherit;padding:0 8px}#qc-nav .qc-more-panel .qc-panel-site{display:flex}#qc-nav .qc-more-panel .qc-panel-site[aria-current]{color:var(--qc-fg)}#qc-nav .qc-more-panel .qc-panel-sites-head{display:block}}',
+    '@media(max-width:880px){#qc-nav .qc-links>a{display:none}#qc-nav .qc-more>summary{font-size:inherit;padding:0 8px}#qc-nav .qc-more-panel .qc-panel-site{display:flex}#qc-nav .qc-more-panel .qc-panel-site[aria-current]{color:var(--qc-fg)}#qc-nav .qc-more-panel .qc-panel-sites-head{display:block}}',
     'body:has(#qc-nav) #QcAccountBar{display:none}',
     '@media(prefers-reduced-motion:reduce){#qc-nav *{transition:none}}'
   ].join('\n');
@@ -182,7 +184,7 @@
     // 声明了 data-theme-enabled 的页面由主题控件接管 tone；未声明的保持手动指定（向后兼容）。
     if (options.theme) nav.dataset.themeControl = '';
     else if (options.tone === 'light') nav.dataset.tone = 'light';
-    var brand = el('a', 'qc-brand'); brand.href = ORIGIN + '/'; brand.setAttribute('aria-label', 'Iridescently 节气画廊');
+    var brand = el('a', 'qc-brand'); brand.href = ORIGIN + '/'; brand.setAttribute('aria-label', 'Iridescently 首页');
     brand.innerHTML = '<img src="' + MARK + '" width="26" height="26" alt=""><span>Iridescently</span>';
     nav.appendChild(brand);
 
@@ -196,7 +198,7 @@
     var menu = el('details', 'qc-more');
     menu.innerHTML = '<summary aria-label="更多去处">更多</summary>';
     var panel = el('div', 'qc-more-panel');
-    // 窄屏（≤420px）下顶部站点链接收纳进面板，桌面端隐藏以避免重复。
+    // 窄屏（≤880px）下顶部站点链接收纳进面板，桌面端隐藏以避免重复。
     panel.appendChild(el('small', 'qc-panel-sites-head', '站点'));
     SITES.forEach(function (site) {
       var link = el('a', 'qc-panel-site', site.label); link.href = href(site);
