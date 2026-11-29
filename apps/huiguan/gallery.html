@@ -165,8 +165,7 @@ function resetList(){
   loadGeneration++;
   if(loadController) loadController.abort();
   loadController=null; loading=false; curPage=0; loaded=0; total=0;
-  entries.before(related);
-  document.getElementById('grid').innerHTML='<div class="loading">加载中…</div>';
+  renderListMessage('loading', '加载中…');
   document.getElementById('stat').textContent='';
   document.getElementById('loadMore').disabled=true;
   hideMore();
@@ -188,9 +187,9 @@ async function load(reset=true){
     const d=await r.json();
     if(generation!==loadGeneration) return;
     const list=d.characters||[]; total=d.total||0;
-    if(reset){ entries.before(related); grid.innerHTML=''; loaded=0; }
+    if(reset){ grid.replaceChildren(); loaded=0; }
     document.getElementById('stat').textContent=`共 ${total} 个角色`;
-    if(reset && !list.length){ grid.innerHTML='<div class="empty">没有匹配的角色。</div>'; hideMore(); return; }
+    if(reset && !list.length){ renderListMessage('empty', '没有匹配的角色。'); hideMore(); return; }
     grid.insertAdjacentHTML('beforeend', list.map(cardHTML).join(''));
     placeRelated();
     loaded+=list.length;
@@ -198,7 +197,7 @@ async function load(reset=true){
     updateMore();
   }catch(e){
     if(generation!==loadGeneration || e.name==='AbortError') return;
-    if(reset) grid.innerHTML='<div class="empty">加载失败，请刷新重试。</div>';
+    if(reset) renderListMessage('empty', '加载失败，请刷新重试。');
     else document.getElementById('loadMore').textContent='加载失败，点击重试';
   }finally{
     if(generation===loadGeneration){
@@ -211,6 +210,13 @@ const related = document.querySelector('.archive-related');
 const entries = document.querySelector('.archive-entries');
 const compact = matchMedia('(max-width:850px)');
 const phone = matchMedia('(max-width:600px)');
+function renderListMessage(className, text) {
+  const message = document.createElement('div');
+  message.className = className;
+  message.textContent = text;
+  document.getElementById('grid').replaceChildren(message);
+  placeRelated();
+}
 function placeRelated() {
   if (!compact.matches) {
     if (related.parentNode !== entries.parentNode) entries.before(related);

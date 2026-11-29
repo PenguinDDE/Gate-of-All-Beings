@@ -464,7 +464,7 @@
   box-shadow: none;
   background: transparent;
   transition: none;
-  contain-intrinsic-size: auto 360px;
+  content-visibility: visible;
 }
 
 .character-index .grid .card:hover {
@@ -643,7 +643,6 @@
     gap: 20px;
     align-items: center;
     width: 100%;
-    contain-intrinsic-size: auto 130px;
   }
 
   .character-index .grid .card-img {
@@ -1311,4 +1310,11 @@ html:is(.fan-gallery,.works-page:where(:has(#charView:not([hidden]))))[data-them
   white-space: nowrap;
   min-height: 36px;
   margin: 3px 4px 3px 0;
+}
+
+/* Keep the tools following an asynchronous list below the first viewport as results arrive. */
+.character-index #grid > .loading,
+.fan-gallery :is(#gridArt, #gridText) > .loading {
+  grid-column: 1 / -1;
+  min-block-size: clamp(18rem, 68svh, 48rem);
 }
