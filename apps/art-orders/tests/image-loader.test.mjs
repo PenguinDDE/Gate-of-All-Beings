@@ -1,0 +1,34 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=readFileSync(new URL('../app.js',import.meta.url),'utf8');
+let timeout;
+const classes=new Set(), retry={};
+const loader={innerHTML:'',remove(){this.removed=true},querySelector(){return retry}};
+const box={classList:{add(...x){x.forEach(v=>classes.add(v))},remove(...x){x.forEach(v=>classes.delete(v))}},setAttribute(){},querySelector(){return null},append(){}};
+const ctx=vm.createContext({document:{createElement:()=>loader},setTimeout:f=>(timeout=f,1),clearTimeout(){},Promise,Error});
+vm.runInContext(src.slice(src.indexOf('function loadArtwork('),src.indexOf('async function artworkUrl(')),ctx);
+let decodeDone;
+const img={parentElement:box,isConnected:true,naturalWidth:100,decode:()=>new Promise(r=>decodeDone=r),removeAttribute(){}};
+ctx.loadArtwork(img,async()=> 'test-image');
+await new Promise(r=>setImmediate(r));
+assert(classes.has('art-loading'));
+const loaded=img.onload();
+assert(!classes.has('loaded'),'must stay hidden during decode');
+decodeDone();await loaded;
+assert(classes.has('loaded'));
+ctx.loadArtwork(img,async()=>{throw Error('sign failed')});
+await new Promise(r=>setImmediate(r));
+assert(classes.has('broken'));assert.equal(typeof retry.onclick,'function');
+ctx.loadArtwork(img,()=>new Promise(()=>{}));timeout();assert(classes.has('broken'));
+console.log('PASS: decode gate, signing failure, retry control, timeout');
+
+// PSD detail attachments must only request a signed link, never create an img.
+const psdLink={dataset:{uploadPath:'a.psd'},isConnected:true};
+const psdCtx=vm.createContext({$:()=>({querySelectorAll:()=>[psdLink]}),artworkUrl:async()=> 'signed-psd',document:{createElement(){throw Error('PSD must not create image')}}});
+vm.runInContext(src.slice(src.indexOf('async function showUploadedImages('),src.indexOf('async function submissionFileType(')),psdCtx);
+await psdCtx.showUploadedImages();
+await new Promise(r=>setImmediate(r));
+assert.equal(psdLink.href,'signed-psd');
+assert.match(psdLink.textContent,/下载 PSD/);
+console.log('PASS: PSD detail skips image decoding');
