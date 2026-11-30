@@ -387,6 +387,14 @@ function render() {
       : !user
         ? "请先登录；新账号由负责人开通后，可查看任务和参与创作。"
         : "欢迎来到会馆。按自己的时间认领，验收通过后自动记录贡献。";
+  const linkStatus = $("#account-link-status");
+  if (linkStatus) {
+    const pendingLink = !demo && user && data.accountLinked === false;
+    linkStatus.hidden = !pendingLink;
+    linkStatus.textContent = pendingLink
+      ? "尚未关联西木会馆账户。请在西木会馆账户页验证邮箱，并联系负责人核对工单账号。"
+      : "";
+  }
   $("#new-task").hidden = profile?.role !== "admin";
   $("#stats").innerHTML = [
     [
@@ -580,8 +588,12 @@ async function load() {
     const ex = await client.from("guild_ex_rewards").select("*").order("created_at", {ascending:false});
     if(n !== seq) return false;
     data.ex_rewards = ex.data || [];
-    const previews = await client.rpc("guild_list_artwork_previews");
+    const [previews, accountLink] = await Promise.all([
+      client.rpc("guild_list_artwork_previews"),
+      client.from("guild_account_links").select("guild_user_id").eq("guild_user_id", user.id).maybeSingle(),
+    ]);
     if(n !== seq) return false;
+    data.accountLinked = accountLink.error ? null : Boolean(accountLink.data);
     data.previews = previews.data || [];
     data.previewsUnavailable = !!previews.error;
     accessLoad = "ready";
