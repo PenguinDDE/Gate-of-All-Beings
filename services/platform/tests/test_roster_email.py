@@ -1,7 +1,10 @@
 import sqlite3
+import sys
 import unittest
+from pathlib import Path
 
-from account_email import init_schema, match_verified_roster_emails
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from account_email import init_schema, match_verified_roster_emails  # noqa: E402
 
 
 class RosterEmailTests(unittest.TestCase):
