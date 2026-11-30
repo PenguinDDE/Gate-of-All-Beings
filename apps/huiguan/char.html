@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout character-record archive-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -81,6 +81,8 @@ section h2{font-size:16px;letter-spacing:2px;border-bottom:2px solid var(--accen
 .loading{text-align:center;padding:80px;color:var(--dim);font-size:16px}
 .error-box{text-align:center;padding:80px;color:var(--danger);font-size:16px}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="character-layout.css">
 </head>
 <body>
 <div class="wrap" id="app"><div class="loading">加载中…</div></div>
@@ -192,15 +194,18 @@ async function init(){
     if(events.length){evtHTML=events.map(e=>`<div class="event-item">${esc(e.event)}</div>`).join('');}
 
     document.getElementById('app').innerHTML=`
+      <nav class="character-links" aria-label="档案导航">
       <a class="back" href="gallery.html">← 返回画廊</a>
       <a class="back" href="/" style="margin-left:14px">人设登记 →</a>
       <a class="back" href="relation.html" style="margin-left:14px;color:var(--gold)">人物关系图 →</a>
+      </nav>
       <div class="hero">
         <h1>${esc(c.name)}${badge(completeness)}</h1>
         <div class="sub">${esc(c.type||'')}${c.species?' · '+esc(c.species):''}${c.aliases?' · '+esc(c.aliases):''}${c.is_elder?' · 会馆长老':''}</div>
         <div class="hero-rx">${RFX.bar('official',c.id)}</div>
       </div>
-      ${gal}
+      <aside class="portrait-plate">${gal}</aside>
+      <div class="character-text">
       <section>
         <h2>基本档案</h2>
         <table class="info-table">
@@ -238,6 +243,7 @@ async function init(){
         <div class="fa-grid" id="faGrid"></div>
         <div style="text-align:center;margin-top:6px"><button type="button" class="gal-more" id="faMore" style="display:none" onclick="faLoad(false)">加载更多</button></div>
       </section>
+      </div>
       <button id="editFab" type="button" style="display:none;position:fixed;right:22px;bottom:26px;z-index:9990;padding:12px 22px;border-radius:999px;border:none;background:var(--accent);color:#fff;font-size:14px;font-family:inherit;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.28);" onclick="openEditModal()">✎ 补充 / 编辑设定</button>
       <div id="editModal" style="display:none;position:fixed;inset:0;z-index:9995;background:rgba(20,26,22,.55);align-items:center;justify-content:center;padding:20px;" onclick="if(event.target===this)closeEditModal()">
         <div style="background:var(--panel);border:1px solid var(--border);border-radius:12px;max-width:560px;width:100%;max-height:86vh;overflow:auto;padding:20px;">
@@ -721,7 +727,7 @@ async function submitEdit(charId, direct){
 }
 init();
 </script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script src="/original-image-viewer.js?v=20261027z"></script>
 <script src="/legal-consent.js?v=20261106" data-require-consent></script>
 </body>

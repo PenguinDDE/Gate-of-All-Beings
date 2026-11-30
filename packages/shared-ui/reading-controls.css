@@ -1,0 +1,46 @@
+/* Secondary public pages use the typography and controls of their parent publication. */
+.reading-page .legal-hero h1,
+.reading-page .project-main h1,
+.reading-page .install-guide h1 {
+  font-family: var(--ds-serif);
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.2;
+  letter-spacing: normal;
+}
+.reading-page :is(.legal-layout article, .install-guide) {
+  max-inline-size: 76ch;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.reading-page :is(button, input, select, textarea) { font-family: var(--ds-ui); }
+.reading-page :is(.legal-layout, .project-main, .install-guide) :is(h2, h3) { margin-block: 1.6em .5em; }
+.reading-page :is(nav, .tabs) [aria-current="page"],
+.reading-page [role="tab"][aria-selected="true"] {
+  background: var(--ds-current);
+  color: var(--ds-on);
+  font-weight: 700;
+}
+.story-controls :is(.topbar, .corner, .transport, .player) :is(button, a) {
+  min-block-size: 40px;
+  font-family: var(--ds-ui);
+}
+.story-controls :is(.transport,.player) { column-gap: clamp(.35rem, 1.3vw, 1rem); }
+.story-controls dialog { max-inline-size: min(66ch, calc(100% - 2rem)); }
+.story-controls dialog p { line-height: 1.7; }
+.story-controls .change-stage { overflow-x: clip; }
+.story-controls dialog a { text-underline-offset: .2em; }
+.game-controls .hud-group { gap: clamp(.25rem, .8vw, .7rem); }
+.game-controls .hud-pill { border-radius: .35rem; }
+.game-controls :is(.hud-group, .hud-pill) button.on,
+.game-controls button[aria-pressed="true"] { background: #334e3d; color: #fffdf5; }
+:is(.game-controls,.story-controls) :is(a,button,input):focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+@media (max-width: 680px) {
+  .reading-page :is(.install-guide, .project-main, .legal-layout) { min-inline-size: 0; }
+  .story-controls :is(.transport,.player) { gap: .3rem; }
+  .story-controls .light-field { inset-inline: 0; }
+  .story-controls .chapter-track { min-inline-size: 0; }
+  .game-controls .hud-group { flex-wrap: wrap; }
+}

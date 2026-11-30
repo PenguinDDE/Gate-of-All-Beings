@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout fan-gallery archive-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -217,6 +217,9 @@ button{font-family:inherit}
 <link rel="stylesheet" href="/legal.css?v=20261106">
 <link rel="stylesheet" href="/shared/shared-ui/lingxi.css?v=20261125a">
 <link rel="stylesheet" href="/shared/shared-ui/guide.css?v=20261125a">
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="gallery-layout.css">
+<script defer src="/shared/shared-ui/choice-navigation.js"></script>
 </head>
 <body data-guide-page="fan">
 <div class="nav-bar">
@@ -234,6 +237,63 @@ button{font-family:inherit}
     </div>
     <div class="hero-stats" id="heroStats" aria-live="polite"></div>
   </header>
+  <section class="fan-layout">
+  <div class="fan-works">
+  <nav class="fan-access">
+  <div class="publish-bar" id="publishBar" hidden>
+    <div class="pb-text">
+      <strong>将已登记的设表送审</strong>
+      勾选下方角色，一键提交到同人画廊。审核员审核通过后会出现在画廊里；已送审设表的画廊内容改动后会重新审核，通过前暂不展示。
+      <div class="fan-legal" id="fanLegal"><a href="/terms.html" target="_blank" rel="noopener">用户须知</a> · <a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a></div>
+    </div>
+    <button type="button" class="pb-btn" id="publishBtn" disabled>送审到同人画廊</button>
+  </div>
+
+  <a class="official-link" href="gallery.html" style="margin-top:24px">
+    <span style="font-size:24px">🏛️</span>
+    <span><strong>官方角色画廊 →</strong><br><span>经编辑维护的《罗小黑战记》官方角色档案</span></span>
+  </a>
+  </nav>
+
+  <!-- 公开的同人角色：立绘画廊 / 文字设展册 -->
+  <div class="tabs" role="tablist" data-choice-navigation="tabs" aria-label="同人画廊分区">
+    <button type="button" class="tab active" role="tab" data-tab="art" aria-selected="true">立绘画廊<span class="n" id="nArt"></span></button>
+    <button type="button" class="tab" role="tab" data-tab="text" aria-selected="false">文字设展册<span class="n" id="nText"></span></button>
+  </div>
+  <p class="tab-hint" id="tabHint"></p>
+  <div class="toolbar">
+    <input data-clear-search class="search" id="search" type="search" placeholder="搜索角色名…" aria-label="搜索角色名">
+    <label class="fan-sort">排序
+      <select id="gallerySort">
+        <option value="likes" selected>点赞数（从高到低）</option>
+        <option value="newest">最新审核公开</option>
+      </select>
+    </label>
+    <div class="filter-btns" id="typeFilters">
+      <button type="button" class="fbtn active" data-type="">全部</button>
+      <button type="button" class="fbtn" data-type="妖精">妖精</button>
+      <button type="button" class="fbtn" data-type="人类">人类</button>
+      <button type="button" class="fbtn" data-type="配色海报" data-art-only>配色海报</button>
+    </div>
+  </div>
+
+  <div id="panelArt">
+    <div class="grid" id="gridArt"><div class="loading">加载中…</div></div>
+    <button type="button" class="load-more" id="moreArt" hidden>加载更多</button>
+    <details class="ai-fold" id="aiFold">
+      <summary>AI 立绘设表 <span class="n" id="nAi"></span><small>使用 AI 生成或 AI 辅助立绘的设表收在这里，默认折叠</small></summary>
+      <div class="ai-inner">
+        <div class="grid" id="gridAi"></div>
+        <button type="button" class="load-more" id="moreAi" hidden>加载更多</button>
+      </div>
+    </details>
+  </div>
+  <div id="panelText" hidden>
+    <div class="folio-grid" id="gridText"></div>
+    <button type="button" class="load-more" id="moreText" hidden>加载更多</button>
+  </div>
+  </div>
+  <aside class="fan-tools">
 
   <!-- 共创与招募：审核员、编辑都要先进群 -->
   <section class="cocreate" aria-labelledby="coTitle">
@@ -306,59 +366,10 @@ button{font-family:inherit}
 
   <!-- 我的已登记人设 -->
   <div class="section-title">我的已登记人设 <small id="myCount"></small></div>
-  <div class="publish-bar" id="publishBar" hidden>
-    <div class="pb-text">
-      <strong>将已登记的设表送审</strong>
-      勾选下方角色，一键提交到同人画廊。审核员审核通过后会出现在画廊里；已送审设表的画廊内容改动后会重新审核，通过前暂不展示。
-      <div class="fan-legal" id="fanLegal"><a href="/terms.html" target="_blank" rel="noopener">用户须知</a> · <a href="/privacy.html" target="_blank" rel="noopener">隐私政策</a></div>
-    </div>
-    <button type="button" class="pb-btn" id="publishBtn" disabled>送审到同人画廊</button>
-  </div>
   <div id="publishFeedback" class="card-meta" role="status" hidden></div>
   <div class="grid" id="myGrid"><div class="loading">加载中…</div></div>
-
-  <a class="official-link" href="gallery.html" style="margin-top:24px">
-    <span style="font-size:24px">🏛️</span>
-    <span><strong>官方角色画廊 →</strong><br><span>经编辑维护的《罗小黑战记》官方角色档案</span></span>
-  </a>
-
-  <!-- 公开的同人角色：立绘画廊 / 文字设展册 -->
-  <div class="tabs" role="tablist" aria-label="同人画廊分区">
-    <button type="button" class="tab active" role="tab" data-tab="art" aria-selected="true">立绘画廊<span class="n" id="nArt"></span></button>
-    <button type="button" class="tab" role="tab" data-tab="text" aria-selected="false">文字设展册<span class="n" id="nText"></span></button>
-  </div>
-  <p class="tab-hint" id="tabHint"></p>
-  <div class="toolbar">
-    <input class="search" id="search" type="search" placeholder="搜索角色名…" aria-label="搜索角色名">
-    <label class="fan-sort">排序
-      <select id="gallerySort">
-        <option value="likes" selected>点赞数（从高到低）</option>
-        <option value="newest">最新审核公开</option>
-      </select>
-    </label>
-    <div class="filter-btns" id="typeFilters">
-      <button type="button" class="fbtn active" data-type="">全部</button>
-      <button type="button" class="fbtn" data-type="妖精">妖精</button>
-      <button type="button" class="fbtn" data-type="人类">人类</button>
-      <button type="button" class="fbtn" data-type="配色海报" data-art-only>配色海报</button>
-    </div>
-  </div>
-
-  <div id="panelArt">
-    <div class="grid" id="gridArt"><div class="loading">加载中…</div></div>
-    <button type="button" class="load-more" id="moreArt" hidden>加载更多</button>
-    <details class="ai-fold" id="aiFold">
-      <summary>AI 立绘设表 <span class="n" id="nAi"></span><small>使用 AI 生成或 AI 辅助立绘的设表收在这里，默认折叠</small></summary>
-      <div class="ai-inner">
-        <div class="grid" id="gridAi"></div>
-        <button type="button" class="load-more" id="moreAi" hidden>加载更多</button>
-      </div>
-    </details>
-  </div>
-  <div id="panelText" hidden>
-    <div class="folio-grid" id="gridText"></div>
-    <button type="button" class="load-more" id="moreText" hidden>加载更多</button>
-  </div>
+  </aside>
+  </section>
 </div>
 
 <!-- 配色海报灯箱 -->
@@ -604,7 +615,7 @@ const TAB_HINT = {
 };
 function setTab(tab) {
   curTab = tab;
-  document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   $('panelArt').hidden = tab !== 'art'; $('panelText').hidden = tab !== 'text';
   $('tabHint').textContent = TAB_HINT[tab];
   document.querySelectorAll('[data-art-only]').forEach(b => { b.hidden = tab !== 'art'; });
@@ -1102,7 +1113,7 @@ async function init() {
 }
 init();
 </script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script src="/original-image-viewer.js?v=20261027z"></script>
 <script src="/shared/shared-ui/guide.js?v=20261125a"></script>
 <script src="/onboarding.js?v=20261125a"></script>

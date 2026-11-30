@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout account-page archive-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -57,6 +57,8 @@ input[type=color]{width:42px;height:var(--qc-tap);border:1px solid var(--qc-bord
 .account-avatar-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 @media(max-width:480px){.account-avatar-actions .qc-btn{flex:1 1 auto}.schemes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="character-layout.css">
 </head>
 <body class="qc-body">
 <div class="wrap">
@@ -452,7 +454,7 @@ function resetTheme(){
 }
 init();
 </script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 
 <style id="__qc_modal_css">
 .qc-dlg-mask{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;

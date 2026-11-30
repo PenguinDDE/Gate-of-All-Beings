@@ -1,0 +1,151 @@
+.ecology-editor :is(#ling-space,#eco-panel) {
+  width: min(306px,32vw);
+  padding: 18px;
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ecology-editor #ling-metrics,
+.ecology-editor #ling-space small {
+  font: 14px/1.55 var(--ds-ui);
+  color: var(--ds-muted);
+}
+
+.ecology-editor :is(#hud button,.space-actions button) {
+  min-height: 36px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+@media (min-width:900px) {
+  .ecology-editor #ling-space {
+    inset: 60px auto auto 14px !important;
+    width: clamp(225px,20vw,290px);
+    max-height: calc(100vh - 120px);
+    padding: 18px;
+    overflow: auto;
+  }
+
+  .ecology-editor #hint {
+    left: auto;
+    right: 12px;
+    transform: none;
+    max-width: 65%;
+  }
+
+}
+.ecology-editor #ling-space .space-heading {
+  align-items: baseline;
+}
+
+.ecology-editor #ling-space .space-actions button {
+  min-height: 44px;
+}
+
+.ecology-editor #ling-space .space-heading {
+  margin-bottom: 14px;
+}
+
+.ecology-editor #ling-space .space-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ecology-editor #ling-space .space-actions button {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  white-space: normal;
+}
+
+.ecology-editor #ling-space .space-actions #eco-harvest {
+  grid-column: 1/-1;
+  background: #344c3c;
+  color: #fffef6;
+}
+
+.ecology-editor #ling-space :is(select,input[type=range]) {
+  max-width: 100%;
+}
+
+@media (max-width:700px) {
+  .ecology-editor body #ling-space {
+    inset: auto 10px 49px 10px !important;
+    width: calc(100% - 20px) !important;
+    max-width: none;
+    max-height: 42dvh;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    gap: 7px 12px;
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 12px 14px;
+    scroll-padding: 10px;
+  }
+
+  .ecology-editor #ling-space :is(.space-heading,#ling-metrics,.space-actions,small,p) {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+
+  .ecology-editor #ling-space .space-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ecology-editor #ling-space #eco-details {
+    margin-left: auto;
+    min-height: 40px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .ecology-editor #ling-space>label {
+    display: flex;
+    flex-flow: column;
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    gap: 3px;
+  }
+
+  .ecology-editor #ling-space>label :is(input,select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    box-sizing: border-box;
+  }
+
+  .ecology-editor #ling-space .space-actions {
+    gap: 4px;
+  }
+
+  .ecology-editor #ling-space .space-actions button {
+    height: auto;
+    min-height: 44px;
+    line-height: 1.4;
+  }
+
+  .ecology-editor body.show-observations #eco-panel {
+    inset: 58px 10px auto 10px;
+    width: auto;
+    max-height: 24dvh;
+    overflow: auto;
+    box-sizing: border-box;
+  }
+
+}
+@media (min-width:900px) {
+  .ecology-editor body.show-observations #eco-panel {
+    inset: 70px 16px auto auto;
+    max-height: calc(100dvh - 130px);
+    overflow: auto;
+  }
+
+}

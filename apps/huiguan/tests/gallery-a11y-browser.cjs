@@ -75,7 +75,19 @@ async function open(browser, file, width, reducedMotion) {
     if (url.pathname === '/shared/site-domains/index.js') {
       return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(site, '../../packages/site-domains/index.js'), 'utf8') });
     }
-    // 其他非受检脚本和样式不执行；页面内联的布局与脚本保持真实。
+    // Load the actual gallery layout and keyboard behavior. Other integrations remain isolated.
+    const assets = {
+      '/gallery-layout.css': 'gallery-layout.css',
+      '/design-system/design-system.css': 'design-system/design-system.css',
+      '/shared/shared-ui/site-layout.css': '../../packages/shared-ui/site-layout.css',
+      '/shared/shared-ui/choice-navigation.js': '../../packages/shared-ui/choice-navigation.js',
+    };
+    if (Object.hasOwn(assets, url.pathname)) {
+      return route.fulfill({
+        contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript',
+        body: fs.readFileSync(path.join(site, assets[url.pathname]), 'utf8'),
+      });
+    }
     return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: '' });
   });
   await page.goto(origin + '/' + file);

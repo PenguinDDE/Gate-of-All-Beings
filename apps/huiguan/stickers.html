@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout sticker-collection archive-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -71,9 +71,12 @@ body{background:var(--bg);color:var(--text);font-family:"Noto Serif SC","Source 
   .card .ph img{max-width:calc(min(140px,42vw) - 8px);max-height:calc(min(140px,42vw) - 8px)}
 }
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="gallery-layout.css">
 </head>
 <body>
 <div class="wrap">
+  <header class="sticker-index">
   <a class="back" href="gallery.html">← 返回角色画廊</a>
   <div class="head">
     <h1>罗小黑表情包收录</h1>
@@ -81,6 +84,13 @@ body{background:var(--bg);color:var(--text);font-family:"Noto Serif SC","Source 
   </div>
 
   <div class="toolbar" id="toolbar"></div>
+
+  <div class="tip">
+    现在登录用户即可投稿表情包（支持 GIF 动图，≤5MB）<br>
+    想管理表情包？进入 <a href="gallery.html">角色画廊</a> 某角色 → 「补充 / 编辑设定」→ 图片管理中把图片分类选为「表情包」，即可出现在本页。<br>
+    想加交流群投稿？QQ群：878029597
+  </div>
+  </header>
 
   <div class="panel" id="upPanel">
     <div class="pt">上传表情包</div>
@@ -102,12 +112,6 @@ body{background:var(--bg);color:var(--text);font-family:"Noto Serif SC","Source 
   </div>
 
   <div id="stickerBody"><div class="loading">表情包加载中…</div></div>
-
-  <div class="tip">
-    现在登录用户即可投稿表情包（支持 GIF 动图，≤5MB）<br>
-    想管理表情包？进入 <a href="gallery.html">角色画廊</a> 某角色 → 「补充 / 编辑设定」→ 图片管理中把图片分类选为「表情包」，即可出现在本页。<br>
-    想加交流群投稿？QQ群：878029597
-  </div>
 </div>
 <div id="lightbox" onclick="this.classList.remove('show')"><img loading="lazy" decoding="async" id="lbImg" alt=""></div>
 <script src="/image-upload.js?v=20261027z"></script>
@@ -164,7 +168,7 @@ function render(){
   list.forEach(st=>{ const k=st.character_name||'未分组角色'; (groups[k]=groups[k]||[]).push(st); });
   bodyEl.innerHTML=Object.keys(groups).map(name=>{
     const imgs=groups[name];
-    return '<div class="group"><h2>'+esc(name)+'</h2><span class="cnt">'+imgs.length+' 张</span></div>'
+    return '<section class="sticker-part"><div class="group"><h2>'+esc(name)+'</h2><span class="cnt">'+imgs.length+' 张</span></div>'
       +'<div class="grid">'+imgs.map(st=>{
         const who=st.uploader?'<span class="who">@<b>'+esc(st.uploader)+'</b> 上传</span>':'<span class="who"></span>';
         const badge=st.mine?'<span class="badge-mine">我上传的</span>':'';
@@ -172,7 +176,7 @@ function render(){
           +'<div class="ph"><img data-original-image src="'+esc(cardSrc(st))+'" alt="'+esc((st.description||name)+' · 表情包')+'" loading="lazy" decoding="async" onerror="this.closest(\'.card\').style.display=\'none\'"></div>'
           +'<div class="meta">'+who+badge+'</div>'
           +'</div>';
-      }).join('')+'</div>';
+      }).join('')+'</div></section>';
   }).join('');
 }
 
@@ -272,7 +276,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   checkLogin().then(loadStickers);
 });
 </script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script src="/original-image-viewer.js?v=20261027z"></script>
 <script src="/legal-consent.js?v=20261106" data-require-consent></script>
 </body>

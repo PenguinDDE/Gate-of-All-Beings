@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout works-page archive-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -64,12 +64,16 @@ h1{font-size:var(--qc-fs-xl);letter-spacing:3px;margin-bottom:var(--qc-sp-1)}
 .cmt-form .qc-btn{flex:none;white-space:nowrap}
 @media(max-width:600px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.role-cover{height:170px}.art-img{height:180px}}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="gallery-layout.css">
 </head>
 <body class="qc-body">
 <div class="wrap">
   <div data-archive-volume="official_fanart"></div>
+  <header class="volume-title">
   <h1>官方角色同人画廊</h1>
   <p class="subtitle">官方角色档案 · 副册 · 角色与主册同步 · 同人图由爱好者自行上传，每张 ≤8MB</p>
+  </header>
 
   <!-- 全部角色 -->
   <section id="listView">
@@ -88,6 +92,13 @@ h1{font-size:var(--qc-fs-xl);letter-spacing:3px;margin-bottom:var(--qc-sp-1)}
       <h2 id="charName"></h2>
       <nav><a href="works.html">← 全部角色</a><a id="mainLink" href="gallery.html">主册档案 ↗</a></nav>
     </div>
+  <div class="works-layout">
+  <div class="works-art">
+    <div class="stat" id="artStat"></div>
+    <div class="grid" id="artGrid"></div>
+    <div id="artState" class="qc-loading" role="status" hidden></div>
+    <button class="qc-btn qc-btn--ghost load-more" id="artMore" hidden onclick="loadArt(false)">加载更多</button>
+  </div>
     <form class="qc-card upload" id="upForm" onsubmit="return submitArt(event)">
       <h3 class="qc-h2 qc-h2--gold">上传同人图</h3>
       <p class="qc-hint">这里是公开档案图廊，所有访客都能看到。请上传你自己的作品或已获授权的作品，不要上传隐私信息、他人肖像或违规内容。</p>
@@ -105,10 +116,7 @@ h1{font-size:var(--qc-fs-xl);letter-spacing:3px;margin-bottom:var(--qc-sp-1)}
         <span class="message" id="upMsg" role="status" aria-live="polite"></span>
       </div>
     </form>
-    <div class="stat" id="artStat"></div>
-    <div class="grid" id="artGrid"></div>
-    <div id="artState" class="qc-loading" role="status" hidden></div>
-    <button class="qc-btn qc-btn--ghost load-more" id="artMore" hidden onclick="loadArt(false)">加载更多</button>
+  </div>
   </section>
 </div>
 
@@ -332,7 +340,7 @@ function bindArtActions(grid) {
 bindArtActions($('artGrid'));
 if (cid) initChar(); else loadRoles(true);
 </script>
-<script src="/shared/shared-ui/site-nav.js?v=20261109a"></script>
+<script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script src="/original-image-viewer.js?v=20261027z"></script>
 <script src="/legal-consent.js?v=20261106" data-require-consent></script>
 </body>

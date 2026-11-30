@@ -1,0 +1,79 @@
+.juling-game .wrap {
+  max-width: 1024px;
+}
+
+.juling-game .card {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 18px 24px;
+}
+
+.juling-game #overlayBox {
+  width: min(470px,88vw);
+  padding: 32px;
+  text-align: left;
+  line-height: 1.7;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.juling-game #overlayBox .primary {
+  min-height: 44px;
+  background: #d6e1cf;
+  color: #222b21;
+  border: 0;
+  border-radius: 0;
+}
+
+@media (min-width:900px) {
+  .juling-game .wrap {
+    max-width: 1240px;
+    display: grid;
+    grid-template-columns: minmax(220px,1fr) minmax(0,2fr);
+    gap: 16px 30px;
+    align-items: start;
+  }
+
+  .juling-game .wrap>header {
+    grid-column: 1/-1;
+  }
+
+  .juling-game #overlayBox {
+    max-width: 750px;
+    width: 62vw;
+    display: grid;
+    grid-template-columns: minmax(0,1.3fr) minmax(190px,1fr);
+    gap: 18px 30px;
+    align-items: center;
+  }
+
+  .juling-game #overlayBox>button {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .juling-game #overlayBox>br {
+    display: none;
+  }
+
+}
+.juling-game #overlayBox .muted {
+  color: #d5d8de;
+  line-height: 1.65;
+}
+
+.juling-game #overlayBox {
+  color: #f3f1e7;
+  background: #26332d;
+}
+
+.juling-game #overlayBox #diffSlider {
+  accent-color: #c4d4b9;
+}
+
+.juling-game #overlayBox button.primary {
+  background: #e4ebda;
+  color: #26332a;
+}

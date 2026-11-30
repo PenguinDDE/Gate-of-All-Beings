@@ -1,0 +1,71 @@
+.shore-game #overlay .dialog {
+  width: min(420px,88%);
+  max-width: 420px;
+  padding: 26px 30px;
+  text-align: left;
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.shore-game #dialog-title {
+  font: 600 27px/1.25 var(--ds-serif);
+}
+
+.shore-game #primary {
+  background: var(--ds-current);
+  color: var(--ds-on);
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  padding-inline: 22px;
+}
+
+@media (min-width:900px) {
+  .shore-game #overlay {
+    justify-content: flex-start;
+    align-items: center;
+    padding-left: 5%;
+    box-sizing: border-box;
+  }
+
+  .shore-game #overlay .dialog {
+    padding: 26px;
+  }
+
+  .shore-game #dialog-title {
+    font: 600 clamp(28px,3vw,46px)/1.15 var(--writing);
+  }
+
+  .shore-game #overlay:not([hidden]):not(.hidden) {
+    grid-template-columns: minmax(0,1fr);
+    justify-items: start;
+  }
+
+  .shore-game #overlay .dialog {
+    width: min(385px,80%);
+    max-width: none;
+    box-sizing: border-box;
+  }
+
+}
+.shore-game #stage #overlay .dialog {
+  background: #f6f4e9;
+  color: #24413b;
+}
+
+.shore-game #dialog-description {
+  font: 15px/1.7 var(--ds-ui);
+}
+
+.shore-game #overlay #primary {
+  min-height: 44px;
+  background: #294943;
+  color: #fffef4;
+}
+
+.shore-game #hud b {
+  font-variant-numeric: tabular-nums;
+}

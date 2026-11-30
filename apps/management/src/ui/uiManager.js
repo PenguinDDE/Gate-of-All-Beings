@@ -967,6 +967,15 @@ export class UIManager {
       const selected = this.engine.selectedId === c.id;
       const el = document.createElement('div');
       el.className = 'colonist-item' + (selected ? ' selected' : '');
+      el.tabIndex = 0;
+      el.dataset.resident = String(c.id);
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-expanded', String(selected));
+      el.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        if (!event.repeat) el.click();
+      });
       el.innerHTML = `
         <span class="ci-dot" style="background:${getElement(c.element).color}"></span>
         <span class="ci-name">${c.name}</span>
@@ -1006,10 +1015,18 @@ export class UIManager {
         el.appendChild(detail);
       }
       el.addEventListener('click', () => {
+        const wasFocused = document.activeElement === el;
         this.engine.setSelected(this.engine.selectedId === c.id ? null : c.id);
         this.engine.focusSelected();
         this.refreshColonistPanel();
         this.refreshSelection();
+        const replacement = this.el.colonistList.querySelector('[data-resident="' + CSS.escape(String(c.id)) + '"]');
+        if (wasFocused) replacement?.focus({preventScroll:true});
+        if (!selected && replacement) {
+          const list = this.el.colonistList;
+          const offset = replacement.getBoundingClientRect().top - list.getBoundingClientRect().top;
+          if (offset < 0 || offset + replacement.offsetHeight > list.clientHeight) list.scrollTop += offset;
+        }
       });
       this.el.colonistList.appendChild(el);
     }
