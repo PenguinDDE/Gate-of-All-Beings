@@ -1,0 +1,44 @@
+{
+ "host": {
+  "cpu": 24,
+  "mem_gb": 31.7
+ },
+ "stages": [
+  {
+   "players": 10,
+   "connected": 10,
+   "errors": [],
+   "seconds": 12.1,
+   "gateway_cpu_percent_avg": 6.5,
+   "gateway_cpu_percent_max": 12.4,
+   "gateway_rss_mb_max": 72.0,
+   "tick_ms_p50": 0.823,
+   "tick_ms_p99": 1.817,
+   "rtt_ms_p50": 2.7,
+   "rtt_ms_p95": 5.4,
+   "snapshots_per_bot_per_s": 9.5,
+   "down_kbps_per_bot": 146.7,
+   "down_mbps_total": 1.47,
+   "corrections": 0,
+   "send_overflow": 0
+  },
+  {
+   "players": 30,
+   "connected": 30,
+   "errors": [],
+   "seconds": 12.1,
+   "gateway_cpu_percent_avg": 17.9,
+   "gateway_cpu_percent_max": 23.1,
+   "gateway_rss_mb_max": 87.5,
+   "tick_ms_p50": 0.865,
+   "tick_ms_p99": 1.853,
+   "rtt_ms_p50": 4.0,
+   "rtt_ms_p95": 14.4,
+   "snapshots_per_bot_per_s": 9.6,
+   "down_kbps_per_bot": 210.2,
+   "down_mbps_total": 6.3,
+   "corrections": 0,
+   "send_overflow": 0
+  }
+ ]
+}
