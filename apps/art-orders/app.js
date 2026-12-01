@@ -372,6 +372,128 @@ function updateTaskFilters() {
     .join("");
 }
 
+async function renderCollaboration() {
+  const list = $("#list");
+  const count = $("#count");
+  count.textContent = "";
+  const summary = $("#import-summary");
+  if (summary) summary.innerHTML = "";
+  if (demo) {
+    list.textContent = "连接独立的共创工单环境后，可查看组别、工单和交接。";
+    return;
+  }
+  const viewer = user?.id;
+  const request = Symbol();
+  renderCollaboration.request = request;
+  list.textContent = "正在读取共创工单…";
+  const [groups, orders, memberships, routes, roster] = await Promise.all(
+    ["groups", "work_orders", "group_members", "handoff_templates", "roster_review"]
+      .map((table) => client.from("guild_" + table).select("*").order(
+        ({ groups: "name", work_orders: "id", group_members: "group_name",
+           handoff_templates: "id", roster_review: "roster_id" })[table]
+      ))
+  );
+  if (renderCollaboration.request !== request || viewer !== user?.id || view !== "collaboration") return;
+  if ([groups, orders, memberships, routes, roster].some((result) => result.error)) {
+    list.textContent = "共创工单暂不可用。";
+    return;
+  }
+  const admin = profile?.active && profile.role === "admin";
+  const lead = (group) => memberships.data.some(
+    (member) => member.guild_user_id === viewer && member.group_name === group && member.is_lead
+  );
+  const labels = { draft: "草稿", ready: "待接收", active: "制作中", review: "待验收", done: "已验收" };
+  const actions = (order) => {
+    if (order.status === "draft" && admin) return [["ready", "发布"]];
+    if (order.status === "ready" && lead(order.target_group)) return [["active", "接收"]];
+    if (order.status === "active" && lead(order.target_group)) return [["review", "提交验收"]];
+    if (order.status === "review" && lead(order.source_group)) return [["done", "通过"], ["active", "退回"]];
+    return [];
+  };
+  const options = ['<option value="">待确认</option>', ...groups.data.map((group) =>
+    `<option value="${esc(group.name)}">${esc(group.name)}</option>`)].join("");
+  list.innerHTML = `
+    ${admin ? `<form id="collaboration-edit">
+      <label>标题<input name="title" required></label>
+      <label>发起组<select name="source">${options}</select></label>
+      <label>制作组<select name="target">${options}</select></label>
+      <label>验收条件<textarea name="acceptance"></textarea></label>
+      <button class="primary" type="submit">保存草稿</button>
+    </form>` : ""}
+    <div id="collaboration-feedback" role="status"></div>
+    <h3>工单</h3>
+    ${orders.data.map((order) => `<article class="notice">
+      <strong>${esc(order.title)}</strong> · ${labels[order.status]}
+      <p>${esc(order.source_group || "发起组待确认")} → ${esc(order.target_group || "制作组待确认")}</p>
+      <p>${esc(order.acceptance)}</p>
+      ${order.deliverable ? `<p>交付内容　${esc(order.deliverable)}</p>` : ""}
+      ${order.review_note ? `<p>验收意见　${esc(order.review_note)}</p>` : ""}
+      ${admin && order.status === "draft" ? `<button class="outline" data-edit-order="${order.id}">编辑</button>` : ""}
+      ${actions(order).map(([status, label]) =>
+        `<button class="outline" data-order="${order.id}" data-status="${status}">${label}</button>`).join("")}
+    </article>`).join("") || "<p>暂无可查看的共创工单。</p>"}
+    <details><summary>组别（${groups.data.length}）</summary><ul>
+      ${groups.data.map((group) => `<li>${esc(group.name)} · ${esc(group.organization_status)}</li>`).join("")}
+    </ul></details>
+    <details><summary>对接链（${routes.data.length}）</summary><ul>
+      ${routes.data.map((route) => `<li><strong>${esc(route.title)}</strong> · ${esc(route.route)}<p>${esc(route.deliverable)}</p></li>`).join("")}
+    </ul></details>
+    ${admin ? `<details><summary>成员核实（${roster.data.length}）</summary><ul>
+      ${roster.data.map((member) => `<li>${esc(member.display_name)} · ${esc(member.suggested_group)} · ${esc(member.verification)}</li>`).join("")}
+    </ul></details>` : ""}`;
+  count.textContent = `${orders.data.length} 份工单`;
+  async function mutate(button, procedure, args) {
+    button.disabled = true;
+    try {
+      const { error: failure } = await client.rpc(procedure, args);
+      if (failure) throw failure;
+      if (view === "collaboration" && viewer === user?.id) await renderCollaboration();
+    } catch (failure) {
+      if (view === "collaboration" && viewer === user?.id && renderCollaboration.request === request) {
+        $("#collaboration-feedback").textContent = failure.message || "操作失败，请重试。";
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+  const form = $("#collaboration-edit");
+  if (form) {
+    for (const button of list.querySelectorAll("[data-edit-order]")) {
+      button.onclick = () => {
+        const order = orders.data.find((item) => String(item.id) === button.dataset.editOrder);
+        form.dataset.id = order.id;
+        form.elements.title.value = order.title;
+        form.elements.source.value = order.source_group || "";
+        form.elements.target.value = order.target_group || "";
+        form.elements.acceptance.value = order.acceptance;
+        form.elements.title.focus();
+      };
+    }
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      const fields = new FormData(form);
+      void mutate(event.submitter, "guild_save_work_order", {
+        p_id: form.dataset.id || null, p_title: fields.get("title"),
+        p_source: fields.get("source") || null, p_target: fields.get("target") || null,
+        p_acceptance: fields.get("acceptance"),
+      });
+    };
+  }
+  for (const button of list.querySelectorAll("[data-order]")) {
+    button.onclick = () => {
+      const status = button.dataset.status;
+      const order = orders.data.find((item) => String(item.id) === button.dataset.order);
+      const question = status === "review" ? "填写成果链接、版本或交付说明"
+        : order.status === "review" && status === "active" ? "填写退回原因" : "";
+      const note = question ? window.prompt(question) : "";
+      if (note === null) return;
+      void mutate(button, "guild_advance_work_order", {
+        p_id: button.dataset.order, p_status: status, p_note: note,
+      });
+    };
+  }
+}
+
 function render() {
   renderInbox();
   profile = data.profiles.find((p) => p.id === user?.id);
@@ -387,6 +509,14 @@ function render() {
       : !user
         ? "请先登录；新账号由负责人开通后，可查看任务和参与创作。"
         : "欢迎来到会馆。按自己的时间认领，验收通过后自动记录贡献。";
+  const linkStatus = $("#account-link-status");
+  if (linkStatus) {
+    const pendingLink = !demo && user && data.accountLinked === false;
+    linkStatus.hidden = !pendingLink;
+    linkStatus.textContent = pendingLink
+      ? "尚未关联西木会馆账户。请在西木会馆账户页验证邮箱，并联系负责人核对工单账号。"
+      : "";
+  }
   $("#new-task").hidden = profile?.role !== "admin";
   $("#stats").innerHTML = [
     [
@@ -423,6 +553,7 @@ function render() {
     .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   $("#crumb").textContent = {
     admin: "负责人工作台",
+    collaboration: "共创工单",
     board: "任务公告栏",
     mine: "我的画桌",
     gallery: "稿件展示",
@@ -430,6 +561,7 @@ function render() {
   }[view];
   $("#section-title").textContent = {
     admin: "发任务、分画师、看交稿。",
+    collaboration: "跨组任务与交接",
     board: "今天，想画点什么？",
     mine: "给每一份灵感，留一点时间。",
     gallery: "交上来的每一张，都在这里。",
@@ -437,7 +569,11 @@ function render() {
   }[view];
   $("#section-label").textContent =
     view === "rank" ? "THANK YOU FOR CREATING" : view === "gallery" ? "THE WALL OF WORKS" : "TAKE A LITTLE QUEST";
-  $("#toolbar").hidden = view === "rank" || view === "admin" || view === "gallery";
+  $("#toolbar").hidden = ["rank", "admin", "gallery", "collaboration"].includes(view);
+  if (view === "collaboration" && (demo || user)) {
+    void renderCollaboration();
+    return;
+  }
   if (!demo && !profile?.active) {
     $("#toolbar").hidden = true;
     if ($("#import-summary")) $("#import-summary").innerHTML = "";
@@ -580,8 +716,12 @@ async function load() {
     const ex = await client.from("guild_ex_rewards").select("*").order("created_at", {ascending:false});
     if(n !== seq) return false;
     data.ex_rewards = ex.data || [];
-    const previews = await client.rpc("guild_list_artwork_previews");
+    const [previews, accountLink] = await Promise.all([
+      client.rpc("guild_list_artwork_previews"),
+      client.from("guild_account_links").select("guild_user_id").eq("guild_user_id", user.id).maybeSingle(),
+    ]);
     if(n !== seq) return false;
+    data.accountLinked = accountLink.error ? null : Boolean(accountLink.data);
     data.previews = previews.data || [];
     data.previewsUnavailable = !!previews.error;
     accessLoad = "ready";
