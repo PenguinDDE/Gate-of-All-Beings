@@ -31,6 +31,10 @@ PROTOCOL = 1
 INVITE_TTL = 7 * 86400
 TICK_HZ = 10
 FULL_EVERY = 20          # full snapshot every 2 s heals any lost delta
+MSGS_PER_SECOND = 60
+BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
+
+_SNAPSHOT = object()     # queue marker: flush `Conn.snap`, older snapshots were already dropped
 CONTROL_RE = re.compile(r"[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]")
 
 
@@ -128,13 +132,17 @@ class Conn:
     dirty: bool = True
     moved_since_save: bool = False
     msg_times: deque = field(default_factory=lambda: deque(maxlen=200))
+    msg_sizes: deque = field(default_factory=lambda: deque(maxlen=200))
     chat_times: deque = field(default_factory=lambda: deque(maxlen=20))
     oc_times: deque = field(default_factory=lambda: deque(maxlen=10))
     corrections: int = 0
     part_colors: dict = field(default_factory=dict)
     face: dict = field(default_factory=dict)
     tile_times: deque = field(default_factory=lambda: deque(maxlen=64))
-    queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=400))
+    # Control messages only: snapshots travel in `snap`, so a stalled reader keeps 1 frame, not 40 s.
+    queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=64))
+    snap: str = ""
+    snap_queued: bool = False
     sent_bytes: int = 0
     recv_bytes: int = 0
     rtt_ms: float = 0.0
@@ -383,29 +391,45 @@ class Hub:
         return clock
 
     # ------------------------------------------------------------------ sending
-    def send(self, c: Conn, msg: dict) -> None:
-        if c.closed:
-            return
+    def _queue(self, c: Conn, text: str, snapshot: bool) -> None:
         try:
-            c.queue.put_nowait(json.dumps(msg, ensure_ascii=False, separators=(",", ":")))
+            if snapshot:
+                c.snap = text               # keep only the newest frame; the client interpolates and never needs the gap
+                if c.snap_queued:
+                    return
+                c.snap_queued = True
+                c.queue.put_nowait(_SNAPSHOT)
+            else:
+                c.queue.put_nowait(text)
         except asyncio.QueueFull:
             self.counters["send_overflow"] += 1
             c.closed = True                 # a client that cannot keep up is dropped, then reconnects
 
+    def send(self, c: Conn, msg: dict) -> None:
+        if c.closed:
+            return
+        self._queue(c, json.dumps(msg, ensure_ascii=False, separators=(",", ":")), msg.get("t") == "s")
+
     def broadcast(self, sid: str, msg: dict, exclude: str | None = None) -> None:
         payload = json.dumps(msg, ensure_ascii=False, separators=(",", ":"))
+        snapshot = msg.get("t") == "s"
         for c in self.members(sid):
             if c.pid != exclude:
-                try:
-                    c.queue.put_nowait(payload)
-                except asyncio.QueueFull:
-                    self.counters["send_overflow"] += 1
-                    c.closed = True
+                self._queue(c, payload, snapshot)
 
     async def writer(self, c: Conn) -> None:
         try:
             while not c.closed:
-                text = await c.queue.get()
+                item = await c.queue.get()
+                if item is _SNAPSHOT:
+                    c.snap_queued = False
+                    text, c.snap = c.snap, ""
+                    if not text:
+                        continue
+                elif isinstance(item, str):
+                    text = item
+                else:
+                    continue
                 c.sent_bytes += len(text)
                 await c.ws.send_text(text)
         except Exception:
@@ -541,16 +565,19 @@ class Hub:
         return n
 
     # ------------------------------------------------------------------ messages
-    def rate_ok(self, c: Conn, now: float) -> bool:
+    @staticmethod
+    def rate_ok(c: Conn, now: float, size: int = 0) -> bool:
         c.msg_times.append(now)
-        if len(c.msg_times) >= 60 and now - c.msg_times[-60] < 1.0:
-            return False
-        return True
+        c.msg_sizes.append(size)
+        while c.msg_times and now - c.msg_times[0] > 1.0:
+            c.msg_times.popleft()
+            c.msg_sizes.popleft()
+        return len(c.msg_times) <= MSGS_PER_SECOND and sum(c.msg_sizes) <= BYTES_PER_SECOND
 
     async def handle(self, c: Conn, raw: str) -> None:
         now = time.time()
         c.recv_bytes += len(raw)
-        if not self.rate_ok(c, now):
+        if not self.rate_ok(c, now, len(raw)):
             self.send(c, {"t": "error", "code": "rate_limited"})
             return
         try:
@@ -628,7 +655,8 @@ class Hub:
 
     async def on_move(self, c: Conn, m: dict, now: float) -> None:
         x, z = float(m["x"]), float(m["z"])
-        if not (math.isfinite(x) and math.isfinite(z)):
+        heading = float(m.get("dir", c.dir))
+        if not (math.isfinite(x) and math.isfinite(z) and math.isfinite(heading)):
             raise ValueError("non-finite")
         geo = self.geometry(c.space)
         dt = min(max(now - c.last_move, 0.05), 1.0)
@@ -648,7 +676,7 @@ class Hub:
             return
         was_idle = c.anim == "idle"
         c.x, c.z = round(x, 3), round(z, 3)
-        c.dir = float(m.get("dir", c.dir)) % (2 * math.pi)
+        c.dir = heading % (2 * math.pi)
         anim = m.get("anim", "walk")
         c.anim = anim if anim in ("idle", "walk", "run") else "walk"
         if dist > 0.001 and c.anim == "idle": c.anim = "walk"
