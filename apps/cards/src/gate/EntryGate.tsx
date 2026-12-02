@@ -32,7 +32,7 @@ function markFirstFrame() {
 }
 
 // paused: held while something covers the intro (the phone rotate prompt), resumed where it stopped.
-export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leaving: boolean; paused?: boolean; onEnter: () => void; onSkip: () => void }) {
+export function EntryGate({ leaving, paused = false, onEnter, onSkip, onFirstFrame }: { leaving: boolean; paused?: boolean; onEnter: () => void; onSkip: () => void; onFirstFrame: () => void }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<GateSceneHandle | null>(null);
   const fallbackPlaying = useRef(true);
@@ -45,6 +45,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const syncPlayback = useRef(() => {});
+  const [showCredits, setShowCredits] = useState(false);
   const [clock, setClock] = useState(0);
   const [sceneReady, setSceneReady] = useState(false);
   const [using3D, setUsing3D] = useState(false);
@@ -90,11 +91,18 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
       if (fallbackPlaying.current) fallbackRaf = requestAnimationFrame(fallbackTick);
     };
 
+    let firstFrameSeen = false;
+    const firstFrame = () => {
+      if (firstFrameSeen) return;
+      firstFrameSeen = true;
+      markFirstFrame();
+      onFirstFrame();
+    };
     let fallbackStarted = false;
     const startFallback = () => {
       if (cancelled) return;
       fallbackStarted = true;
-      markFirstFrame();
+      firstFrame();
       setSceneReady(true);
       setUsing3D(false);
       if (reducedMotion.matches) {
@@ -152,7 +160,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
           scrollFriendly: false,
           pixelRatio: 1.5,
           onFrame: ({ t }) => {
-            markFirstFrame();
+            firstFrame();
             const now = performance.now();
             if (t >= DURATION || now - lastUiUpdate.current >= 1000 * FRAME_CAP) {
               lastUiUpdate.current = now;
@@ -194,7 +202,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
       sceneRef.current = null;
       syncPlayback.current = () => {};
     };
-  }, []);
+  }, [onFirstFrame]);
   const wasPaused = useRef(paused);
   useEffect(() => {
     if (wasPaused.current === paused) return;
@@ -224,7 +232,7 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
   }
 
   return (
-    <section className={`gate ${leaving ? 'is-leaving' : ''}`} aria-label="众生之门 开场">
+    <section className={`gate ${leaving ? 'is-leaving' : ''}`} aria-label="众生之门 开场" data-credits-ready="" data-show-credits={showCredits ? "" : undefined}>
       <div className="gate-stage" aria-hidden="true">
         <div ref={hostRef} className="gate-scene-host" />
         {!using3D && <ReferenceScene2D seconds={seconds} theme={theme} layers={GATE_LAYERS} />}
@@ -256,7 +264,9 @@ export function EntryGate({ leaving, paused = false, onEnter, onSkip }: { leavin
         <span className="gate-language-host" />
       </div>
       <img className="gate-mark" src="/shared/shared-ui/brand/iridescently-mark.svg" alt="Iridescently" />
-      <div className="gate-content">
+      <button className="gate-credits-toggle" type="button" title="开场说明" aria-label="开场说明"
+        aria-controls="gate-credits" aria-expanded={showCredits} onClick={() => setShowCredits(open => !open)} />
+      <div className="gate-content" id="gate-credits">
         <p className="gate-eyebrow">罗小黑战记 · 非商业同人</p>
         <h1 className="gate-title">众生之门</h1>
         <p className="gate-subtitle">THE GATE OF ALL BEINGS</p>

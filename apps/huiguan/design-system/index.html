@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="site-layout design-manual manual-theme">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -20,9 +20,12 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
   @media(max-width:700px){.grid2{grid-template-columns:1fr;}}
 </style>
+<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
+<link rel="stylesheet" href="manual-layout.css">
 </head>
 <body class="qc-body">
 <div class="wrap">
+  <header class="manual-index">
   <h1>西木会馆 · 设计系统</h1>
   <p class="sub">design token + 组件库 + 规范 · 详见 design-system.md / design-system.css · <a href="colors.html" style="color:var(--qc-accent)">中国古色·五行色库 →</a> · <a href="assets-library.html" style="color:var(--qc-accent)">素材库 →</a></p>
 
@@ -31,6 +34,7 @@
     <span style="font-size:13px;">众生之门与各游戏模块的 HUD、面板、气泡、按钮、输入框、确认框和加载出错状态：实时示例、全部状态、token 与可复制用法。</span></div>
     <span class="qc-btn">打开组件库</span>
   </a>
+  </header>
 
   <section>
     <h2 class="qc-h2">色彩 Color</h2>

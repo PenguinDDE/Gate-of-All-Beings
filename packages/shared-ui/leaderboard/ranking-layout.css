@@ -1,0 +1,145 @@
+.leaderboard-page main {
+  width: min(980px,calc(100% - 64px));
+  max-width: none;
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+}
+
+.leaderboard-page :is(.card,.chain,.reward) {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.leaderboard-page .card {
+  padding: 24px 0;
+  margin: 0 0 18px;
+}
+
+.leaderboard-page .chain {
+  padding: 12px 0;
+}
+
+.leaderboard-page .rows li {
+  padding-block: 10px;
+}
+
+.leaderboard-page .tabs .active {
+  background: var(--ds-current);
+  color: var(--ds-on);
+  font-weight: 700;
+}
+
+@media (min-width:900px) {
+  .leaderboard-page main {
+    display: grid;
+    grid-template-columns: minmax(0,1.7fr) minmax(255px,.9fr);
+    gap: 16px 46px;
+    width: min(1220px,calc(100% - 88px));
+  }
+
+  .leaderboard-page main>header {
+    grid-column: 1/-1;
+  }
+
+  .leaderboard-page .ranking-board {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .leaderboard-page .ranking-sections {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    background: var(--leaf);
+    padding: 0 20px;
+  }
+
+}
+@media (max-width:899px) {
+  .leaderboard-page .ranking-board {
+    margin-bottom: 20px;
+  }
+
+}
+.leaderboard-page #tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.leaderboard-page #tabs button[role=tab] {
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--copy);
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  font: 500 15px/1.4 var(--ds-ui);
+}
+
+.leaderboard-page #tabs button[aria-selected=true] {
+  background: var(--binding);
+  color: #fffdf3;
+  font-weight: 700;
+}
+
+.leaderboard-page #rows li :is(.rank,.score) {
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-page #rows li .rank.top {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.leaderboard-page #rows li .score {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+@media (hover:hover) {
+  .leaderboard-page #tabs button[aria-selected=false]:hover {
+    background: var(--leaf);
+    color: var(--ink);
+  }
+
+}
+@media (max-width:600px) {
+  .leaderboard-page #tabs {
+    gap: 2px;
+  }
+
+  .leaderboard-page #tabs button[role=tab] {
+    font-size: 14px;
+    padding: 5px 9px;
+  }
+
+}
+.leaderboard-page main>header h1 {
+  font: 600 clamp(30px,3.6vw,55px)/1.2 var(--writing);
+  margin: 0;
+}
+
+.leaderboard-page main>.ranking-sections {
+  background: var(--leaf);
+}
+
+.leaderboard-page .ranking-sections .tasks li {
+  background: transparent;
+  border: 0;
+  line-height: 1.6;
+}
+
+.leaderboard-page .ranking-board .rows li {
+  padding-block: 9px;
+}
+
+@media (min-width:900px) {
+  .leaderboard-page .ranking-board .rows li {
+    min-height: 44px;
+  }
+
+}

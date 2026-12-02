@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { createVectorAtlas } from "./vector-atlas";
 import { ATLAS_NODES, MAP_SIZE, normalizedPosition, type AtlasNode } from "./nodes";
 import "./style.css";
+import '../../../packages/shared-ui/site-layout.css';
+import './atlas-layout.css';
 
 type Theme = "light" | "dark";
 type MarkerBinding = { button: HTMLButtonElement; railButton?: HTMLButtonElement };
@@ -343,6 +345,7 @@ function updatePanel() {
     button.setAttribute("aria-pressed", String(index === active));
     railButton?.classList.toggle("active", index === active);
     railButton?.setAttribute("aria-pressed", String(index === active));
+    if (railButton) railButton.tabIndex = index === active ? 0 : -1;
   });
 }
 

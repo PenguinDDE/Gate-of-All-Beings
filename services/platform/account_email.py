@@ -5,6 +5,7 @@ import secrets
 import smtplib
 import ssl
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
@@ -27,6 +28,42 @@ def init_schema(conn):
         PRIMARY KEY (kind, uid))""")
     conn.execute("CREATE TABLE IF NOT EXISTS account_email_attempts (bucket TEXT NOT NULL, at REAL NOT NULL)")
     conn.execute("CREATE INDEX IF NOT EXISTS account_email_attempts_bucket ON account_email_attempts(bucket, at)")
+
+
+def match_verified_roster_emails(conn, emails, resolve_identity):
+    """Resolve roster entries in order for a trusted, offline import caller.
+
+    The caller owns the read transaction. Only a unique verified binding to
+    the same active account owner is eligible. Matching does not grant access.
+    """
+    normalized = [value.strip().casefold() if isinstance(value, str) else ""
+                  for value in emails]
+    counts = Counter(normalized)
+    results = []
+    for value in normalized:
+        if not value:
+            results.append(("missing_email", None))
+            continue
+        if len(value) > 254 or not EMAIL_RE.fullmatch(value):
+            results.append(("invalid_email", None))
+            continue
+        if counts[value] != 1:
+            results.append(("duplicate_roster_email", None))
+            continue
+        row = conn.execute(
+            "SELECT kind, uid FROM account_emails WHERE email_norm=? AND verified_at<>''",
+            (value,),
+        ).fetchone()
+        if row is None:
+            results.append(("no_verified_account", None))
+            continue
+        kind, uid = row
+        identity = resolve_identity(kind, uid)
+        if not identity or identity["kind"] != kind or str(identity["uid"]) != uid:
+            results.append(("inactive_or_changed_account", None))
+            continue
+        results.append(("matched", (kind, uid)))
+    return results
 
 
 def _mail_setting():

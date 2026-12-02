@@ -1,0 +1,70 @@
+.rebirth-game .Splash h1 {
+  letter-spacing: 0;
+  line-height: 1.16;
+  background-image: none !important;
+  color: var(--ds-ink) !important;
+  -webkit-text-fill-color: var(--ds-ink);
+}
+
+.rebirth-game :is(.Splash-element,.Splash-branch,.Splash-guild,.Splash-difficulty) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  margin-block: 24px;
+}
+
+.rebirth-game :is(.Splash-elementGrid,.Splash-branchGrid,.Splash-guildGrid,.Splash-difficultyGrid) {
+  gap: 14px;
+}
+
+.rebirth-game :is(.Splash-elementItem,.Splash-branchItem,.Splash-guildItem,.Splash-difficultyItem) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.rebirth-game .Splash .is-selected {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  font-weight: 700;
+}
+
+@media (min-width:900px) {
+  .rebirth-game article.Splash {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px 44px;
+    align-items: start;
+    max-width: 1230px;
+    width: calc(100% - 88px);
+    margin: auto;
+    text-align: left;
+  }
+
+  .rebirth-game article.Splash>:not(.Splash-element) {
+    grid-column: 1/-1;
+  }
+
+  .rebirth-game .Splash h1 {
+    font: 600 clamp(44px,5.6vw,82px)/1.1 var(--writing);
+    margin: 16px 0;
+  }
+
+  .rebirth-game .Splash .Splash-element {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .rebirth-game .Splash .Splash-elementGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(76px,1fr));
+    gap: 8px;
+  }
+
+}
+.rebirth-game .Splash .Splash-elementTitle {
+  font-family: var(--writing);
+  font-size: 21px;
+}

@@ -1,0 +1,341 @@
+.management-board :is(.paper-panel,#era-panel,#hud,#log-bar) {
+  background: var(--ds-paper);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ds-ink);
+}
+
+.management-board :is(.build-item,.colonist-item,.resource-pill) {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.management-board .build-item {
+  padding-block: 9px;
+  text-align: left;
+}
+
+.management-board :is(.era-tab,.speed-btn,.panel-tabs button,.map-controls button) {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.management-board :is(.era-tab.active,.panel-tabs button.active,.speed-btn.active,.build-item.selected) {
+  background: var(--ds-current);
+  color: var(--ds-on);
+  font-weight: 700;
+}
+
+.management-board .map-label--colonist {
+  transform: translateY(-9px);
+}
+
+@media (min-width:900px) {
+  .management-board #stage {
+    display: grid;
+    grid-template-columns: minmax(175px,.72fr) minmax(0,3.5fr) minmax(170px,.75fr);
+    gap: 10px;
+    padding: 8px;
+  }
+
+  .management-board #hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px;
+  }
+
+  .management-board #era-panel {
+    padding: 6px 20px;
+  }
+
+  .management-board #build-panel,
+  .management-board #colonist-panel {
+    min-width: 0;
+  }
+
+  .management-board #canvas-wrap {
+    border: 0;
+    border-radius: 0;
+  }
+
+}
+.management-board #hud .hud-resources b {
+  font-variant-numeric: tabular-nums;
+}
+
+.management-board .paper-panel .panel-heading {
+  padding: 12px 14px 8px;
+}
+
+.management-board .paper-panel .panel-tabs {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.management-board .paper-panel .panel-tabs button {
+  min-height: 40px;
+  flex: 1 1 auto;
+  border: 0;
+  color: #424e3d;
+  background: #eeede1;
+}
+
+.management-board .paper-panel .panel-tabs button.active,
+.management-board #hud .speed-btn.active {
+  background: #344936;
+  color: #faf9f1;
+  font-weight: 700;
+}
+
+.management-board #build-list .build-item {
+  min-height: 45px;
+  align-items: center;
+}
+
+.management-board #build-list .bi-cost {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.management-board #app #era-panel :is(.era-current,.era-detail,.era-desc,.era-state-cur,b) {
+  color: #f4f5e9;
+}
+
+.management-board #app #era-panel .era-tab {
+  color: #f2f5e8;
+  background: transparent;
+  border-color: #879888;
+  opacity: 1;
+}
+
+.management-board #app #era-panel .era-tab.active {
+  font-weight: 700;
+}
+
+.management-board #colonist-list .colonist-item {
+  gap: 3px 5px;
+}
+
+.management-board #colonist-list .ci-need {
+  grid-column: 2/-1;
+  text-align: left;
+  min-width: 0;
+  white-space: normal;
+  font-size: 12px;
+}
+
+.management-board body:has(#game-canvas),
+.management-board #app:has(#game-canvas) {
+  background: var(--page-paper);
+  color: var(--page-ink);
+}
+
+.management-board #app :is(#hud,#stage,#build-panel,#colonist-panel) {
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  background: var(--page-paper);
+  color: var(--page-ink);
+}
+
+.management-board #app #era-panel {
+  background: var(--page-wash) !important;
+  color: var(--page-ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.management-board #app #era-panel :is(.era-current,.era-detail,.era-desc,.era-state-cur,b,.era-tab) {
+  color: var(--page-ink);
+  border-color: transparent;
+}
+
+.management-board #app #era-panel .era-tab.active {
+  background: var(--page-action);
+  color: var(--page-on-action);
+}
+
+.management-board #app #canvas-wrap {
+  outline: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+@media (min-width:900px) {
+  .management-board #app #stage {
+    padding: 10px 0 0;
+    gap: clamp(10px,1.4vw,20px);
+  }
+
+  .management-board #app #hud {
+    padding-inline: 8px;
+  }
+
+}
+.management-board #app #canvas-wrap {
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--page-ink) 62%, var(--page-paper));
+  border-radius: 8px;
+}
+
+.management-board #game-canvas:focus-visible {
+  outline: 2px solid var(--page-action);
+  outline-offset: -4px;
+}
+
+@media (min-width: 901px) {
+  .management-board #app #stage {
+    display: grid;
+    grid-template-columns: clamp(166px, 15.5vw, 244px) minmax(0, 1fr) clamp(216px, 18vw, 296px);
+  }
+
+  .management-board #app #stage > .paper-panel {
+    width: auto;
+    min-width: 0;
+  }
+
+}
+@media (max-width: 900px) {
+  .management-board #app #stage {
+    display: flex;
+  }
+
+}
+.management-board #colonist-panel .panel-scroll {
+  min-width: 0;
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+}
+
+.management-board #colonist-list .colonist-item {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) max-content 1.35em;
+  column-gap: 7px;
+  row-gap: 3px;
+  align-items: center;
+  padding: 10px 8px;
+  margin-block-end: 2px;
+  border: 0;
+  border-radius: 5px;
+  box-sizing: border-box;
+  color: var(--page-ink);
+}
+
+.management-board #colonist-list .colonist-item:hover {
+  background: color-mix(in srgb, var(--page-wash) 55%, var(--page-paper));
+}
+
+.management-board #colonist-list .colonist-item.selected {
+  background: var(--page-wash);
+}
+
+.management-board #colonist-list .ci-dot {
+  grid-area: 1 / 1;
+  width: 9px;
+  height: 9px;
+}
+
+.management-board #colonist-list .ci-name {
+  grid-area: 1 / 2;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.management-board #colonist-list .ci-elem {
+  grid-area: 1 / 3;
+  font-size: 12px;
+  color: var(--page-copy);
+}
+
+.management-board #colonist-list .ci-mood {
+  grid-area: 1 / 4;
+  text-align: center;
+}
+
+.management-board #colonist-list :is(.ci-need, .ci-desc) {
+  grid-column: 2 / -1;
+  color: var(--page-copy);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.management-board #colonist-list .ci-desc {
+  padding: 0;
+  white-space: normal;
+  overflow: visible;
+}
+
+.management-board #colonist-list .ci-detail {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  padding: 8px 0 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.management-board #colonist-list .ci-d-row {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.management-board #colonist-list .ci-d-label,
+.management-board #colonist-list .ci-d-need b {
+  color: var(--page-copy);
+}
+
+.management-board #colonist-list .ci-d-needs {
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.management-board #colonist-list .ci-d-need {
+  display: grid;
+  grid-template-columns: max-content minmax(24px, 1fr) 3ch;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.management-board #colonist-list .ci-dn-name {
+  width: auto;
+  min-width: 4.5em;
+  color: var(--page-ink);
+}
+
+.management-board #colonist-list .ci-d-need b {
+  width: auto;
+  text-align: right;
+}
+
+.management-board #colonist-list .ci-dn-bar {
+  height: 6px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--page-action) 23%, var(--page-paper));
+  mask-image: repeating-linear-gradient(to right, black 0 calc(10% - 1.5px), transparent calc(10% - 1.5px) 10%);
+}
+
+.management-board #colonist-list .ci-dn-bar > div {
+  background: var(--page-action);
+  border-radius: 0;
+}

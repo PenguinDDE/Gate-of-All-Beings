@@ -39,7 +39,7 @@ export function mountSpiritPlayground(root) {
       <section class="spirit-arena" aria-label="灵体活动场地">
         <canvas class="spirit-canvas" tabindex="0" aria-label="灵体场地，WASD 或点击移动" aria-describedby="spirit-help"></canvas>
         <div class="spirit-nameplates" aria-hidden="true"></div>
-        <p class="spirit-status" role="status">正在感应附近的灵体…</p>
+        <p class="spirit-status" role="status"><span class="spirit-status-line">正在感应附近的灵体…</span></p>
         <div class="spirit-arena-label"><span class="spirit-name">小灵</span><span class="spirit-room-count">林间灵体：连接中</span><span class="spirit-network-metrics">等待灵域状态…</span></div>
         <div class="spirit-arena-tools"><button class="spirit-poke" type="button">戳一下 ✦</button><button class="spirit-reset" type="button">回到场地中央</button></div>
         <p class="spirit-help" id="spirit-help"><span class="spirit-keyboard-help"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><span>点击空地前往 · 戳自己的灵体 · 点同伴靠近并贴住</span><span class="spirit-touch-help">单指拖拽、双指拉伸挤压</span></p>
@@ -333,7 +333,7 @@ export function mountSpiritPlayground(root) {
   };
   const fail = message => {
     ready = false; syncActivity(); controller?.setActive(false);
-    status.hidden = false; status.textContent = message; status.setAttribute('role', 'alert');
+    status.hidden = false; status.querySelector('.spirit-status-line').textContent = message; status.setAttribute('role', 'alert');
   };
   listen(document, 'visibilitychange', syncActivity);
   listen(document, 'softie-route', syncActivity);

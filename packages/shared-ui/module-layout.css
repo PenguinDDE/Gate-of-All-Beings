@@ -1,0 +1,57 @@
+.module-shell .shell-topbar {
+  background: var(--ds-paper);
+  border: 0;
+  gap: 4px;
+}
+
+.module-shell .shell-topbar a {
+  color: var(--ds-ink);
+  font-weight: 500;
+}
+
+.module-shell .shell-topbar a.active {
+  color: white;
+  background: var(--ds-select,#364536);
+  font-weight: 700;
+}
+
+.module-shell .shell-topbar a.active::after {
+  display: none;
+}
+
+html.module-shell[data-qc-nav=hidden] #qc-nav,
+html.module-shell #qc-nav[hidden] {
+  display: none !important;
+}
+
+html.module-shell[data-qc-nav=hidden] #iridescently-shell-chrome {
+  top: 0;
+}
+
+.module-shell #iridescently-shell-chrome {
+  align-items: center;
+  gap: 8px;
+  background: var(--page-paper);
+  box-shadow: none;
+}
+
+.module-shell #iridescently-shell-navlinks {
+  height: 100%;
+  align-items: center;
+  gap: 3px;
+}
+
+.module-shell #iridescently-shell-navlinks a {
+  min-height: 36px;
+  border-radius: 4px;
+  color: var(--page-copy);
+}
+
+.module-shell #iridescently-shell-navlinks a.active {
+  background: var(--page-action);
+  color: var(--page-on-action);
+}
+
+.module-shell #iridescently-shell-navlinks a.active::after {
+  content: none;
+}

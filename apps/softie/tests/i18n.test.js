@@ -12,6 +12,6 @@ test('both languages cover all visible, metadata, accessibility and error keys',
     assert.equal(typeof translate(language, key), 'string', `${language}.${key}`);
     assert.ok(translate(language, key).length > 0);
   }
-  assert.match(html, /<html lang="zh-CN">/);
+  assert.match(html, /<html\b[^>]*\blang="zh-CN"[^>]*>/);
   assert.equal(translate('unknown', 'heading'), messages.zh.heading);
 });
