@@ -35,6 +35,8 @@ MSGS_PER_SECOND = 60
 BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
 
 _SNAPSHOT = object()     # queue marker: flush `Conn.snap`, older snapshots were already dropped
+LAG_LIMIT_MS = 15000     # a client reporting more than this round trip is 15 s behind: drop it so it reconnects
+
 CONTROL_RE = re.compile(r"[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]")
 
 
@@ -178,7 +180,8 @@ class Hub:
         self.creature_states: dict[str, dict] = {}
         self.tick_ms = deque(maxlen=300)
         self.counters = {"connects": 0, "disconnects": 0, "kicks": 0, "rejected_moves": 0, "chat": 0,
-                         "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "errors": 0, "reconnects": 0}
+                         "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "lag_dropped": 0,
+                         "errors": 0, "reconnects": 0}
         self.errors: deque = deque(maxlen=200)
         self.events: deque = deque(maxlen=200)
         self.started = time.time()
@@ -394,6 +397,15 @@ class Hub:
     def _queue(self, c: Conn, text: str, snapshot: bool) -> None:
         try:
             if snapshot:
+                if c.rtt_ms > LAG_LIMIT_MS:
+                    # Snapshots already in the kernel hold seconds of stale positions and this client is
+                    # draining them slower than we add them, so it would stay minutes behind forever.
+                    # Dropping the connection is fresher: the client reconnects 0.5 s later to a clean stream.
+                    self.counters["lag_dropped"] += 1
+                    self.note("lagging", pid=c.pid, rtt_ms=c.rtt_ms)
+                    c.closed = True
+                    asyncio.create_task(self.detach(c, "lagging"))
+                    return
                 c.snap = text               # keep only the newest frame; the client interpolates and never needs the gap
                 if c.snap_queued:
                     return

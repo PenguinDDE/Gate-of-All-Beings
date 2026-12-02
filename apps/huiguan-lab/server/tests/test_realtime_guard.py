@@ -1,8 +1,10 @@
 """Realtime guards: snapshot coalescing, the per-connection byte budget, and non-finite moves."""
+import asyncio
 import json
+from collections import Counter
 from contextlib import closing
 
-from lab.world import BYTES_PER_SECOND, MSGS_PER_SECOND, Conn, Hub
+from lab.world import BYTES_PER_SECOND, LAG_LIMIT_MS, MSGS_PER_SECOND, Conn, Hub
 from test_gateway import enter, recv_until
 
 
@@ -12,7 +14,14 @@ def conn() -> Conn:
 
 class FakeHub:
     def __init__(self):
-        self.counters = {"send_overflow": 0}
+        self.counters = Counter()
+        self.detached = []
+
+    async def detach(self, c, reason="closed"):
+        self.detached.append((c.pid, reason))
+
+    def note(self, kind, **detail):
+        pass
 
 
 # ---------------------------------------------------------------- outbound queue
@@ -23,6 +32,26 @@ def test_snapshot_keeps_only_the_newest_frame():
     assert c.queue.qsize() == 1 and c.snap == "frame4"
     Hub._queue(hub, c, "chat", False)
     assert c.queue.qsize() == 2          # control messages still queue behind the pending frame
+
+
+def test_lagging_client_is_dropped_instead_of_fed_stale_snapshots():
+    hub, c = FakeHub(), conn()
+    c.rtt_ms = LAG_LIMIT_MS + 1
+
+    async def run():
+        Hub._queue(hub, c, "frame", True)
+        await asyncio.sleep(0.01)
+
+    asyncio.run(run())
+    assert c.closed and c.queue.qsize() == 0 and hub.counters["lag_dropped"] == 1
+    assert hub.detached == [("p_test", "lagging")]
+
+
+def test_healthy_client_still_gets_snapshots():
+    hub, c = FakeHub(), conn()
+    c.rtt_ms = 120
+    Hub._queue(hub, c, "frame", True)
+    assert not c.closed and c.queue.qsize() == 1 and c.snap == "frame"
 
 
 def test_stalled_reader_is_dropped_not_buffered():

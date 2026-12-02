@@ -3,6 +3,7 @@
 ## 网络与外网入口
 
 - 外网入口已经由负责人建好（Tunnel `zszm-lab-v2`）。本机的外网流量都经过 Mihomo TUN 代理。实测 Tunnel 改走 http2 后（QUIC 经代理时会断流），下载约 1.5–3 Mbps，首次加载 10 MB 游戏包需要 30–60 秒；外网 WebSocket 往返 1.1–1.3 秒，因为客户端和 Tunnel 都要经过本机代理。有一段时间，本机到 Cloudflare 代理的 `.cn` 主机（包括 `pc-huiguan`）还出现过 TLS 握手失败。建议在 Mihomo 里给 `cloudflared.exe`（或 `*.argotunnel.com` 以及 198.41.192.0/20、198.41.200.0/21）加一条直连规则，并用手机流量这类真正外部的网络复测。`.cn` 正式站当初迁到国内 CDN，可能也是同类原因；`pc-lab.iridescently.cn` 走的是 Cloudflare 代理，在中国大陆的可用性需要实测。
+- 慢链路下的位置快照：24 人在场时网关每秒发 10 次、每次约 2 KB。实测让读者每秒只读 0.5 条（`SO_RCVBUF=2048`），它读到的快照落后 60–106 秒；同一时间网关 RSS 只涨 0.7 MB——积压全在操作系统发送缓冲里，应用层既看不见也丢不掉，只能断开让客户端重连。卡死超过约 20 秒的客户端会先被 uvicorn 的 keepalive（`ws_ping_timeout=20`）断掉。真正的收敛要靠客户端自己发现帧陈旧（>3 秒）后重连，否则快速链路一切正常、慢链路看到的是「几十秒前的世界」。
 - `cloudflared.yml` 加了 `protocol: http2`（原配置备份在同目录 `cloudflared.yml.bak-20261106-quic`）。
 - Cloudflare 在页面里自动注入了 Web Analytics 的 beacon 脚本，被 LAB 的 CSP 拦截。这不影响功能，只会在控制台留下报错；如果不需要，可以在 Cloudflare 里关闭这个主机的 Web Analytics。
 - 27 条旧 pc-* 记录仍然全部保留，需要负责人在 CLOUDFLARE-DNS-AUDIT.md 的方案 A、B、C 中选择。
