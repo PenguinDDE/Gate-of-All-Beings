@@ -571,14 +571,12 @@ def create_app(lab: Lab) -> FastAPI:
                 msg = await ws.receive()
                 if msg["type"] == "websocket.disconnect":
                     break
-                text = msg.get("text")
-                if text is None and msg.get("bytes") is not None:
-                    text = msg["bytes"].decode("utf-8", "replace")
-                if text is None:
+                raw = msg.get("text") if msg.get("text") is not None else msg.get("bytes")
+                if raw is None:
                     continue
-                if len(text) > 12 * 1024 * 1024:
+                if len(raw) > 12 * 1024 * 1024:
                     break
-                await lab.hub.handle(conn, text)
+                await lab.hub.handle(conn, raw)
         except (WebSocketDisconnect, RuntimeError, TimeoutError):
             pass
         finally:

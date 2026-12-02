@@ -620,19 +620,25 @@ class Hub:
             c.msg_sizes.popleft()
         return len(c.msg_times) <= MSGS_PER_SECOND and sum(c.msg_sizes) <= BYTES_PER_SECOND
 
-    async def handle(self, c: Conn, raw: str) -> None:
+    async def handle(self, c: Conn, raw: str | bytes) -> None:
         now = time.time()
         c.recv_bytes += len(raw)
         if not self.rate_ok(c, now, len(raw)):
             self.send(c, {"t": "error", "code": "rate_limited"})
             return
         try:
-            msg = json.loads(raw)
+            if isinstance(raw, (bytes, bytearray)):
+                if not c.packed:
+                    raise ValueError("unsigned")
+                msg = snapcodec.read_move(raw)
+            else:
+                msg = json.loads(raw)
             if not isinstance(msg, dict):
                 raise ValueError
             kind = msg.get("t")
         except ValueError:
-            self.send(c, {"t": "error", "code": "bad_json"})
+            # A bad binary frame gets the same answer as bad JSON: the client falls back or drops it.
+            self.send(c, {"t": "error", "code": "bad_json" if isinstance(raw, str) else "bad_frame"})
             return
         fn = getattr(self, "on_" + str(kind), None) if isinstance(kind, str) and kind.isidentifier() else None
         if fn is None:

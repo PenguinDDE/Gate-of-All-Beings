@@ -266,6 +266,23 @@ func apply_frame_bytes(data: PackedByteArray) -> void:
 		push_npc_motion(rows, stamp)
 
 
+## Client-to-server move (server/lab/snapcodec.py kind 3): the same header, one 6 byte body.
+func frame_move(seq: int, x: float, z: float, dir: float, anim: String) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(17)
+	out.encode_u8(0, 0x53)
+	out.encode_u8(1, 0x32)
+	out.encode_u8(2, 3)
+	out.encode_u16(3, seq)
+	out.encode_u32(5, Time.get_ticks_msec() & 0xFFFFFFFF)
+	out.encode_u16(9, 1)
+	out.encode_s16(11, clampi(roundi(x * 20.0), -32767, 32767))
+	out.encode_s16(13, clampi(roundi(z * 20.0), -32767, 32767))
+	out.encode_u8(15, int(fposmod(dir, TAU) / TAU * 256.0) & 0xFF)
+	out.encode_u8(16, maxi(0, SNAP_ANIMS.find(anim)))
+	return out
+
+
 ## The stamp is uint32 milliseconds: unwrap it per stream so a wrap never moves the clock back.
 func frame_seconds(stream: String, ms: int) -> float:
 	var c: Array = clock_stamps[stream]

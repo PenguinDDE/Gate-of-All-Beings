@@ -80,6 +80,13 @@ func _initialize() -> void:
 	w.set_npcs([])
 	check(w.npc_slot_ids.is_empty(), "slot mapping dies with the body")
 
+	# The move frame the client sends back is the same header with one 6 byte body.
+	var move: PackedByteArray = w.frame_move(9, 1.25, -2.5, 3.14159, "walk")
+	check(move.size() == 17 and move[2] == 3, "move frame header")
+	check(move.decode_u16(3) == 9 and move.decode_u16(9) == 1, "move frame carries its seq")
+	check(move.decode_s16(11) == 25 and move.decode_s16(13) == -50, "move frame is a 5 cm grid")
+	check(move[15] == 127 and move[16] == 1, "move frame names half a turn and walk: dir=%d anim=%d" % [move[15], move[16]])
+
 	if failures.is_empty():
 		print("snapshot_frame ok")
 		quit(0)

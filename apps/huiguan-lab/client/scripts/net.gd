@@ -18,6 +18,7 @@ const AndroidBrowserLogin = preload("res://scripts/native_android_browser_login.
 const DEVICE_FILE := "user://lab_account_device.json"
 const REDEEM_ATTEMPTS := 4
 var socket := WebSocketPeer.new()
+var packed := false                # a packed frame arrived: the gateway speaks b2 both ways
 var url := ""
 var cookie := ""
 var state := "idle"
@@ -74,6 +75,7 @@ func connect_to_server() -> void:
 
 func _open_socket() -> void:
 	stopped = false
+	packed = false
 	_ping_sent.clear()
 	socket = WebSocketPeer.new()
 	socket.inbound_buffer_size = 4 * 1024 * 1024
@@ -573,6 +575,11 @@ func send(msg: Dictionary) -> void:
 		socket.send_text(JSON.stringify(msg))
 
 
+func send_bytes(data: PackedByteArray) -> void:
+	if socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		socket.send(data)
+
+
 func _set_state(s: String, detail := "") -> void:
 	if s != state or detail != "":
 		state = s
@@ -598,6 +605,7 @@ func _process(_delta: float) -> void:
 		while socket.get_available_packet_count() > 0:
 			var packet := socket.get_packet()
 			if not socket.was_string_packet():
+				packed = true
 				message.emit({"t": "bin", "data": packet})
 				continue
 			var text := packet.get_string_from_utf8()

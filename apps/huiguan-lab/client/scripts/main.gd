@@ -1777,7 +1777,10 @@ func _process(delta: float) -> void:
 		seq += 1
 		last_sent = cur
 		last_anim = world.me["anim"]
-		Net.send({"t": "move", "x": snappedf(cur.x, 0.001), "z": snappedf(cur.y, 0.001), "dir": snappedf(cur.z, 0.01), "anim": world.me["anim"], "seq": seq})
+		if Net.packed:
+			Net.send_bytes(world.frame_move(seq, cur.x, cur.y, cur.z, world.me["anim"]))
+		else:
+			Net.send({"t": "move", "x": snappedf(cur.x, 0.001), "z": snappedf(cur.y, 0.001), "dir": snappedf(cur.z, 0.01), "anim": world.me["anim"], "seq": seq})
 	world.interpolate()
 	var now := Time.get_ticks_msec() / 1000.0
 	if Net.state == "open" and now >= next_oc_request_at:

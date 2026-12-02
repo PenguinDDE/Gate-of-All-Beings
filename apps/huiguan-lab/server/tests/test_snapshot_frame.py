@@ -177,3 +177,53 @@ def test_slots_are_unique_and_released(gateway):
     finally:
         two.close()
         one.close()
+
+
+def test_move_frame_layout():
+    data = snapcodec.pack_move(7, 1234, 12.34, -5.67, 1.57, "run")
+    assert len(data) == 17
+    kind, seq, _stamp, rows = snapcodec.unpack(data)
+    assert (kind, seq) == (snapcodec.MOVE, 7)
+    assert rows == [(247, -113, 63, 2)]
+    move = snapcodec.read_move(data)
+    assert (move["t"], move["anim"], move["seq"]) == ("move", "run", 7)
+    assert move["x"] == pytest.approx(12.35) and move["z"] == pytest.approx(-5.65)
+    for bad in (b"", b"S2", snapcodec.pack_players(1, 1, []), bytes(17)):
+        with pytest.raises(ValueError):
+            snapcodec.read_move(bad)
+
+
+def test_packed_client_moves_with_frames(gateway):
+    sock, welcome = enter(gateway, snap=snapcodec.VERSION)
+    try:
+        x, z = welcome["you"]["x"] + 0.006, welcome["you"]["z"]
+        sock.send(snapcodec.pack_move(1, 0, x, z, 0.0, "walk"))
+        for msg, _parsed in frames(sock, 5.0):
+            if isinstance(msg, str):
+                continue
+            kind, _seq, _ms, rows = snapcodec.unpack(msg)
+            mine = next((row for row in rows if kind == snapcodec.PLAYERS and row[0] == welcome["you"]["slot"]), None)
+            if mine and abs(mine[1] / snapcodec.SCALE - x) < 0.06:
+                assert mine[4] == 1
+                return
+        pytest.fail("the move frame did not move the player")
+    finally:
+        sock.close()
+
+
+def test_plain_client_may_not_send_frames(gateway):
+    sock, welcome = enter(gateway)
+    try:
+        sock.send(snapcodec.pack_move(1, 0, welcome["you"]["x"], welcome["you"]["z"], 0.0, "idle"))
+        assert recv_until(sock, "error")["code"] == "bad_frame"
+    finally:
+        sock.close()
+
+
+def test_bad_frame_is_rejected(gateway):
+    sock, _welcome = enter(gateway, snap=snapcodec.VERSION)
+    try:
+        sock.send(bytes([0x53, 0x32, 0x03, 0x00, 0x01]))
+        assert recv_until(sock, "error")["code"] == "bad_frame"
+    finally:
+        sock.close()
