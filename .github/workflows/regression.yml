@@ -5,6 +5,9 @@ name: Regression
 # provenance and dependency audits. Pull requests run it again as `merge-gate` on
 # GitHub's merge of the head into the current base, so the check a merge waits on
 # covers the merged result, not the head alone.
+#
+# No `paths` filter on purpose: `regression` / `merge-gate` are required checks, and a
+# workflow skipped by path filtering leaves them "Expected" forever, blocking the merge.
 on:
   push:
     branches: ['**']
@@ -36,9 +39,19 @@ jobs:
       - name: Select disposable storage
         # The runner context is not available in job-level env, so it is set here.
         run: echo "IRIDESCENTLY_STORAGE_ROOT=$RUNNER_TEMP/iridescently-storage" >> "$GITHUB_ENV"
+      # Audits read the lockfiles only (~2s each) and need no install, so they run first: a
+      # vulnerable lockfile fails in seconds instead of after the full build and suite.
+      - name: Audit production npm dependencies
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm audit --prefix apps/www/gallery-engine --omit=dev --audit-level=high
+          npm audit --prefix apps/cards --omit=dev --audit-level=high
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          # The Pillow pin lives in this file, so editing it invalidates the cache.
+          cache: pip
+          cache-dependency-path: .github/workflows/regression.yml
       - name: Install Python test image dependency
         run: python -m pip install Pillow==12.3.0
       - uses: actions/setup-node@v4
@@ -52,6 +65,18 @@ jobs:
             apps/management/package-lock.json
             apps/ecology/package-lock.json
             apps/softie/package-lock.json
+      - name: Restore pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ hashFiles('apps/activation-core/pnpm-lock.yaml') }}
+      # root and apps/management download their Chromium into the same directory, so one key
+      # over both lockfiles covers both installs.
+      - name: Restore Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('package-lock.json', 'apps/management/package-lock.json') }}
       - name: Install Node dependencies
         run: |
           npm ci
@@ -126,9 +151,42 @@ jobs:
           python tools/checks/regression.py --full
           --modules "$IRIDESCENTLY_STORAGE_ROOT/test/releases/candidate/modules"
           --report "$RUNNER_TEMP/regression-report.json"
+      - name: Keep the regression report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-report
+          path: ${{ runner.temp }}/regression-report.json
+          if-no-files-found: ignore
+
+  # LAB depends on nothing the build job produces, so it runs in parallel instead of on the
+  # critical path: the Godot engine download/import/client tests and a separate pytest venv.
+  # The suffix keeps `regression` / `merge-gate` (the required check names) on the job above.
+  lab:
+    name: lab-${{ github.event_name == 'pull_request' && 'merge-gate' || 'regression' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IRIDESCENTLY_ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: apps/huiguan-lab/server/requirements.txt
+      # Bump this key together with the engine pin below and in
+      # apps/huiguan-lab/client/project.godot.
+      - name: Restore Godot
+        id: godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/Godot_v4.7.2-stable_linux.x86_64
+          key: godot-4.7.2-linux
       - name: Install Godot for LAB client tests
         # Pinned to the engine in apps/huiguan-lab/client/project.godot; checksum from the
         # release's SHA512-SUMS.txt.
+        if: steps.godot.outputs.cache-hit != 'true'
         shell: bash
         env:
           GODOT_ZIP: Godot_v4.7.2-stable_linux.x86_64.zip
@@ -138,8 +196,9 @@ jobs:
           curl -fsSL -o "$GODOT_ZIP" "https://github.com/godotengine/godot/releases/download/4.7.2-stable/$GODOT_ZIP"
           echo "$GODOT_SHA512  $GODOT_ZIP" | sha512sum -c -
           unzip -q "$GODOT_ZIP"
-          echo "GODOT=$RUNNER_TEMP/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: LAB Godot client tests
+        env:
+          GODOT: ${{ runner.temp }}/Godot_v4.7.2-stable_linux.x86_64
         run: python tools/checks/lab-godot-client.py
       - name: LAB gateway server tests
         # LAB pins its own server stack (pillow 11, fastapi, websockets), so it gets a separate venv
@@ -149,16 +208,3 @@ jobs:
           "$RUNNER_TEMP/lab-venv/bin/python" -m pip install -q -r apps/huiguan-lab/server/requirements.txt
           cd apps/huiguan-lab/server
           "$RUNNER_TEMP/lab-venv/bin/python" -m pytest -q -p no:cacheprovider tests
-      - name: Audit production npm dependencies
-        run: npm audit --omit=dev --audit-level=high
-      - name: Audit Gallery Engine build dependencies
-        run: npm audit --prefix apps/www/gallery-engine --omit=dev --audit-level=high
-      - name: Audit Cards module dependencies
-        run: npm audit --prefix apps/cards --omit=dev --audit-level=high
-      - name: Keep the regression report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: regression-report
-          path: ${{ runner.temp }}/regression-report.json
-          if-no-files-found: ignore

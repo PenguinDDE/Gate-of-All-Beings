@@ -5,7 +5,7 @@
 - `regression`：分支 push 或手动触发时运行。
 - `merge-gate`：Pull Request 事件运行，在 GitHub 生成的合并结果上运行。
 
-两者使用同一个 `.github/workflows/regression.yml` job 和同一套构建、依赖审计与回归步骤；差别只有触发事件、合并检出和检查显示名。不要为了定位失败重复运行整套回归，先看失败步骤与 `regression-report` artifact。
+两者使用同一个 `.github/workflows/regression.yml`：`regression` job 跑依赖审计、构建与回归，`lab-regression` / `lab-merge-gate` job 并行跑 LAB 的 Godot 客户端与 gateway 测试（不依赖构建产物，所以不在关键路径上）。两个事件差别只有触发事件、合并检出和检查显示名。不要为了定位失败重复运行整套回归，先看失败步骤与 `regression-report` artifact。
 
 ## 本地入口
 
@@ -33,4 +33,4 @@ LAB 客户端测试在 CI 中下载固定的 Godot 4.7.2（校验 SHA512），�
 
 常见路径问题会在回归开始前直接指出：`--modules` 必须存在且为目录。Node/npm 缺失时保留可读的工具名运行，让失败项明确显示缺失的可执行文件，而不是把 `None` 传入子进程。
 
-CI 依赖只在安装步骤执行一次：根 npm workspace、四个模块、activation-core 的 pnpm 依赖、Playwright Chromium 和 ffmpeg；后续 build、domain scan、regression 和 audit 复用同一工作区，不重复安装或无意义重跑。
+依赖审计只读 lockfile，排在安装之前，锁文件有高危漏洞时几秒内失败，不会等构建和回归跑完。CI 依赖只在安装步骤执行一次：根 npm workspace、四个模块、activation-core 的 pnpm 依赖、Playwright Chromium 和 ffmpeg；后续 build、domain scan 和 regression 复用同一工作区，不重复安装或无意义重跑。npm、pnpm store、pip、Playwright 与 Godot 二进制都按 lockfile 或版本号缓存，依赖不变时不再下载。
