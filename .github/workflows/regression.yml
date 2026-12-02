@@ -39,6 +39,14 @@ jobs:
       - name: Select disposable storage
         # The runner context is not available in job-level env, so it is set here.
         run: echo "IRIDESCENTLY_STORAGE_ROOT=$RUNNER_TEMP/iridescently-storage" >> "$GITHUB_ENV"
+      # A markdown-only change cannot reach any check, so the heavy steps below are skipped.
+      # The job still runs and reports, so `regression` / `merge-gate` stay present and green
+      # (a job that never runs leaves its required check "Expected" and blocks the merge).
+      - name: Decide whether this change can reach the suite
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash tools/checks/change-scope.sh
       # Audits read the lockfiles only (~2s each) and need no install, so they run first: a
       # vulnerable lockfile fails in seconds instead of after the full build and suite.
       - name: Audit production npm dependencies
@@ -53,6 +61,7 @@ jobs:
           cache: pip
           cache-dependency-path: .github/workflows/regression.yml
       - name: Install Python test image dependency
+        if: steps.scope.outputs.full == 'true'
         run: python -m pip install Pillow==12.3.0
       - uses: actions/setup-node@v4
         with:
@@ -66,6 +75,7 @@ jobs:
             apps/ecology/package-lock.json
             apps/softie/package-lock.json
       - name: Restore pnpm store
+        if: steps.scope.outputs.full == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.local/share/pnpm/store
@@ -73,11 +83,13 @@ jobs:
       # root and apps/management download their Chromium into the same directory, so one key
       # over both lockfiles covers both installs.
       - name: Restore Playwright browsers
+        if: steps.scope.outputs.full == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('package-lock.json', 'apps/management/package-lock.json') }}
       - name: Install Node dependencies
+        if: steps.scope.outputs.full == 'true'
         run: |
           npm ci
           for module in cards management ecology softie; do
@@ -85,18 +97,24 @@ jobs:
           done
           # activation-core is a pnpm project (pnpm-lock.yaml), installed for its route tests.
           npx --yes pnpm@10.28.0 install --frozen-lockfile --dir apps/activation-core
-      - run: npx playwright install --with-deps chromium
+      - if: steps.scope.outputs.full == 'true'
+        run: npx playwright install --with-deps chromium
       - name: Shell lifecycle browser fixture
+        if: steps.scope.outputs.full == 'true'
         run: node apps/shell/tests/lifecycle.mjs
       - name: Hall registration isolated browser
+        if: steps.scope.outputs.full == 'true'
         run: node apps/huiguan/tests/register-flow.cjs
       - name: Install gallery preview encoder
+        if: steps.scope.outputs.full == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes ffmpeg
       - name: Shell navigation isolated browser
+        if: steps.scope.outputs.full == 'true'
         run: node apps/shell/tests/navigation-save-smoke.cjs
       - name: Create isolated gallery build fixture
+        if: steps.scope.outputs.full == 'true'
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/gallery"
@@ -111,10 +129,12 @@ jobs:
           PY
           echo "GALLERY_DIR=$RUNNER_TEMP/gallery" >> "$GITHUB_ENV"
       - name: Build release candidates
+        if: steps.scope.outputs.full == 'true'
         run: |
           npm run build:release
           npm run build:site
       - name: Verify release manifests and output hashes
+        if: steps.scope.outputs.full == 'true'
         shell: bash
         run: |
           node --input-type=module <<'NODE'
@@ -129,15 +149,18 @@ jobs:
           }
           NODE
       - name: Built candidates contain no unreviewed own-domain URLs
+        if: steps.scope.outputs.full == 'true'
         # The site candidate is committed source, which the suite scans with its reviewed exceptions.
         run: >-
           python tools/domains/check-domain-hardcodes.py
           "$IRIDESCENTLY_STORAGE_ROOT/test/releases/candidate/modules"
           "$IRIDESCENTLY_STORAGE_ROOT/test/releases/candidate/homepage"
       - name: Real modules leave nothing behind after unmount
+        if: steps.scope.outputs.full == 'true'
         # Built candidate modules, mounted and switched 20 times inside the real Shell (#94).
         run: node apps/shell/tests/module-lifecycle-real.mjs
       - name: Real-build save and navigation browsers
+        if: steps.scope.outputs.full == 'true'
         # apps/management pins its own Playwright (not the root one), so its Chromium is installed
         # separately. Management builds with base ./; Softie must use its Shell path.
         run: |
@@ -147,6 +170,7 @@ jobs:
           node apps/management/tests/save-browser.mjs
           PLAYWRIGHT_MODULE="$PWD/apps/management/node_modules/playwright" node apps/shell/tests/navigation-real-save-smoke.cjs
       - name: Regression suite (one module per process; print command diagnostics)
+        if: steps.scope.outputs.full == 'true'
         run: >-
           python tools/checks/regression.py --full
           --modules "$IRIDESCENTLY_STORAGE_ROOT/test/releases/candidate/modules"
@@ -170,6 +194,11 @@ jobs:
       IRIDESCENTLY_ENVIRONMENT: test
     steps:
       - uses: actions/checkout@v4
+      - name: Decide whether this change can reach the suite
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash tools/checks/change-scope.sh
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -178,6 +207,7 @@ jobs:
       # Bump this key together with the engine pin below and in
       # apps/huiguan-lab/client/project.godot.
       - name: Restore Godot
+        if: steps.scope.outputs.full == 'true'
         id: godot
         uses: actions/cache@v4
         with:
@@ -186,7 +216,7 @@ jobs:
       - name: Install Godot for LAB client tests
         # Pinned to the engine in apps/huiguan-lab/client/project.godot; checksum from the
         # release's SHA512-SUMS.txt.
-        if: steps.godot.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.full == 'true' && steps.godot.outputs.cache-hit != 'true'
         shell: bash
         env:
           GODOT_ZIP: Godot_v4.7.2-stable_linux.x86_64.zip
@@ -197,10 +227,12 @@ jobs:
           echo "$GODOT_SHA512  $GODOT_ZIP" | sha512sum -c -
           unzip -q "$GODOT_ZIP"
       - name: LAB Godot client tests
+        if: steps.scope.outputs.full == 'true'
         env:
           GODOT: ${{ runner.temp }}/Godot_v4.7.2-stable_linux.x86_64
         run: python tools/checks/lab-godot-client.py
       - name: LAB gateway server tests
+        if: steps.scope.outputs.full == 'true'
         # LAB pins its own server stack (pillow 11, fastapi, websockets), so it gets a separate venv
         # instead of sharing the Python that the rest of the suite uses (#248).
         run: |
