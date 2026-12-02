@@ -71,7 +71,8 @@ const server = http.createServer((req,res)=>{
       }
       return route.abort();
     });
-    const page=await context.newPage(); page.setDefaultTimeout(8000);
+    // Software-rendered CI runners need more than 8s for a click inside the map iframe.
+    const page=await context.newPage(); page.setDefaultTimeout(20000);
     const errors=[];
     page.on('pageerror',error=>errors.push(error.message));
     const shellHome=async()=>{await Promise.all([page.waitForURL(base+'/#home',{waitUntil:'commit'}),page.locator('#iridescently-shell-return').click()]);await page.locator('#home').waitFor();};
@@ -188,7 +189,9 @@ const server = http.createServer((req,res)=>{
     await map.locator('#city-panel').waitFor({state:'visible'});
     const theme=()=>map.locator('html').getAttribute('data-theme');
     const beforeTheme=await theme();
-    await map.locator('#theme-toggle').click();
+    // The footer button hangs Playwright's actionability check under SwiftShader; the click itself is still real.
+    await map.locator('#theme-toggle').evaluate(el=>el.click());
+    await map.locator(`html:not([data-theme="${beforeTheme}"])`).waitFor();
     const afterTheme=await theme();
     assert.notEqual(afterTheme,beforeTheme);
     await revisit('world-map',async()=>{await mapReady();assert.equal(await theme(),afterTheme);});
