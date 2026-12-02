@@ -60,10 +60,11 @@ var space: Dictionary = {}
 var me_pid := ""
 var me := {"x": 0.0, "z": 0.0, "dir": 0.0, "anim": "idle"}
 var players: Dictionary = {}        # pid -> {nick, oc, samples:[[t,x,z,dir]], x, z, dir, anim, emote, emote_until, bubble, bubble_until}
-var slot_pids: Dictionary = {}      # snapshot slot -> pid, filled by welcome/join, dropped by leave
-var snap_ms := -1                   # last packed snapshot's uint32 millisecond stamp
-var snap_wrap := 0                  # its 2^32 wrap count, so server time keeps increasing
+var slot_pids: Dictionary = {}      # packed frame slot -> pid, filled by welcome/join, dropped by leave
+var npc_slot_ids: Dictionary = {}   # packed frame slot -> npc id, filled by npcs, pruned with it
 const SNAP_ANIMS := ["idle", "walk", "run"]
+const SNAP_ACTIONS := ["idle", "walk", "run", "retreat", "watch", "rest"]
+var clock_stamps := {"players": [0, -1], "motion": [0, -1]}   # per stream: [2^32 wraps, last ms]
 var npcs: Array = []
 var npc_view: Dictionary = {}       # id -> {x, z, tx, tz, species}
 var npc_seq := -1
@@ -121,8 +122,8 @@ func set_space(info: Dictionary) -> void:
 		obstacles.append([Vector2(o["position"][0], o["position"][2]), float(o["radius"]) + radius])
 	players.clear()
 	slot_pids.clear()
-	snap_ms = -1
-	snap_wrap = 0
+	npc_slot_ids.clear()
+	clock_stamps = {"players": [0, -1], "motion": [0, -1]}
 	player_clock_offset = INF
 	npc_view.clear()
 	npc_seq = -1
@@ -232,28 +233,46 @@ func forget_player(pid: String) -> void:
 			slot_pids.erase(slot)
 
 
-func apply_snapshot_bytes(data: PackedByteArray) -> void:
-	# Packed frame from the gateway (see server/lab/world.py pack_snapshot): "S2", seq u16,
-	# server ms u32, count u16 -> 10 byte header, then 7 bytes per player: slot, x i16, z i16,
-	# dir u8 (1/256 turn), anim u8. Positions are 5 cm steps (server SNAP_SCALE).
-	if data.size() < 10 or data[0] != 0x53 or data[1] != 0x32:
+func apply_frame_bytes(data: PackedByteArray) -> void:
+	# Packed frame from the gateway (server/lab/snapcodec.py): "S2", kind u8, seq u16, server ms u32,
+	# count u16 -> 11 byte header, then 7 bytes per player or 8 per moving body. Positions are 5 cm
+	# steps, dir is 1/256 turn.
+	if data.size() < 11 or data[0] != 0x53 or data[1] != 0x32:
 		return
-	var count := data.decode_u16(8)
-	if data.size() != 10 + count * 7:
+	var kind := data[2]
+	if kind != 1 and kind != 2:
 		return
-	var ms := int(data.decode_u32(2))
-	if snap_ms >= 0 and ms < snap_ms - 2147483648:
-		snap_wrap += 4294967296
-	snap_ms = ms
+	var record := 7 if kind == 1 else 8
+	var count := data.decode_u16(9)
+	if data.size() != 11 + count * record:
+		return
+	var stamp := frame_seconds("players" if kind == 1 else "motion", int(data.decode_u32(5)))
 	var rows := []
 	for i in count:
-		var at := 10 + i * 7
-		var pid: String = slot_pids.get(data[at], "")
-		if pid == "":
+		var at := 11 + i * record
+		var id: String = slot_pids.get(data[at], "") if kind == 1 else npc_slot_ids.get(data[at], "")
+		if id == "":
 			continue
-		rows.append([pid, data.decode_s16(at + 1) / 20.0, data.decode_s16(at + 3) / 20.0,
-			data[at + 5] * TAU / 256.0, SNAP_ANIMS[mini(data[at + 6], 2)]])
-	apply_snapshot(rows, float(snap_wrap + ms) / 1000.0)
+		var x: float = data.decode_s16(at + 1) / 20.0
+		var z: float = data.decode_s16(at + 3) / 20.0
+		if kind == 1:
+			rows.append([id, x, z, data[at + 5] * TAU / 256.0, SNAP_ANIMS[mini(data[at + 6], 2)]])
+		else:
+			rows.append([id, x, z, data[at + 5] * TAU / 256.0,
+				SNAP_ACTIONS[mini(data[at + 6], 5)], data[at + 7] / 10.0])
+	if kind == 1:
+		apply_snapshot(rows, stamp)
+	else:
+		push_npc_motion(rows, stamp)
+
+
+## The stamp is uint32 milliseconds: unwrap it per stream so a wrap never moves the clock back.
+func frame_seconds(stream: String, ms: int) -> float:
+	var c: Array = clock_stamps[stream]
+	if int(c[1]) >= 0 and ms < int(c[1]) - 2147483648:
+		c[0] += 4294967296
+	c[1] = ms
+	return float(c[0] + ms) / 1000.0
 
 
 func apply_snapshot(rows: Array, server_time := -1.0, received_at := -1.0) -> void:
@@ -319,7 +338,14 @@ func apply_npc_motion(packet: Dictionary, received_at: float = -1.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0 if received_at < 0 else received_at
 	var stamp := float(packet["time"])
 	npc_clock_offset = minf(npc_clock_offset, now - stamp)
-	for row: Array in packet["motions"]:
+	push_npc_motion(packet["motions"], stamp, now)
+
+
+func push_npc_motion(rows: Array, stamp: float, now: float = -1.0) -> void:
+	if now < 0.0:
+		now = Time.get_ticks_msec() / 1000.0
+		npc_clock_offset = minf(npc_clock_offset, now - stamp)
+	for row: Array in rows:
 		if not npc_view.has(str(row[0])): continue
 		var n: Dictionary = npc_view[str(row[0])]
 		var samples: Array = n.get("samples", [])
@@ -373,6 +399,8 @@ func set_npcs(list: Array) -> void:
 			npc_view[id]["tx"] = float(n["x"]); npc_view[id]["tz"] = float(n["z"])
 		else:
 			npc_view[id] = {"x": float(n["x"]), "z": float(n["z"]), "tx": float(n["x"]), "tz": float(n["z"]), "species": n["species"]}
+		if n.has("slot"):
+			npc_slot_ids[int(n["slot"])] = id
 		for key in n:
 			if key != "x" and key != "z":
 				if key == "heading" and not npc_view[id].get("samples", []).is_empty(): continue
@@ -380,6 +408,9 @@ func set_npcs(list: Array) -> void:
 	for id in npc_view.keys():
 		if not seen.has(id):
 			npc_view.erase(id)
+			for slot in npc_slot_ids.keys():
+				if npc_slot_ids[slot] == id:
+					npc_slot_ids.erase(slot)
 
 
 func art_texture(aid: String) -> Texture2D:

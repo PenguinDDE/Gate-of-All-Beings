@@ -24,6 +24,7 @@ from pathlib import Path
 from .oc import OCCache, OCRejected, normalize_image
 from .store import Store
 from .art import catalog
+from . import snapcodec
 
 log = logging.getLogger("lab.world")
 PROTOCOL = 1
@@ -31,6 +32,7 @@ PROTOCOL = 1
 # Accepted access never expires (#100 RFC, approved 2026-11-28).
 INVITE_TTL = 7 * 86400
 TICK_HZ = 10
+TEST_NPC_SPEED = 0.8    # m/s, admin-spawned bodies only
 FULL_EVERY = 20          # full snapshot every 2 s heals any lost delta
 MSGS_PER_SECOND = 60
 BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
@@ -38,24 +40,7 @@ BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
 _SNAPSHOT = object()     # queue marker: flush `Conn.snap`, older snapshots were already dropped
 LAG_LIMIT_MS = 15000     # a client reporting more than this round trip is 15 s behind: drop it so it reconnects
 
-# A snapshot frame is one binary WebSocket message instead of a JSON object: a client that declared
-# `"snap": "b2"` in hello gets 7 bytes per player (JSON costs ~70). Layout, little endian:
-# "S2" + seq u16 + server time ms u32 + count u16, then per player
-# slot u8, x i16, z i16, dir u8 (1/256 turn), anim u8.
-SNAP_MAGIC = b"S2"
-SNAP_VERSION = "b2"
-SNAP_SCALE = 20          # positions are sent in 5 cm steps, so int16 reaches +-1638 m
-SNAP_ANIMS = ("idle", "walk", "run")
-SNAP_ANIM_INDEX = {name: i for i, name in enumerate(SNAP_ANIMS)}
-
-
-def pack_snapshot(seq: int, stamp_ms: int, rows: list[tuple]) -> bytes:
-    """rows: (slot, x, z, dir, anim) already quantised by `Hub.snapshot_row`."""
-    out = bytearray(SNAP_MAGIC)
-    out += struct.pack("<HIH", seq & 0xFFFF, stamp_ms & 0xFFFFFFFF, len(rows))
-    for slot, x, z, heading, anim in rows:
-        out += struct.pack("<BhhBB", slot, x, z, heading, anim)
-    return bytes(out)
+# A snapshot frame is one binary WebSocket message instead of a JSON object: see lab/snapcodec.py.
 
 CONTROL_RE = re.compile(r"[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]")
 
@@ -204,6 +189,7 @@ class Hub:
                          "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "lag_dropped": 0,
                          "errors": 0, "reconnects": 0}
         self.slots: dict[str, dict[str, int]] = {}
+        self.npc_slots: dict[str, dict[str, int]] = {}
         self.errors: deque = deque(maxlen=200)
         self.events: deque = deque(maxlen=200)
         self.started = time.time()
@@ -263,27 +249,19 @@ class Hub:
                 "slot": self.slot_of(c.space, c.pid),
                 "client": c.client, "oc": oc.digest if oc else None, "part_colors":c.part_colors, "face": self.face_of(c)}
 
-    # ------------------------------------------------------------------ packed snapshots
+    # ------------------------------------------------------------------ packed frames
     def slot_of(self, sid: str, pid: str) -> int:
-        """A snapshot frame names players by a byte, so presence changes carry the mapping."""
-        table = self.slots.setdefault(sid, {})
-        slot = table.get(pid)
-        if slot is None:
-            used = set(table.values())
-            slot = next((i for i in range(len(table) + 1) if i not in used), 255)
-            table[pid] = slot
-        return slot
+        """A packed frame names bodies by a byte, so the JSON messages carry the mapping."""
+        return snapcodec.assign_slot(self.slots.setdefault(sid, {}), pid)
+
+    def npc_slot(self, sid: str, nid: str) -> int:
+        return snapcodec.assign_slot(self.npc_slots.setdefault(sid, {}), nid)
 
     def free_slot(self, sid: str, pid: str) -> None:
         self.slots.get(sid, {}).pop(pid, None)
 
     def snapshot_row(self, c: Conn) -> tuple:
-        scale = SNAP_SCALE
-        return (self.slot_of(c.space, c.pid),
-                max(-32767, min(32767, round(c.x * scale))),
-                max(-32767, min(32767, round(c.z * scale))),
-                int(c.dir % math.tau / math.tau * 256) & 0xFF,
-                SNAP_ANIM_INDEX.get(c.anim, 0))
+        return (self.slot_of(c.space, c.pid), c.x, c.z, c.dir, c.anim)
 
     def objects_state(self, sid: str) -> dict:
         return {r["object_id"]: json.loads(r["state"]) for r in
@@ -302,7 +280,7 @@ class Hub:
         for n in self.test_npcs.values():
             if n["space"] == sid:
                 out.append({"id": n["id"], "species": n["species"], "x": round(n["x"], 2), "z": round(n["z"], 2),
-                            "source": "test"})
+                            "slot": self.npc_slot(sid, n["id"]), "source": "test"})
         for n in self.entities.values():
             if n['space'] != sid or not n.get('visible', True):
                 continue
@@ -313,7 +291,14 @@ class Hub:
                     stage = min(len(n['stages'])-1, stage + int((n.get('growth_paused', time.time())-n['growth_at'])/n['grow_seconds']))
                 view['asset'] = n['stages'][stage]
                 view['stage'] = stage
+            if n['kind'] == 'creature':
+                view['slot'] = self.npc_slot(sid, n['id'])
             out.append(view)
+        table = self.npc_slots.get(sid)
+        if table:
+            seen = {a["id"] for a in out}
+            for gone in [k for k in table if k not in seen]:
+                table.pop(gone)
         return out
 
     def save_entity(self, n):
@@ -670,7 +655,7 @@ class Hub:
         c.client = clean_text(m.get("client", "?"), 8) or "?"
         c.version = clean_text(m.get("version", "?"), 32) or "?"
         c.east_bank = m.get("east_bank") is True
-        c.packed = m.get("snap") == SNAP_VERSION
+        c.packed = m.get("snap") == snapcodec.VERSION
         geo = self.geometry(c.space)
         if geo.crossing is not None and not c.east_bank:
             west, landing_z = geo.crossing["west_landing"]
@@ -1180,8 +1165,8 @@ class Hub:
                     for c in members:
                         if c.packed:
                             if frame is None:
-                                frame = pack_snapshot(self.seq, int(stamp * 1000),
-                                                      [self.snapshot_row(m) for m in changed])
+                                frame = snapcodec.pack_players(self.seq, int(stamp * 1000),
+                                                               [self.snapshot_row(m) for m in changed])
                             self._queue(c, frame, True)
                             continue
                         if legacy is None:
@@ -1196,12 +1181,22 @@ class Hub:
                             c.dirty = True
                 npcs = self.npcs(sid)
                 now = time.monotonic()
-                motion = [[a['id'], a['x'], a['z'], a.get('heading', 0),
-                           self.creature_states.get(a['id'], {}).get('action', 'idle'),
-                           a.get('speed', 0)] for a in npcs if a.get('kind') == 'creature' and a.get('source') == 'lab']
+                motion = self.npc_motion_rows(npcs)
                 if motion:
-                    self.broadcast(sid, {"t": "npc_motion", "space": sid, "seq": self.seq,
-                                         "time": now, "motions": motion})
+                    if any(not c.packed for c in members):
+                        payload = json.dumps({"t": "npc_motion", "space": sid, "seq": self.seq,
+                                              "time": now, "motions": motion},
+                                             ensure_ascii=False, separators=(",", ":"))
+                        for c in members:
+                            if not c.packed:
+                                self._queue(c, payload, False)
+                    if any(c.packed for c in members):
+                        frame = snapcodec.pack_motion(self.seq, int(now * 1000), [
+                            (self.npc_slot(sid, row[0]), row[1], row[2], row[3], row[4], row[5])
+                            for row in motion])
+                        for c in members:
+                            if c.packed:
+                                self._queue(c, frame, False)
                 if n % 10 == 0:
                     key = json.dumps(npcs, sort_keys=True)
                     if key != last_npcs.get(sid) or n % 50 == 0:
@@ -1215,7 +1210,7 @@ class Hub:
             geo = self.geometry(n["space"])
             if random.random() < 0.03:
                 n["heading"] = random.uniform(0, 2 * math.pi)
-            nx, nz = n["x"] + math.cos(n["heading"]) * 0.8 * dt, n["z"] + math.sin(n["heading"]) * 0.8 * dt
+            nx, nz = n["x"] + math.cos(n["heading"]) * TEST_NPC_SPEED * dt, n["z"] + math.sin(n["heading"]) * TEST_NPC_SPEED * dt
             if geo.free(nx, nz):
                 n["x"], n["z"] = nx, nz
             else:
@@ -1267,6 +1262,17 @@ class Hub:
             else:
                 n['heading'] += math.pi / 2
                 state.update(action='rest', until=time.monotonic()+0.5)
+
+    def npc_motion_rows(self, npcs: list[dict]) -> list[list]:
+        """10 Hz position stream for bodies the server itself steers (placed creatures and test NPCs)."""
+        rows = []
+        for a in npcs:
+            if a.get("source") == "test":
+                rows.append([a["id"], a["x"], a["z"], a.get("heading", 0.0), "walk", TEST_NPC_SPEED])
+            elif a.get("kind") == "creature" and a.get("source") == "lab":
+                rows.append([a["id"], a["x"], a["z"], a.get("heading", 0.0),
+                             self.creature_states.get(a["id"], {}).get("action", "idle"), a.get("speed", 0)])
+        return rows
 
     def spawn_test_npc(self, sid: str, species: str = "Spirit") -> dict:
         geo = self.geometry(sid)

@@ -598,7 +598,7 @@ func _process(_delta: float) -> void:
 		while socket.get_available_packet_count() > 0:
 			var packet := socket.get_packet()
 			if not socket.was_string_packet():
-				message.emit({"t": "s_bin", "data": packet})
+				message.emit({"t": "bin", "data": packet})
 				continue
 			var text := packet.get_string_from_utf8()
 			var parsed = JSON.parse_string(text)

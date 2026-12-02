@@ -1272,8 +1272,8 @@ func _on_message(m: Dictionary) -> void:
 				for r in m["p"]:
 					if r[0] != world.me_pid and not world.players.has(r[0]):
 						world.upsert_player({"pid": r[0], "x": r[1], "z": r[2], "dir": r[3], "anim": r[4]})
-		"s_bin":
-			world.apply_snapshot_bytes(m["data"])
+		"bin":
+			world.apply_frame_bytes(m["data"])
 		"correct":
 			world.me["x"] = float(m["x"]); world.me["z"] = float(m["z"])
 			world.authoritative_position = Vector2(world.me["x"], world.me["z"])

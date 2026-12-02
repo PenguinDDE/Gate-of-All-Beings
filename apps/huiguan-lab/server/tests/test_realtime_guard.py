@@ -90,3 +90,20 @@ def test_non_finite_dir_is_rejected(gateway):
             assert recv_until(a, "error")["code"] == "bad_request"
         finally:
             a.close()
+
+
+def test_test_npcs_ride_the_ten_hz_motion_stream():
+    """Admin-spawned NPCs move on the server tick, so they need the 10 Hz stream, not the 1 Hz npcs list."""
+    from types import SimpleNamespace
+    from lab.world import Hub
+    hub = SimpleNamespace(creature_states={"n1": {"action": "retreat"}})
+    rows = Hub.npc_motion_rows(hub, [
+        {"id": "t_a", "source": "test", "x": 1.5, "z": -2.25, "heading": 0.5},
+        {"id": "n1", "source": "lab", "kind": "creature", "x": 0, "z": 0, "speed": 1.2},
+        {"id": "r1", "source": "r4"},                      # R4 actors jump per world tick, not per frame
+        {"id": "t_b", "source": "test", "x": 0, "z": 0},
+    ])
+    assert [r[0] for r in rows] == ["t_a", "n1", "t_b"]
+    assert rows[0][4] == "walk" and rows[0][5] > 0
+    assert rows[1][4] == "retreat" and rows[1][5] == 1.2
+    assert rows[2][3] == 0.0                             # heading defaults instead of crashing

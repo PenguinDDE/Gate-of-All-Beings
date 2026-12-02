@@ -1,7 +1,8 @@
-"""Packed snapshot frames: layout, and the gateway really sending them to a client that asked.
+"""Packed frames (lab/snapcodec.py): layout, and the gateway really sending them.
 
-A client declares `"snap": "b2"` in hello and gets one binary message per tick instead of a JSON
-object (~7 bytes per player instead of ~70). Everything else stays JSON.
+A client declares `"snap": "b2"` in hello and gets one binary message per tick from each of the
+two position streams instead of a JSON object (~7 bytes per player instead of ~70). Everything
+else stays JSON.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from websockets.sync.client import connect
 SERVER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVER))
 
-from lab.world import SNAP_MAGIC, pack_snapshot  # noqa: E402
+from lab import snapcodec  # noqa: E402
 
 
 def ws(gw, client):
@@ -49,7 +50,7 @@ def enter(gw, snap=None):
 
 
 def frames(sock, timeout=5.0):
-    """Yield snapshot messages (str or bytes) until the timeout or the socket closes."""
+    """Yield (bytes_or_str, parsed_or_None) for the two position streams until the timeout."""
     end = time.time() + timeout
     while time.time() < end:
         msg = sock.recv(timeout=max(0.05, end - time.time()))
@@ -57,22 +58,43 @@ def frames(sock, timeout=5.0):
             yield msg, None
             continue
         parsed = json.loads(msg)
-        if parsed.get("t") == "s":
+        if parsed.get("t") in ("s", "npc_motion"):
             yield msg, parsed
 
 
 # ---------------------------------------------------------------- layout
-def test_pack_snapshot_layout():
-    frame = pack_snapshot(7, 123456, [(1, 250, -250, 64, 2)])
-    assert frame[:2] == SNAP_MAGIC
-    assert len(frame) == 10 + 7
-    assert struct.unpack_from("<HIH", frame, 2) == (7, 123456, 1)
-    assert struct.unpack_from("<BhhBB", frame, 10) == (1, 250, -250, 64, 2)
+def test_player_frame_layout():
+    frame = snapcodec.pack_players(7, 123456, [(1, 12.34, -5.67, 1.57, "run")])
+    assert frame[:2] == snapcodec.MAGIC
+    assert len(frame) == 11 + 7
+    kind, seq, ms, rows = snapcodec.unpack(frame)
+    assert (kind, seq, ms) == (snapcodec.PLAYERS, 7, 123456)
+    slot, x, z, direction, anim = rows[0]
+    assert (slot, anim) == (1, snapcodec.ANIMS.index("run"))
+    assert abs(x / snapcodec.SCALE - 12.34) <= 0.026 and abs(z / snapcodec.SCALE + 5.67) <= 0.026
+    assert abs(direction / 256 * 6.28318 - 1.57) <= 0.03
 
 
-def test_pack_snapshot_wraps_large_values():
-    frame = pack_snapshot(65536 + 3, 2 ** 32 + 5, [])
-    assert struct.unpack_from("<HIH", frame, 2) == (3, 5, 0)
+def test_motion_frame_layout():
+    frame = snapcodec.pack_motion(9, 4242, [(4, 3.0, -4.0, 3.14, "retreat", 0.8)])
+    assert len(frame) == 11 + 8
+    kind, seq, ms, rows = snapcodec.unpack(frame)
+    assert (kind, seq, ms) == (snapcodec.MOTION, 9, 4242)
+    slot, x, z, direction, action, speed = rows[0]
+    assert (slot, action, speed) == (4, snapcodec.ACTIONS.index("retreat"), 8)
+    assert (x, z) == (60, -80)
+
+
+def test_frame_wraps_and_clamps():
+    kind, seq, ms, rows = snapcodec.unpack(snapcodec.pack_players(65536 + 3, 2 ** 32 + 5, [(0, 9999.0, -9999.0, 0.0, "idle")]))
+    assert (seq, ms) == (3, 5)
+    assert rows[0][1:3] == (32767, -32767), "far coordinates clamp instead of wrapping"
+
+
+def test_bad_frame_is_rejected():
+    for bad in (b"", b"XX" + bytes(12), snapcodec.pack_players(1, 1, [(0, 0, 0, 0, "idle")])[:-1]):
+        with pytest.raises(ValueError):
+            snapcodec.unpack(bad)
 
 
 # ---------------------------------------------------------------- the real gateway
@@ -86,12 +108,13 @@ def test_packed_client_gets_binary_snapshots(gateway):
         sock.send(json.dumps({"t": "move", "x": x, "z": z, "dir": 0.0, "anim": "walk", "seq": 1}))
         seen = None
         for msg, _parsed in frames(sock, 5.0):
-            _seq, _ms, count = struct.unpack_from("<HIH", msg, 2)
-            assert len(msg) == 10 + count * 7
-            for i in range(count):
-                s_slot, got_x, got_z, _dir, anim = struct.unpack_from("<BhhBB", msg, 10 + i * 7)
-                if s_slot == slot and anim == 1:
-                    seen = (got_x / 20.0, got_z / 20.0)
+            if isinstance(msg, str):
+                pytest.fail("a packed client must not get the JSON snapshot")
+            kind, _seq, _ms, rows = snapcodec.unpack(msg)
+            assert kind == snapcodec.PLAYERS
+            for s_slot, got_x, got_z, _dir, anim in rows:
+                if s_slot == slot and anim == snapcodec.ANIMS.index("walk"):
+                    seen = (got_x / snapcodec.SCALE, got_z / snapcodec.SCALE)
             if seen:
                 break
         assert seen is not None, "walking should produce a frame for our slot"
@@ -107,6 +130,38 @@ def test_plain_client_still_gets_json_snapshots(gateway):
             assert isinstance(msg, str) and parsed["p"], "legacy clients keep the JSON frame"
             return
         raise AssertionError("no json snapshot")
+    finally:
+        sock.close()
+
+
+def test_packed_client_gets_binary_npc_motion(gateway):
+    sock, welcome = enter(gateway, snap="b2")
+    try:
+        slots = {n["id"]: n["slot"] for n in welcome["npcs"] if "slot" in n}
+        assert slots, "seeded creatures carry slots, otherwise motion frames cannot be decoded"
+        for msg, _parsed in frames(sock, 6.0):
+            if isinstance(msg, str):
+                pytest.fail("a packed client must not get the JSON npc_motion")
+            kind, _seq, _ms, rows = snapcodec.unpack(msg)
+            if kind != snapcodec.MOTION:
+                continue
+            assert rows
+            assert rows[0][0] in slots.values(), "motion rows use the slots the npcs list handed out"
+            assert rows[0][5] > 0 or rows[0][4] == snapcodec.ACTIONS.index("idle")
+            return
+        raise AssertionError("no motion frame")
+    finally:
+        sock.close()
+
+
+def test_plain_client_keeps_json_npc_motion(gateway):
+    sock, _welcome = enter(gateway)
+    try:
+        for msg, parsed in frames(sock, 6.0):
+            if parsed and parsed.get("t") == "npc_motion":
+                assert parsed["motions"] and isinstance(parsed["motions"][0][0], str)
+                return
+        raise AssertionError("no json npc_motion")
     finally:
         sock.close()
 
