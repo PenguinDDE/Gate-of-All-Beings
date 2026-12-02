@@ -1257,10 +1257,10 @@ func _on_message(m: Dictionary) -> void:
 			world.species_effects.erase(m["pid"])
 			world.species_trials.erase(m["pid"])
 			requested_oc.erase(m["pid"])
-			if world.players.has(m["pid"]):
-				world.players.erase(m["pid"])
-				if m.get("reason") != "replaced":
-					_chat_sys("%s 离开了" % (m.get("nick", "") if m.get("nick", "") != "" else "一位旅人"))
+			var had := world.players.has(m["pid"])
+			world.forget_player(m["pid"])
+			if had and m.get("reason") != "replaced":
+				_chat_sys("%s 离开了" % (m.get("nick", "") if m.get("nick", "") != "" else "一位旅人"))
 		"profile":
 			if world.players.has(m["pid"]):
 				world.players[m["pid"]]["nick"] = m["nick"]
@@ -1272,6 +1272,8 @@ func _on_message(m: Dictionary) -> void:
 				for r in m["p"]:
 					if r[0] != world.me_pid and not world.players.has(r[0]):
 						world.upsert_player({"pid": r[0], "x": r[1], "z": r[2], "dir": r[3], "anim": r[4]})
+		"bin":
+			world.apply_frame_bytes(m["data"])
 		"correct":
 			world.me["x"] = float(m["x"]); world.me["z"] = float(m["z"])
 			world.authoritative_position = Vector2(world.me["x"], world.me["z"])
@@ -1775,7 +1777,10 @@ func _process(delta: float) -> void:
 		seq += 1
 		last_sent = cur
 		last_anim = world.me["anim"]
-		Net.send({"t": "move", "x": snappedf(cur.x, 0.001), "z": snappedf(cur.y, 0.001), "dir": snappedf(cur.z, 0.01), "anim": world.me["anim"], "seq": seq})
+		if Net.packed:
+			Net.send_bytes(world.frame_move(seq, cur.x, cur.y, cur.z, world.me["anim"]))
+		else:
+			Net.send({"t": "move", "x": snappedf(cur.x, 0.001), "z": snappedf(cur.y, 0.001), "dir": snappedf(cur.z, 0.01), "anim": world.me["anim"], "seq": seq})
 	world.interpolate()
 	var now := Time.get_ticks_msec() / 1000.0
 	if Net.state == "open" and now >= next_oc_request_at:

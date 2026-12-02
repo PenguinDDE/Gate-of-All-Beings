@@ -14,6 +14,7 @@ import math
 import random
 import re
 import secrets
+import struct
 import time
 import unicodedata
 from collections import deque
@@ -23,6 +24,7 @@ from pathlib import Path
 from .oc import OCCache, OCRejected, normalize_image
 from .store import Store
 from .art import catalog
+from . import snapcodec
 
 log = logging.getLogger("lab.world")
 PROTOCOL = 1
@@ -30,7 +32,16 @@ PROTOCOL = 1
 # Accepted access never expires (#100 RFC, approved 2026-11-28).
 INVITE_TTL = 7 * 86400
 TICK_HZ = 10
+TEST_NPC_SPEED = 0.8    # m/s, admin-spawned bodies only
 FULL_EVERY = 20          # full snapshot every 2 s heals any lost delta
+MSGS_PER_SECOND = 60
+BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
+
+_SNAPSHOT = object()     # queue marker: flush `Conn.snap`, older snapshots were already dropped
+LAG_LIMIT_MS = 15000     # a client reporting more than this round trip is 15 s behind: drop it so it reconnects
+
+# A snapshot frame is one binary WebSocket message instead of a JSON object: see lab/snapcodec.py.
+
 CONTROL_RE = re.compile(r"[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]")
 
 
@@ -128,13 +139,18 @@ class Conn:
     dirty: bool = True
     moved_since_save: bool = False
     msg_times: deque = field(default_factory=lambda: deque(maxlen=200))
+    msg_sizes: deque = field(default_factory=lambda: deque(maxlen=200))
     chat_times: deque = field(default_factory=lambda: deque(maxlen=20))
     oc_times: deque = field(default_factory=lambda: deque(maxlen=10))
     corrections: int = 0
     part_colors: dict = field(default_factory=dict)
     face: dict = field(default_factory=dict)
     tile_times: deque = field(default_factory=lambda: deque(maxlen=64))
-    queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=400))
+    # Control messages only: snapshots travel in `snap`, so a stalled reader keeps 1 frame, not 40 s.
+    queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=64))
+    snap: object = ""          # str (JSON) or bytes (packed), whichever this client declared
+    snap_queued: bool = False
+    packed: bool = False        # client asked for binary snapshot frames in hello
     sent_bytes: int = 0
     recv_bytes: int = 0
     rtt_ms: float = 0.0
@@ -170,7 +186,10 @@ class Hub:
         self.creature_states: dict[str, dict] = {}
         self.tick_ms = deque(maxlen=300)
         self.counters = {"connects": 0, "disconnects": 0, "kicks": 0, "rejected_moves": 0, "chat": 0,
-                         "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "errors": 0, "reconnects": 0}
+                         "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "lag_dropped": 0,
+                         "errors": 0, "reconnects": 0}
+        self.slots: dict[str, dict[str, int]] = {}
+        self.npc_slots: dict[str, dict[str, int]] = {}
         self.errors: deque = deque(maxlen=200)
         self.events: deque = deque(maxlen=200)
         self.started = time.time()
@@ -227,7 +246,22 @@ class Hub:
     def player_view(self, c: Conn) -> dict:
         oc = self.oc.get(c.pid)
         return {"pid": c.pid, "nick": c.nick, "x": c.x, "z": c.z, "dir": round(c.dir, 2), "anim": c.anim,
+                "slot": self.slot_of(c.space, c.pid),
                 "client": c.client, "oc": oc.digest if oc else None, "part_colors":c.part_colors, "face": self.face_of(c)}
+
+    # ------------------------------------------------------------------ packed frames
+    def slot_of(self, sid: str, pid: str) -> int:
+        """A packed frame names bodies by a byte, so the JSON messages carry the mapping."""
+        return snapcodec.assign_slot(self.slots.setdefault(sid, {}), pid)
+
+    def npc_slot(self, sid: str, nid: str) -> int:
+        return snapcodec.assign_slot(self.npc_slots.setdefault(sid, {}), nid)
+
+    def free_slot(self, sid: str, pid: str) -> None:
+        self.slots.get(sid, {}).pop(pid, None)
+
+    def snapshot_row(self, c: Conn) -> tuple:
+        return (self.slot_of(c.space, c.pid), c.x, c.z, c.dir, c.anim)
 
     def objects_state(self, sid: str) -> dict:
         return {r["object_id"]: json.loads(r["state"]) for r in
@@ -246,7 +280,7 @@ class Hub:
         for n in self.test_npcs.values():
             if n["space"] == sid:
                 out.append({"id": n["id"], "species": n["species"], "x": round(n["x"], 2), "z": round(n["z"], 2),
-                            "source": "test"})
+                            "slot": self.npc_slot(sid, n["id"]), "source": "test"})
         for n in self.entities.values():
             if n['space'] != sid or not n.get('visible', True):
                 continue
@@ -257,7 +291,14 @@ class Hub:
                     stage = min(len(n['stages'])-1, stage + int((n.get('growth_paused', time.time())-n['growth_at'])/n['grow_seconds']))
                 view['asset'] = n['stages'][stage]
                 view['stage'] = stage
+            if n['kind'] == 'creature':
+                view['slot'] = self.npc_slot(sid, n['id'])
             out.append(view)
+        table = self.npc_slots.get(sid)
+        if table:
+            seen = {a["id"] for a in out}
+            for gone in [k for k in table if k not in seen]:
+                table.pop(gone)
         return out
 
     def save_entity(self, n):
@@ -383,31 +424,59 @@ class Hub:
         return clock
 
     # ------------------------------------------------------------------ sending
-    def send(self, c: Conn, msg: dict) -> None:
-        if c.closed:
-            return
+    def _queue(self, c: Conn, text, snapshot: bool) -> None:
         try:
-            c.queue.put_nowait(json.dumps(msg, ensure_ascii=False, separators=(",", ":")))
+            if snapshot:
+                if c.rtt_ms > LAG_LIMIT_MS:
+                    # Snapshots already in the kernel hold seconds of stale positions and this client is
+                    # draining them slower than we add them, so it would stay minutes behind forever.
+                    # Dropping the connection is fresher: the client reconnects 0.5 s later to a clean stream.
+                    self.counters["lag_dropped"] += 1
+                    self.note("lagging", pid=c.pid, rtt_ms=c.rtt_ms)
+                    c.closed = True
+                    asyncio.create_task(self.detach(c, "lagging"))
+                    return
+                c.snap = text               # keep only the newest frame; the client interpolates and never needs the gap
+                if c.snap_queued:
+                    return
+                c.snap_queued = True
+                c.queue.put_nowait(_SNAPSHOT)
+            else:
+                c.queue.put_nowait(text)
         except asyncio.QueueFull:
             self.counters["send_overflow"] += 1
             c.closed = True                 # a client that cannot keep up is dropped, then reconnects
 
+    def send(self, c: Conn, msg: dict) -> None:
+        if c.closed:
+            return
+        self._queue(c, json.dumps(msg, ensure_ascii=False, separators=(",", ":")), msg.get("t") == "s")
+
     def broadcast(self, sid: str, msg: dict, exclude: str | None = None) -> None:
         payload = json.dumps(msg, ensure_ascii=False, separators=(",", ":"))
+        snapshot = msg.get("t") == "s"
         for c in self.members(sid):
             if c.pid != exclude:
-                try:
-                    c.queue.put_nowait(payload)
-                except asyncio.QueueFull:
-                    self.counters["send_overflow"] += 1
-                    c.closed = True
+                self._queue(c, payload, snapshot)
 
     async def writer(self, c: Conn) -> None:
         try:
             while not c.closed:
-                text = await c.queue.get()
+                item = await c.queue.get()
+                if item is _SNAPSHOT:
+                    c.snap_queued = False
+                    text, c.snap = c.snap, ""
+                    if not text:
+                        continue
+                elif item:
+                    text = item
+                else:
+                    continue
                 c.sent_bytes += len(text)
-                await c.ws.send_text(text)
+                if isinstance(text, bytes):
+                    await c.ws.send_bytes(text)
+                else:
+                    await c.ws.send_text(text)
         except Exception:
             c.closed = True
 
@@ -448,6 +517,7 @@ class Hub:
     async def detach(self, c: Conn, reason: str = "closed") -> None:
         if self.conns.get(c.pid) is c:
             del self.conns[c.pid]
+            self.free_slot(c.space, c.pid)
             self.save_player(c)
             self.broadcast(c.space, {"t": "leave", "pid": c.pid, "nick": c.nick, "reason": reason})
             self.counters["disconnects"] += 1
@@ -541,25 +611,34 @@ class Hub:
         return n
 
     # ------------------------------------------------------------------ messages
-    def rate_ok(self, c: Conn, now: float) -> bool:
+    @staticmethod
+    def rate_ok(c: Conn, now: float, size: int = 0) -> bool:
         c.msg_times.append(now)
-        if len(c.msg_times) >= 60 and now - c.msg_times[-60] < 1.0:
-            return False
-        return True
+        c.msg_sizes.append(size)
+        while c.msg_times and now - c.msg_times[0] > 1.0:
+            c.msg_times.popleft()
+            c.msg_sizes.popleft()
+        return len(c.msg_times) <= MSGS_PER_SECOND and sum(c.msg_sizes) <= BYTES_PER_SECOND
 
-    async def handle(self, c: Conn, raw: str) -> None:
+    async def handle(self, c: Conn, raw: str | bytes) -> None:
         now = time.time()
         c.recv_bytes += len(raw)
-        if not self.rate_ok(c, now):
+        if not self.rate_ok(c, now, len(raw)):
             self.send(c, {"t": "error", "code": "rate_limited"})
             return
         try:
-            msg = json.loads(raw)
+            if isinstance(raw, (bytes, bytearray)):
+                if not c.packed:
+                    raise ValueError("unsigned")
+                msg = snapcodec.read_move(raw)
+            else:
+                msg = json.loads(raw)
             if not isinstance(msg, dict):
                 raise ValueError
             kind = msg.get("t")
         except ValueError:
-            self.send(c, {"t": "error", "code": "bad_json"})
+            # A bad binary frame gets the same answer as bad JSON: the client falls back or drops it.
+            self.send(c, {"t": "error", "code": "bad_json" if isinstance(raw, str) else "bad_frame"})
             return
         fn = getattr(self, "on_" + str(kind), None) if isinstance(kind, str) and kind.isidentifier() else None
         if fn is None:
@@ -582,6 +661,7 @@ class Hub:
         c.client = clean_text(m.get("client", "?"), 8) or "?"
         c.version = clean_text(m.get("version", "?"), 32) or "?"
         c.east_bank = m.get("east_bank") is True
+        c.packed = m.get("snap") == snapcodec.VERSION
         geo = self.geometry(c.space)
         if geo.crossing is not None and not c.east_bank:
             west, landing_z = geo.crossing["west_landing"]
@@ -628,7 +708,8 @@ class Hub:
 
     async def on_move(self, c: Conn, m: dict, now: float) -> None:
         x, z = float(m["x"]), float(m["z"])
-        if not (math.isfinite(x) and math.isfinite(z)):
+        heading = float(m.get("dir", c.dir))
+        if not (math.isfinite(x) and math.isfinite(z) and math.isfinite(heading)):
             raise ValueError("non-finite")
         geo = self.geometry(c.space)
         dt = min(max(now - c.last_move, 0.05), 1.0)
@@ -648,7 +729,7 @@ class Hub:
             return
         was_idle = c.anim == "idle"
         c.x, c.z = round(x, 3), round(z, 3)
-        c.dir = float(m.get("dir", c.dir)) % (2 * math.pi)
+        c.dir = heading % (2 * math.pi)
         anim = m.get("anim", "walk")
         c.anim = anim if anim in ("idle", "walk", "run") else "walk"
         if dist > 0.001 and c.anim == "idle": c.anim = "walk"
@@ -914,6 +995,7 @@ class Hub:
     async def move_to(self, c: Conn, sid: str, reason: str) -> None:
         old = c.space
         self.broadcast(old, {"t": "leave", "pid": c.pid, "nick": c.nick, "reason": "space"}, exclude=c.pid)
+        self.free_slot(old, c.pid)
         c.space = sid
         c.x, c.z = self.geometry(sid).spawn()
         c.last_move = time.time()
@@ -1083,8 +1165,21 @@ class Hub:
             for sid, members in by_space.items():
                 changed = [c for c in members if c.dirty or full]
                 if changed:
-                    rows = [[c.pid, c.x, c.z, round(c.dir, 2), c.anim] for c in changed]
-                    self.broadcast(sid, {"t": "s", "seq": self.seq, "time": time.monotonic(), "full": full, "p": rows})
+                    stamp = time.monotonic()
+                    frame = None
+                    legacy = None
+                    for c in members:
+                        if c.packed:
+                            if frame is None:
+                                frame = snapcodec.pack_players(self.seq, int(stamp * 1000),
+                                                               [self.snapshot_row(m) for m in changed])
+                            self._queue(c, frame, True)
+                            continue
+                        if legacy is None:
+                            legacy = json.dumps({"t": "s", "seq": self.seq, "time": stamp, "full": full,
+                                                 "p": [[m.pid, m.x, m.z, round(m.dir, 2), m.anim] for m in changed]},
+                                                ensure_ascii=False, separators=(",", ":"))
+                        self._queue(c, legacy, True)
                     for c in changed:
                         c.dirty = False
                         if time.time() - c.last_move > 0.4 and c.anim != "idle":
@@ -1092,15 +1187,29 @@ class Hub:
                             c.dirty = True
                 npcs = self.npcs(sid)
                 now = time.monotonic()
-                motion = [[a['id'], a['x'], a['z'], a.get('heading', 0),
-                           self.creature_states.get(a['id'], {}).get('action', 'idle'),
-                           a.get('speed', 0)] for a in npcs if a.get('kind') == 'creature' and a.get('source') == 'lab']
+                motion = self.npc_motion_rows(npcs)
                 if motion:
-                    self.broadcast(sid, {"t": "npc_motion", "space": sid, "seq": self.seq,
-                                         "time": now, "motions": motion})
+                    if any(not c.packed for c in members):
+                        payload = json.dumps({"t": "npc_motion", "space": sid, "seq": self.seq,
+                                              "time": now, "motions": motion},
+                                             ensure_ascii=False, separators=(",", ":"))
+                        for c in members:
+                            if not c.packed:
+                                self._queue(c, payload, False)
+                    if any(c.packed for c in members):
+                        frame = snapcodec.pack_motion(self.seq, int(now * 1000), [
+                            (self.npc_slot(sid, row[0]), row[1], row[2], row[3], row[4], row[5])
+                            for row in motion])
+                        for c in members:
+                            if c.packed:
+                                self._queue(c, frame, False)
                 if n % 10 == 0:
-                    key = json.dumps(npcs, sort_keys=True)
-                    if key != last_npcs.get(sid) or n % 50 == 0:
+                    # Bodies that stream their position (they carry a slot) are named here only; their
+                    # coordinates travel in the packed motion frame, so they must not keep this list
+                    # looking changed every tick.
+                    key = json.dumps([[(a["id"], a.get("asset"), a.get("stage"), a.get("slot"), a["source"],
+                                        None if "slot" in a else (a["x"], a["z"])) for a in npcs]], sort_keys=True)
+                    if key != last_npcs.get(sid) or n % 600 == 0:   # the roster is identity: resend once a minute
                         last_npcs[sid] = key
                         self.broadcast(sid, {"t": "npcs", "npcs": npcs, "clock": self.clock(sid)})
             self.tick_ms.append((time.perf_counter() - t0) * 1000)
@@ -1111,7 +1220,7 @@ class Hub:
             geo = self.geometry(n["space"])
             if random.random() < 0.03:
                 n["heading"] = random.uniform(0, 2 * math.pi)
-            nx, nz = n["x"] + math.cos(n["heading"]) * 0.8 * dt, n["z"] + math.sin(n["heading"]) * 0.8 * dt
+            nx, nz = n["x"] + math.cos(n["heading"]) * TEST_NPC_SPEED * dt, n["z"] + math.sin(n["heading"]) * TEST_NPC_SPEED * dt
             if geo.free(nx, nz):
                 n["x"], n["z"] = nx, nz
             else:
@@ -1163,6 +1272,17 @@ class Hub:
             else:
                 n['heading'] += math.pi / 2
                 state.update(action='rest', until=time.monotonic()+0.5)
+
+    def npc_motion_rows(self, npcs: list[dict]) -> list[list]:
+        """10 Hz position stream for bodies the server itself steers (placed creatures and test NPCs)."""
+        rows = []
+        for a in npcs:
+            if a.get("source") == "test":
+                rows.append([a["id"], a["x"], a["z"], a.get("heading", 0.0), "walk", TEST_NPC_SPEED])
+            elif a.get("kind") == "creature" and a.get("source") == "lab":
+                rows.append([a["id"], a["x"], a["z"], a.get("heading", 0.0),
+                             self.creature_states.get(a["id"], {}).get("action", "idle"), a.get("speed", 0)])
+        return rows
 
     def spawn_test_npc(self, sid: str, species: str = "Spirit") -> dict:
         geo = self.geometry(sid)
