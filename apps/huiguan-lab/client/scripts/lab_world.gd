@@ -60,6 +60,10 @@ var space: Dictionary = {}
 var me_pid := ""
 var me := {"x": 0.0, "z": 0.0, "dir": 0.0, "anim": "idle"}
 var players: Dictionary = {}        # pid -> {nick, oc, samples:[[t,x,z,dir]], x, z, dir, anim, emote, emote_until, bubble, bubble_until}
+var slot_pids: Dictionary = {}      # snapshot slot -> pid, filled by welcome/join, dropped by leave
+var snap_ms := -1                   # last packed snapshot's uint32 millisecond stamp
+var snap_wrap := 0                  # its 2^32 wrap count, so server time keeps increasing
+const SNAP_ANIMS := ["idle", "walk", "run"]
 var npcs: Array = []
 var npc_view: Dictionary = {}       # id -> {x, z, tx, tz, species}
 var npc_seq := -1
@@ -116,6 +120,9 @@ func set_space(info: Dictionary) -> void:
 	for o in template["obstacles"]:
 		obstacles.append([Vector2(o["position"][0], o["position"][2]), float(o["radius"]) + radius])
 	players.clear()
+	slot_pids.clear()
+	snap_ms = -1
+	snap_wrap = 0
 	player_clock_offset = INF
 	npc_view.clear()
 	npc_seq = -1
@@ -209,11 +216,44 @@ func upsert_player(p: Dictionary) -> void:
 	cur["z"] = float(p.get("z", cur.get("z", 0.0)))
 	cur["dir"] = float(p.get("dir", 0.0))
 	cur["anim"] = p.get("anim", "idle")
+	if p.has("slot"):
+		slot_pids[int(p["slot"])] = pid
 	var stamp := now if is_inf(player_clock_offset) else now - player_clock_offset - PLAYER_SNAPSHOT_DELAY
 	cur["samples"] = [[stamp, cur["x"], cur["z"], cur["dir"]]]
 	if p.has("oc"):
 		oc_digest[pid] = p["oc"]
 	players[pid] = cur
+
+
+func forget_player(pid: String) -> void:
+	players.erase(pid)
+	for slot in slot_pids.keys():
+		if slot_pids[slot] == pid:
+			slot_pids.erase(slot)
+
+
+func apply_snapshot_bytes(data: PackedByteArray) -> void:
+	# Packed frame from the gateway (see server/lab/world.py pack_snapshot): "S2", seq u16,
+	# server ms u32, count u16 -> 10 byte header, then 7 bytes per player: slot, x i16, z i16,
+	# dir u8 (1/256 turn), anim u8. Positions are 5 cm steps (server SNAP_SCALE).
+	if data.size() < 10 or data[0] != 0x53 or data[1] != 0x32:
+		return
+	var count := data.decode_u16(8)
+	if data.size() != 10 + count * 7:
+		return
+	var ms := int(data.decode_u32(2))
+	if snap_ms >= 0 and ms < snap_ms - 2147483648:
+		snap_wrap += 4294967296
+	snap_ms = ms
+	var rows := []
+	for i in count:
+		var at := 10 + i * 7
+		var pid: String = slot_pids.get(data[at], "")
+		if pid == "":
+			continue
+		rows.append([pid, data.decode_s16(at + 1) / 20.0, data.decode_s16(at + 3) / 20.0,
+			data[at + 5] * TAU / 256.0, SNAP_ANIMS[mini(data[at + 6], 2)]])
+	apply_snapshot(rows, float(snap_wrap + ms) / 1000.0)
 
 
 func apply_snapshot(rows: Array, server_time := -1.0, received_at := -1.0) -> void:

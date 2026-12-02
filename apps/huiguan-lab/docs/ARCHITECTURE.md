@@ -44,7 +44,7 @@
 
 | t | 字段 | 服务端校验 |
 |---|---|---|
-| hello | client, version | 发 welcome |
+| hello | client, version, snap | 发 welcome。`snap:"b2"` 表示要二进制快照帧，不发就是 JSON |
 | profile | nick | 1–16 字，去掉控制字符和双向控制符 |
 | move | x, z, dir, anim, seq | 速度上限 6.5 m/s，留 1.35 倍余量。逐段检查障碍和边界，不通过就回 `correct` |
 | chat | text | 不超过 200 字，10 秒内最多 6 条，只发给同一空间 |
@@ -58,6 +58,18 @@
 服务端推送：`welcome`（空间、自己、在场玩家、物件、NPC、最近聊天、可见空间、时钟、`guide` 引导进度），`guide`，`s`（每秒 10 次的位置快照：只发变化的玩家，每 2 秒发一次全量；连接拥塞时新快照覆盖尚未发出的旧快照，客户端按时间戳插值，不依赖收到每一帧；客户端上报的往返超过 `LAG_LIMIT_MS`（15 秒）时直接断开，让它重连一条新流，因为积压在操作系统发送缓冲里的旧帧收不回来），`join`、`leave`、`profile`、`chat`、`emote`、`object`、`npcs`（每秒一次，有变化才发）、`clock`、`oc_changed`、`oc`、`oc_result`、`portal`、`spaces`（拥有者的空间带 `guests` 和 `pending`）、`invites`（自己待确认的邀请；`welcome` 里也带 `invites`）、`space_created`、`invited`、`notice`、`correct`、`kicked`、`error`。
 
 客户端先在本地按同一套几何预测移动，每秒最多上报 12 次。其他玩家的位置延后 120 ms 做插值显示。同一测试码再次连接时，旧连接会收到 `kicked: replaced`，因此不会留下幽灵角色。断线后按 0.5、1、2、4…秒（最长 10 秒）重连。关闭码 4401 或 4403 表示会话失效，客户端会回到测试码页。
+
+快照有两种编码，同一帧只会发一种：`hello` 里带 `snap:"b2"` 的连接收到二进制帧，其余连接继续收 JSON 对象（便于老客户端和调试）。二进制帧固定布局，小端：
+
+| 部分 | 字节 | 含义 |
+|---|---|---|
+| 魔数 | 2 | `S2` |
+| seq | 2 | 16 位循环 |
+| 服务端时间 | 4 | `time.monotonic()` 毫秒，32 位循环（客户端按 2^32 回绕还原） |
+| 玩家数 | 2 | 记录条数 |
+| 每条记录 | 7 | slot u8、x i16、z i16、dir u8（1/256 圈）、anim u8（0 idle / 1 walk / 2 run） |
+
+位置是 5 cm 一格（`SNAP_SCALE=20`），int16 覆盖 ±1638 m，超出会被夹住而不是回绕。帧里只用 1 字节 slot 而不是 10 字节 pid，所以 `welcome`、`join` 的每个玩家都带 `slot`，`leave` 之后客户端把该 slot 丢掉；slot 按空间分配，最多 256 个（`max_players` 是 120）。24 人在场时一帧从 1024 B 降到 178 B（5.8 倍），10 Hz 下每人下行从约 82 kbps 降到约 14 kbps。
 
 ## 客户端（Godot 4.7.2，Compatibility 渲染器，Web 单线程导出）
 

@@ -14,6 +14,7 @@ import math
 import random
 import re
 import secrets
+import struct
 import time
 import unicodedata
 from collections import deque
@@ -36,6 +37,25 @@ BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
 
 _SNAPSHOT = object()     # queue marker: flush `Conn.snap`, older snapshots were already dropped
 LAG_LIMIT_MS = 15000     # a client reporting more than this round trip is 15 s behind: drop it so it reconnects
+
+# A snapshot frame is one binary WebSocket message instead of a JSON object: a client that declared
+# `"snap": "b2"` in hello gets 7 bytes per player (JSON costs ~70). Layout, little endian:
+# "S2" + seq u16 + server time ms u32 + count u16, then per player
+# slot u8, x i16, z i16, dir u8 (1/256 turn), anim u8.
+SNAP_MAGIC = b"S2"
+SNAP_VERSION = "b2"
+SNAP_SCALE = 20          # positions are sent in 5 cm steps, so int16 reaches +-1638 m
+SNAP_ANIMS = ("idle", "walk", "run")
+SNAP_ANIM_INDEX = {name: i for i, name in enumerate(SNAP_ANIMS)}
+
+
+def pack_snapshot(seq: int, stamp_ms: int, rows: list[tuple]) -> bytes:
+    """rows: (slot, x, z, dir, anim) already quantised by `Hub.snapshot_row`."""
+    out = bytearray(SNAP_MAGIC)
+    out += struct.pack("<HIH", seq & 0xFFFF, stamp_ms & 0xFFFFFFFF, len(rows))
+    for slot, x, z, heading, anim in rows:
+        out += struct.pack("<BhhBB", slot, x, z, heading, anim)
+    return bytes(out)
 
 CONTROL_RE = re.compile(r"[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]")
 
@@ -143,8 +163,9 @@ class Conn:
     tile_times: deque = field(default_factory=lambda: deque(maxlen=64))
     # Control messages only: snapshots travel in `snap`, so a stalled reader keeps 1 frame, not 40 s.
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=64))
-    snap: str = ""
+    snap: object = ""          # str (JSON) or bytes (packed), whichever this client declared
     snap_queued: bool = False
+    packed: bool = False        # client asked for binary snapshot frames in hello
     sent_bytes: int = 0
     recv_bytes: int = 0
     rtt_ms: float = 0.0
@@ -182,6 +203,7 @@ class Hub:
         self.counters = {"connects": 0, "disconnects": 0, "kicks": 0, "rejected_moves": 0, "chat": 0,
                          "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "lag_dropped": 0,
                          "errors": 0, "reconnects": 0}
+        self.slots: dict[str, dict[str, int]] = {}
         self.errors: deque = deque(maxlen=200)
         self.events: deque = deque(maxlen=200)
         self.started = time.time()
@@ -238,7 +260,30 @@ class Hub:
     def player_view(self, c: Conn) -> dict:
         oc = self.oc.get(c.pid)
         return {"pid": c.pid, "nick": c.nick, "x": c.x, "z": c.z, "dir": round(c.dir, 2), "anim": c.anim,
+                "slot": self.slot_of(c.space, c.pid),
                 "client": c.client, "oc": oc.digest if oc else None, "part_colors":c.part_colors, "face": self.face_of(c)}
+
+    # ------------------------------------------------------------------ packed snapshots
+    def slot_of(self, sid: str, pid: str) -> int:
+        """A snapshot frame names players by a byte, so presence changes carry the mapping."""
+        table = self.slots.setdefault(sid, {})
+        slot = table.get(pid)
+        if slot is None:
+            used = set(table.values())
+            slot = next((i for i in range(len(table) + 1) if i not in used), 255)
+            table[pid] = slot
+        return slot
+
+    def free_slot(self, sid: str, pid: str) -> None:
+        self.slots.get(sid, {}).pop(pid, None)
+
+    def snapshot_row(self, c: Conn) -> tuple:
+        scale = SNAP_SCALE
+        return (self.slot_of(c.space, c.pid),
+                max(-32767, min(32767, round(c.x * scale))),
+                max(-32767, min(32767, round(c.z * scale))),
+                int(c.dir % math.tau / math.tau * 256) & 0xFF,
+                SNAP_ANIM_INDEX.get(c.anim, 0))
 
     def objects_state(self, sid: str) -> dict:
         return {r["object_id"]: json.loads(r["state"]) for r in
@@ -394,7 +439,7 @@ class Hub:
         return clock
 
     # ------------------------------------------------------------------ sending
-    def _queue(self, c: Conn, text: str, snapshot: bool) -> None:
+    def _queue(self, c: Conn, text, snapshot: bool) -> None:
         try:
             if snapshot:
                 if c.rtt_ms > LAG_LIMIT_MS:
@@ -438,12 +483,15 @@ class Hub:
                     text, c.snap = c.snap, ""
                     if not text:
                         continue
-                elif isinstance(item, str):
+                elif item:
                     text = item
                 else:
                     continue
                 c.sent_bytes += len(text)
-                await c.ws.send_text(text)
+                if isinstance(text, bytes):
+                    await c.ws.send_bytes(text)
+                else:
+                    await c.ws.send_text(text)
         except Exception:
             c.closed = True
 
@@ -484,6 +532,7 @@ class Hub:
     async def detach(self, c: Conn, reason: str = "closed") -> None:
         if self.conns.get(c.pid) is c:
             del self.conns[c.pid]
+            self.free_slot(c.space, c.pid)
             self.save_player(c)
             self.broadcast(c.space, {"t": "leave", "pid": c.pid, "nick": c.nick, "reason": reason})
             self.counters["disconnects"] += 1
@@ -621,6 +670,7 @@ class Hub:
         c.client = clean_text(m.get("client", "?"), 8) or "?"
         c.version = clean_text(m.get("version", "?"), 32) or "?"
         c.east_bank = m.get("east_bank") is True
+        c.packed = m.get("snap") == SNAP_VERSION
         geo = self.geometry(c.space)
         if geo.crossing is not None and not c.east_bank:
             west, landing_z = geo.crossing["west_landing"]
@@ -954,6 +1004,7 @@ class Hub:
     async def move_to(self, c: Conn, sid: str, reason: str) -> None:
         old = c.space
         self.broadcast(old, {"t": "leave", "pid": c.pid, "nick": c.nick, "reason": "space"}, exclude=c.pid)
+        self.free_slot(old, c.pid)
         c.space = sid
         c.x, c.z = self.geometry(sid).spawn()
         c.last_move = time.time()
@@ -1123,8 +1174,21 @@ class Hub:
             for sid, members in by_space.items():
                 changed = [c for c in members if c.dirty or full]
                 if changed:
-                    rows = [[c.pid, c.x, c.z, round(c.dir, 2), c.anim] for c in changed]
-                    self.broadcast(sid, {"t": "s", "seq": self.seq, "time": time.monotonic(), "full": full, "p": rows})
+                    stamp = time.monotonic()
+                    frame = None
+                    legacy = None
+                    for c in members:
+                        if c.packed:
+                            if frame is None:
+                                frame = pack_snapshot(self.seq, int(stamp * 1000),
+                                                      [self.snapshot_row(m) for m in changed])
+                            self._queue(c, frame, True)
+                            continue
+                        if legacy is None:
+                            legacy = json.dumps({"t": "s", "seq": self.seq, "time": stamp, "full": full,
+                                                 "p": [[m.pid, m.x, m.z, round(m.dir, 2), m.anim] for m in changed]},
+                                                ensure_ascii=False, separators=(",", ":"))
+                        self._queue(c, legacy, True)
                     for c in changed:
                         c.dirty = False
                         if time.time() - c.last_move > 0.4 and c.anim != "idle":

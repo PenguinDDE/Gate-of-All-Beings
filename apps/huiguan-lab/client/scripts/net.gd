@@ -594,9 +594,13 @@ func _process(_delta: float) -> void:
 		if state != "open":
 			_retries = 0
 			_set_state("open")
-			send({"t": "hello", "client": Profile.view_mode, "version": VERSION, "east_bank": true, "species_trial": true, "east_bank_jobs": true, "outskirts": true})
+			send({"t": "hello", "client": Profile.view_mode, "version": VERSION, "east_bank": true, "species_trial": true, "east_bank_jobs": true, "outskirts": true, "snap": "b2"})
 		while socket.get_available_packet_count() > 0:
-			var text := socket.get_packet().get_string_from_utf8()
+			var packet := socket.get_packet()
+			if not socket.was_string_packet():
+				message.emit({"t": "s_bin", "data": packet})
+				continue
+			var text := packet.get_string_from_utf8()
 			var parsed = JSON.parse_string(text)
 			if typeof(parsed) == TYPE_DICTIONARY:
 				if parsed.get("t") == "pong":
