@@ -18,7 +18,9 @@ const AndroidBrowserLogin = preload("res://scripts/native_android_browser_login.
 const DEVICE_FILE := "user://lab_account_device.json"
 const REDEEM_ATTEMPTS := 4
 var socket := WebSocketPeer.new()
-var packed := false                # a packed frame arrived: the gateway speaks b2 both ways
+var packed := true                 # prefer b2 both ways; falls back to JSON on an old gateway
+var _bin_seen := false             # proof this gateway answers in b2
+var _packed_at := 0.0              # when hello went out, so a silent gateway is noticed
 var url := ""
 var cookie := ""
 var state := "idle"
@@ -75,7 +77,8 @@ func connect_to_server() -> void:
 
 func _open_socket() -> void:
 	stopped = false
-	packed = false
+	packed = true
+	_bin_seen = false
 	_ping_sent.clear()
 	socket = WebSocketPeer.new()
 	socket.inbound_buffer_size = 4 * 1024 * 1024
@@ -602,10 +605,11 @@ func _process(_delta: float) -> void:
 			_retries = 0
 			_set_state("open")
 			send({"t": "hello", "client": Profile.view_mode, "version": VERSION, "east_bank": true, "species_trial": true, "east_bank_jobs": true, "outskirts": true, "snap": "b2"})
+			_packed_at = Time.get_ticks_msec() / 1000.0
 		while socket.get_available_packet_count() > 0:
 			var packet := socket.get_packet()
 			if not socket.was_string_packet():
-				packed = true
+				_bin_seen = true
 				message.emit({"t": "bin", "data": packet})
 				continue
 			var text := packet.get_string_from_utf8()
@@ -614,8 +618,13 @@ func _process(_delta: float) -> void:
 				if parsed.get("t") == "pong":
 					_on_pong(parsed)
 				else:
+					# A gateway that never answered in b2 rejects our frames: keep talking JSON to it.
+					if not _bin_seen and str(parsed.get("code", "")) in ["bad_json", "bad_frame"]:
+						packed = false
 					message.emit(parsed)
 		var now := Time.get_ticks_msec() / 1000.0
+		if packed and not _bin_seen and _packed_at > 0.0 and now - _packed_at > 3.0:
+			packed = false          # three silent seconds: this gateway only speaks JSON
 		if now > _ping_at:
 			_ping_at = now + 5.0
 			var pid := str(Time.get_ticks_msec())

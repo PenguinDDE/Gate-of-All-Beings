@@ -55,11 +55,11 @@
 | ping / rtt | id / ms | 测量往返延迟 |
 | guide | seen?, status?, reset? | 新人引导「开始生活」章。`seen` 只做并集，键为小写 `[a-z0-9._-]`、1–24 字符、最多 32 个；`status` 只接受 active/paused/completed/skipped（`veteran` 只由服务端判定）；`reset:true` 重新开始。回 `guide` |
 
-服务端推送：`welcome`（空间、自己、在场玩家、物件、NPC、最近聊天、可见空间、时钟、`guide` 引导进度），`guide`，`s`（每秒 10 次的位置快照：只发变化的玩家，每 2 秒发一次全量；连接拥塞时新快照覆盖尚未发出的旧快照，客户端按时间戳插值，不依赖收到每一帧；客户端上报的往返超过 `LAG_LIMIT_MS`（15 秒）时直接断开，让它重连一条新流，因为积压在操作系统发送缓冲里的旧帧收不回来），`join`、`leave`、`profile`、`chat`、`emote`、`object`、`npcs`（每秒一次，有变化才发）、`npc_motion`（每秒 10 次，有移动中的生物才发）、`clock`、`oc_changed`、`oc`、`oc_result`、`portal`、`spaces`（拥有者的空间带 `guests` 和 `pending`）、`invites`（自己待确认的邀请；`welcome` 里也带 `invites`）、`space_created`、`invited`、`notice`、`correct`、`kicked`、`error`。
+服务端推送：`welcome`（空间、自己、在场玩家、物件、NPC、最近聊天、可见空间、时钟、`guide` 引导进度），`guide`，`s`（每秒 10 次的位置快照：只发变化的玩家，每 2 秒发一次全量；连接拥塞时新快照覆盖尚未发出的旧快照，客户端按时间戳插值，不依赖收到每一帧；客户端上报的往返超过 `LAG_LIMIT_MS`（15 秒）时直接断开，让它重连一条新流，因为积压在操作系统发送缓冲里的旧帧收不回来），`join`、`leave`、`profile`、`chat`、`emote`、`object`、`npcs`（名单变化时发，最多每分钟重发一次；名单里带 slot 的生物，位置走运动帧）、`npc_motion`（每秒 10 次，有移动中的生物才发）、`clock`、`oc_changed`、`oc`、`oc_result`、`portal`、`spaces`（拥有者的空间带 `guests` 和 `pending`）、`invites`（自己待确认的邀请；`welcome` 里也带 `invites`）、`space_created`、`invited`、`notice`、`correct`、`kicked`、`error`。
 
 客户端先在本地按同一套几何预测移动，每秒最多上报 12 次。其他玩家的位置延后 120 ms 做插值显示。同一测试码再次连接时，旧连接会收到 `kicked: replaced`，因此不会留下幽灵角色。断线后按 0.5、1、2、4…秒（最长 10 秒）重连。关闭码 4401 或 4403 表示会话失效，客户端会回到测试码页。
 
-位置类收发（每秒 10 次的玩家快照 `s`、生物运动 `npc_motion`，以及客户端每秒最多 12 次的 `move`）有两种编码，`hello` 的 `snap:"b2"` 同时管上下行：收到第一个二进制帧之前，客户端继续用 JSON 上行，同一帧只会发一种：`hello` 里带 `snap:"b2"` 的连接收到二进制帧，其余连接继续收 JSON 对象（便于老客户端和调试）。两种流共用 `server/lab/snapcodec.py` 一套布局，小端：
+位置类收发（每秒 10 次的玩家快照 `s`、生物运动 `npc_motion`，以及客户端每秒最多 12 次的 `move`）有两种编码，`hello` 的 `snap:"b2"` 同时管上下行：客户端默认就用 b2 上行，连到的网关 3 秒内没有回二进制帧、或回了 `bad_json`/`bad_frame`，才整条连接退回 JSON，同一帧只会发一种：`hello` 里带 `snap:"b2"` 的连接收到二进制帧，其余连接继续收 JSON 对象（便于老客户端和调试）。两种流共用 `server/lab/snapcodec.py` 一套布局，小端：
 
 | 部分 | 字节 | 含义 |
 |---|---|---|

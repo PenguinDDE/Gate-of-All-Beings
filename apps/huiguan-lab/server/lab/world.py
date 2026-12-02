@@ -1204,8 +1204,12 @@ class Hub:
                             if c.packed:
                                 self._queue(c, frame, False)
                 if n % 10 == 0:
-                    key = json.dumps(npcs, sort_keys=True)
-                    if key != last_npcs.get(sid) or n % 50 == 0:
+                    # Bodies that stream their position (they carry a slot) are named here only; their
+                    # coordinates travel in the packed motion frame, so they must not keep this list
+                    # looking changed every tick.
+                    key = json.dumps([[(a["id"], a.get("asset"), a.get("stage"), a.get("slot"), a["source"],
+                                        None if "slot" in a else (a["x"], a["z"])) for a in npcs]], sort_keys=True)
+                    if key != last_npcs.get(sid) or n % 600 == 0:   # the roster is identity: resend once a minute
                         last_npcs[sid] = key
                         self.broadcast(sid, {"t": "npcs", "npcs": npcs, "clock": self.clock(sid)})
             self.tick_ms.append((time.perf_counter() - t0) * 1000)
