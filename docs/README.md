@@ -10,6 +10,7 @@ Gate of All Beings / 众生之门 工作区文档。总览见根 [README.md](../
 | [auth.md](auth.md) | 用户系统：hx_sso 跨站 SSO、会馆账号、OAuth、账号找回 |
 | [api.md](api.md) | API 清单：会馆、卡牌、聚灵、软乎乎、统一入口代理 |
 | [hooks.md](hooks.md) | 钩子与约定：embed、dispose、portal.json、构建、扩展点 |
+| [LEGAL.md](LEGAL.md) | 许可与权利边界：原创代码的标记与登记、上游许可、素材与共创内容的授权范围 |
 | [networking.md](networking.md) | 联机：现状与预留接口设计 |
 | [repository-layout.md](repository-layout.md) | 仓库布局、2026-10-26 重构的旧→新路径对照、外部运维入口的新旧路径 |
 | [workspace.md](workspace.md) | 本机工程工作区：目录角色、`iridescently-workspace.json`、存储根与运维根的解析、runtime 搬迁 |

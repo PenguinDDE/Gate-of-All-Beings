@@ -53,6 +53,9 @@ LAB 原生客户端（Windows / Android 官方包）在会馆账户邮箱已验�
 ### Runtime Storage
 运行期数据根，包括数据库、上传、玩法状态等。Runtime Storage 不属于源码 checkout，代码不得假设源码目录就是数据目录。
 
+### License Marker（许可标记）
+让一个文件适用非商业原创代码许可的显式声明：文件头 `SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`，或 [LEGAL.md](../LEGAL.md) 登记表中的一行。目录不是标记，未标记文件不适用该许可；上游代码保留其原许可。规则见 [LEGAL.md](../LEGAL.md)，许可证原文在 `LICENSES/PolyForm-Noncommercial-1.0.0.txt`。
+
 ## 数据与接口
 
 ### Contract

@@ -217,6 +217,7 @@ refactor: split scripts/ into tools/ by purpose
 - `data/`、`assets/`、`cache/`、`releases/`、`backups/`、数据库、上传、备份、密钥、日志一律不提交
 - 罗小黑 IP 相关图片、音乐、原作资料仅在本项目私有范围内使用，不得外传、不得引入公开仓库
 - 新增素材需说明来源与授权状态
+- 提交 PR 即表示你有权以本仓库声明的方式授权该改动；第三方来源须在 PR 说明授权依据。边界见 [docs/LEGAL.md](docs/LEGAL.md)
 
 ---
 

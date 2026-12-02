@@ -1,5 +1,7 @@
 # 众生之门—西木会馆 · Gate of All Beings
 
+> **源码公开，但不是开源授权。** 本仓库默认不授予复用许可；只有经权利人明确标记的原创代码适用 [PolyForm Noncommercial 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt)。原创代码、上游代码、素材与共创内容三类权利的完整边界见 [docs/LEGAL.md](docs/LEGAL.md)。
+
 《众生之门—西木会馆》是一个非商业、非官方的《罗小黑战记》同人共创企划：**西木会馆**是网站与共创社区（OC 设表、同人画廊、角色档案），**众生之门**是游戏部分（Godot 联机 LAB + 网页玩法）。
 
 本仓库是**公开主源码仓库，不是生产工作区**：用户数据、未授权素材和部署凭证不进来；合并 PR 不等于部署。
@@ -158,7 +160,7 @@ python tools/runtime/local-runtime.py status  # 或 stop
 
 ## 来源与许可
 
-本仓库包含原创内容和多个上游开源项目，各组件的来源与许可边界见对应目录（例如 `apps/slay`、`apps/softie`、`apps/aeon`、`apps/activation-core`、`apps/www/gallery-engine` 各有自己的上游或许可声明）。
+本仓库包含原创内容和多个上游开源项目：上游代码按各自原许可处理（`apps/slay`、`apps/softie`、`apps/aeon`、`apps/activation-core`、`apps/www/gallery-engine` 各有自己的上游或许可声明），原创代码只有明确标记才适用非商业许可。完整边界以 [docs/LEGAL.md](docs/LEGAL.md) 为准。
 
 公开的是项目源码与开发文档。第三方代码、角色设定、插画、音乐、用户内容及研究资料各有授权边界；公开可见不等于可以任意转载或再分发。站内不收费、不卖作品、不做广告；自愿赞赏仅用于维护，不换取站内权益。
 
