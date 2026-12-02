@@ -15,6 +15,12 @@
 
 看快路径是否生效：run 里 `Decide whether this change can reach the suite` 步骤会打印改动文件和 `full=true|false`，其后各步骤显示 skipped 即生效。
 
+本地验证判断逻辑（`BASE_SHA` 必须是远端已有的完整 SHA，脚本会先 `git fetch` 它）：
+
+```bash
+BASE_SHA=$(git rev-parse origin/master) bash tools/checks/change-scope.sh
+```
+
 ## 本地入口
 
 ```powershell
