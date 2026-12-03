@@ -111,6 +111,9 @@ OC 数据与 `fan_characters` 上的 `art_source`：`''` 未声明、`human` 手
 ### Onboarding Progress（新人引导进度）
 新人引导分三章，教的内容互不重复：`world`（主站·认识世界）、`identity`（西木会馆·建立身份）、`life`（LAB·开始生活）。前两章的 owner 是 Account `(kind, uid)`，存在 `onboarding_progress(kind, uid, chapter, status, seen_json, started_at, updated_at)`，每章一行；访客在浏览器本地保存同形数据，登录后以 `merge` 方式并入，只能前进不会倒退。`status` 为 `active` / `paused` / `completed` / `skipped` / `veteran`；`veteran` 只由服务端判定：服务端第一次在引导下见到某账号时，若它已拥有 OC，或最早一次同意须知已超过 24 小时，即视为引导出现前就在用的老账号。已完成（completed / skipped / veteran）的章之后只会增加 `seen`，状态只能经「重新查看」（reset）改变。`seen` 是已看过的步骤键。`life` 章由 LAB 服务器按 LAB 自己的玩家记录保存（LAB 不接触 Account），Web、Windows、Android 共用同一服务器所以不会重复教学。它不是每日任务、任务链或托付，也不是众生之门的 Gate Identity 创建流程。代码见 `services/platform/onboarding_progress.py`，接口见 `NAMING_AND_CONTRACTS.md`。
 
+### Character Sheet（人设细表）
+OC 档案里可选的一层 COC 式细表，字段为 OC 记录 `data.coc`（schema 1），保存身份补充、属性与加点、技能、能力体系、履历与关系、检定备注六页。身份中的姓名与代号来自 OC 本身，细表不复制。owner 与 OC 相同（Account `(kind, uid)` + code），只能经 `oc_store` 的事务读写；不进入同人画廊同步，也不在展示页公开。没有 `?code=` 时页面只展示示例档案，示例不写入任何账户。页面为 `/hero.html`（人设详细设置），代码见 `apps/huiguan/coc.js`，接口见 `NAMING_AND_CONTRACTS.md`。
+
 ## 已知容易混淆的词
 
 - `uid`：部分认证/SSO 层使用的用户标识字段；不能脱离 `kind` 单独作为跨系统 owner。

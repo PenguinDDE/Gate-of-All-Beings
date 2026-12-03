@@ -2126,6 +2126,8 @@ class Handler(BaseStaticHandler):
             return self._api_user()
         if path == "/api/oc":
             return self._api_owned_character(qs)
+        if path == "/api/oc/coc":
+            return self._api_get_coc(qs)
         if path == "/api/turnstile":
             return self._json(200, {"siteKey": turnstile.site_key() or None})
         if path == "/api/user/ocs":
@@ -2275,6 +2277,8 @@ class Handler(BaseStaticHandler):
             return self._api_onboarding_update()
         if path == "/api/delete-character":
             return self._api_delete_character()
+        if path == "/api/oc/coc":
+            return self._api_save_coc()
         if path == "/api/save-character":
             return self._api_save_character()
         if path == "/api/save-all-characters":
@@ -3579,6 +3583,50 @@ class Handler(BaseStaticHandler):
         record = character_store().get(ident, (qs.get("code") or [None])[0], (qs.get("id") or [None])[0])
         if record is None: self._json(404, {"error": "oc_not_found"}); return
         self._json(200, {"character": record})
+
+    # 人设细表（COC 六页）存在 data.coc 里，单独读写，避免整表覆盖其它登记字段。
+    COC_MAX_BYTES = 512 * 1024
+
+    def _api_get_coc(self, qs):
+        ident = self._require_ident()
+        if not ident: return
+        code = (qs.get("code") or [""])[0]
+        record = character_store().get(ident, code) if code else None
+        if record is None:
+            self._json(404, {"error": "oc_not_found"}); return
+        data = record["data"]
+        seed = {key: data.get(key, "") for key in (
+            "name", "code", "gender", "species_type", "species_detail", "personality",
+            "appearance", "likes", "dislikes", "food", "background", "intro", "age", "height", "org")}
+        self._json(200, {"code": record["code"], "name": data.get("name", ""),
+                         "version": record.get("_oc_version", 0), "coc": data.get("coc"), "seed": seed})
+
+    @oc_api
+    def _api_save_coc(self):
+        ident = self._require_ident()
+        if not ident: return
+        if oc_save_throttled(ident, "save-coc"):
+            self._oc_action_error(429, "oc_save_rate_limited", "提交太频繁，请稍等一会儿再试"); return
+        body = self._read_json(max_bytes=4 * 1024 * 1024, oc_action=True)
+        if body is None: return
+        code, version, coc = body.get("code"), body.get("version"), body.get("coc")
+        if not isinstance(code, str) or not code.strip() or code != code.strip() or not isinstance(coc, dict):
+            self._oc_action_error(400, "invalid_oc_record", "细表格式不正确。", legacy="细表格式不正确"); return
+        try:
+            if len(oc_store.canonical(coc)) > self.COC_MAX_BYTES:
+                self._oc_action_error(413, "oc_payload_too_large", "细表超过 512 KB，请精简后再保存。", legacy="细表内容过大"); return
+        except (TypeError, ValueError):
+            self._oc_action_error(400, "invalid_oc_json", "细表里有无法保存的内容。", legacy="细表格式不正确"); return
+        with character_store().transaction(write=True) as session:
+            record = session.get(ident, code)
+            if record is None:
+                self._json(404, {"error": "oc_not_found"}); return
+            current = record.get("_oc_version")  # json 兼容后端不带版本号，和 /api/save-character 一样不校验
+            if current is not None and version != current:
+                self._oc_action_error(409, "oc_version_conflict", "细表的存档已被其它窗口更新，请刷新后重试。"); return
+            saved, _ = session.save(ident, {"code": code, "data": {**record["data"], "coc": coc}},
+                                    expected=current)
+        self._json(200, {"ok": True, "version": saved.get("_oc_version", 0), "coc": saved["data"].get("coc")})
 
     @oc_api
     def _api_delete_character(self):

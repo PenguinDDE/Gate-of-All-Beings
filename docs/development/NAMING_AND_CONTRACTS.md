@@ -167,3 +167,10 @@ character_id 表示多个不同对象
 - 已完成的章（completed / skipped / veteran）收到 `status` 时保持原状态，只有 `reset:true` 能重新打开。
 - 步骤键为 1–40 个 ASCII `[A-Za-z0-9._-]` 字符，每章最多 64 个；与 OC、画廊卡片、托付的 ID 无关。浏览器本地键为 `iridescently.onboarding.v1`，只保存访客进度；登录后的进度只存在账号上。
 - LAB 的 `life` 章不经过此接口：LAB 网关按 LAB 玩家保存（LAB 库里该列名为 `pid`，即 LAB 自己的玩家 ID，不是 Account ID），步骤键为小写 `[a-z0-9._-]`、1–24 字符，见 `apps/huiguan-lab/docs/ARCHITECTURE.md`。
+
+## 13. 人设细表（COC 六页）
+
+- 存储：OC 记录 `data.coc`，`schema: 1`；对象键 snake_case（`stats_mod`、`age_actual`、`skills`、`abilities`、`timeline`、`relationships`、`inventory`、`assets`、`checks`）。身份补充只存 OC 没有的字段，`identity.name` / `identity.code` 由 OC 记录提供，不重复写入。
+- 接口：`GET /api/oc/coc?code=` 返回 `{code, name, version, coc, seed}`，`seed` 是 OC 登记字段的投影，用于首次生成细表；`POST /api/oc/coc` JSON `{code, version, coc}`，成功返回 `{ok, version, coc}`。未登录 `401`，不存在 `404 oc_not_found`，版本过期 `409 oc_version_conflict`，非对象或无法序列化 `400 invalid_oc_record` / `invalid_oc_json`，超过 512 KB `413 oc_payload_too_large`。json 兼容后端没有版本号，与 `/api/save-character` 一样不校验版本。
+- 必须整份经 `oc_store` 的单个 `Store.transaction()` 读写，不先读整表再另存；`/api/save-character` 会整份替换 `data`，所以细表不复用它保存。
+- 页面：`/hero.html`（人设详细设置），入口在 `/index.html` 已登记人设卡片的「详细设置」；无 `code` 时只读展示示例，示例不是任何账户的数据。
