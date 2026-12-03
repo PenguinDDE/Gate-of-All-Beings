@@ -170,7 +170,8 @@ character_id 表示多个不同对象
 
 ## 13. 人设细表（COC 六页）
 
-- 存储：OC 记录 `data.coc`，`schema: 1`；对象键 snake_case（`stats_mod`、`age_actual`、`skills`、`abilities`、`timeline`、`relationships`、`inventory`、`assets`、`checks`）。身份补充只存 OC 没有的字段，`identity.name` / `identity.code` 由 OC 记录提供，不重复写入。
+- 存储：OC 记录 `data.coc`，`schema: 1`；对象键 snake_case。顶层为 `schema`、`id`、`identity`、`meta`、`rules`、`stats`、`stats_mod`、`stats_note`、`skills`、`abilities`、`timeline`、`relationships`、`inventory`、`assets`、`checks`；属性修正与备注分别是 `stats_mod.<str|con|siz|dex|app|int|pow|edu|luck>`、`stats_note.<key>`，身份字段用 `species_type`、`species_detail`、`age_actual`、`age_apparent`、`cultivation_years`、`awaken_year`，档案号 `meta.archive_no`，预算 `rules.initial_budget`、年龄注记 `rules.age_note`，检定备注 `checks.attr_notes`。身份补充只存 OC 没有的字段；`identity.name` / `identity.code` 以 OC 记录为准，细表内保留可打印快照。
+- 版本与兼容：`schema: 1` 为当前唯一版本；本次键名规范化不升版本，未来不兼容的字段变更才升 `schema`。服务端读取旧记录的 camelCase（`statsMod`、`ageActual`、`speciesType`、`meta.archiveNo` 等）时转换为 snake_case 后返回，但不因 GET 写库；用户下次保存时惰性迁移。旧、新键同时存在时 canonical snake_case 键优先（包括空值），camelCase 只补缺失的键。`POST` 接受旧格式和混合格式，统一写回 canonical snake_case；显式传入非 `1` 的 `schema` 返回 `400 invalid_oc_record`。回滚：迁移前旧记录原样保留，可用细表导出或存储备份恢复旧格式。
 - 接口：`GET /api/oc/coc?code=` 返回 `{code, name, version, coc, seed}`，`seed` 是 OC 登记字段的投影，用于首次生成细表；`POST /api/oc/coc` JSON `{code, version, coc}`，成功返回 `{ok, version, coc}`。未登录 `401`，不存在 `404 oc_not_found`，版本过期 `409 oc_version_conflict`，非对象或无法序列化 `400 invalid_oc_record` / `invalid_oc_json`，超过 512 KB `413 oc_payload_too_large`。json 兼容后端没有版本号，与 `/api/save-character` 一样不校验版本。
-- 必须整份经 `oc_store` 的单个 `Store.transaction()` 读写，不先读整表再另存；`/api/save-character` 会整份替换 `data`，所以细表不复用它保存。
+- 必须整份经 `oc_store` 的单个 `Store.transaction()` 读写，不先读整表再另存；`/api/save-character` 与 `/api/save-all-characters` 替换其它登记字段时都保留已有 `coc`，细表仍只经本接口保存。
 - 页面：`/hero.html`（人设详细设置），入口在 `/index.html` 已登记人设卡片的「详细设置」；无 `code` 时只读展示示例，示例不是任何账户的数据。

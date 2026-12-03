@@ -72,6 +72,7 @@
 }
 
 /* ---------- 基础 ---------- */
+[hidden] { display: none !important; }
 .qc-body { background: var(--qc-bg); color: var(--qc-text); font-family: var(--qc-font-body); }
 
 /* ---------- 按钮 ---------- */

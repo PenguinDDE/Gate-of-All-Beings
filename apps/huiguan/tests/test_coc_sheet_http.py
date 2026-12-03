@@ -63,6 +63,55 @@ def run():
    record=ok('/api/oc?code=fixture')['character']
    assert record['data']['name']=='Synthetic' and record['data']['coc']==sheet, record['data']
 
+   ok('/api/save-character', {'code':'fixture','version':saved['version'],'data':{'name':'Renamed','code':'fixture'}})
+   record=ok('/api/oc?code=fixture')['character']
+   assert record['data']['name']=='Renamed' and record['data']['coc']==sheet, record['data']
+
+   bulk_version=ok('/api/oc/coc?code=fixture')['version']
+   ok('/api/save-all-characters', {'characters':[{'code':'fixture','name':'Bulk'}],
+                                   'versions':{'fixture':bulk_version}})
+   record=ok('/api/oc?code=fixture')['character']
+   assert record['data']['name']=='Bulk' and record['data']['coc']==sheet, record['data']
+
+   rename_version=ok('/api/oc/coc?code=fixture')['version']
+   ok('/api/save-character', {'code':'renamed','previous_code':'fixture','version':rename_version,
+                             'data':{'name':'Renamed','code':'renamed'}})
+   assert ok('/api/oc/coc?code=renamed')['coc']==sheet
+   status,_=call('/api/oc/coc?code=fixture'); assert status==404, status
+
+   legacy_coc={'identity':{'name':'Legacy','code':'legacy','ageActual':212,'ageApparent':24,'speciesType':'妖精'},
+               'statsMod':{'str':5},'statsNote':{'str':'旧注'},'meta':{'archiveNo':'A-1'},
+               'rules':{'initialBudget':575,'ageNote':'按旧历'},'checks':{'attrNotes':{'pow':'p','SAN':'保留'}}}
+   ok('/api/save-character', {'code':'legacy','data':{'name':'Legacy','code':'legacy','coc':legacy_coc}})
+   old=ok('/api/oc/coc?code=legacy')
+   assert old['coc']=={'schema':1,
+          'identity':{'name':'Legacy','code':'legacy','age_actual':212,'age_apparent':24,'species_type':'妖精'},
+          'stats_mod':{'str':5},'stats_note':{'str':'旧注'},'meta':{'archive_no':'A-1'},
+          'rules':{'initial_budget':575,'age_note':'按旧历'},'checks':{'attr_notes':{'pow':'p','SAN':'保留'}}}, old
+   assert ok('/api/oc?code=legacy')['character']['data']['coc']==legacy_coc, 'GET must not migrate storage'
+
+   mixed=old['coc']
+   del mixed['schema']
+   mixed['identity']['ageActual']=999
+   mixed['identity']['speciesType']='人类'
+   mixed['statsMod']={'str':999}
+   mixed['stats_mod']={'str':6}
+   saved=ok('/api/oc/coc', {'code':'legacy','version':old['version'],'coc':mixed})
+   assert saved['coc']['schema']==1, saved
+   assert saved['coc']['identity']['age_actual']==212, saved
+   assert saved['coc']['identity']['species_type']=='妖精', saved
+   assert saved['coc']['stats_mod']=={'str':6} and 'statsMod' not in saved['coc'], saved
+   record=ok('/api/oc?code=legacy')['character']
+   assert record['data']['coc']==saved['coc'], record['data']
+
+   status,err=call('/api/oc/coc', {'code':'legacy','version':saved['version'],'coc':{'schema':2}})
+   assert status==400 and err['code']=='invalid_oc_record', (status,err)
+   status,err=call('/api/oc/coc', {'code':'legacy','version':saved['version'],'coc':{'schema':True}})
+   assert status==400 and err['code']=='invalid_oc_record', (status,err)
+   status,err=call('/api/oc/coc', {'code':'legacy','version':saved['version'],
+                                   'coc':{'schema':1,'checks':{'notes':'汉'*180000}}})
+   assert status==413 and err['code']=='oc_payload_too_large', (status,err)
+
    srv.shutdown()
   print('PASS coc sheet read/write stays inside its own field with version + auth checks')
 
