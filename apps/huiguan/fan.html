@@ -75,6 +75,7 @@ button{font-family:inherit}
 
 /* 立绘卡片 */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.grid>.loading{min-block-size:clamp(18rem,68svh,48rem);display:flex;align-items:center;justify-content:center;color:var(--dim)}
 .card{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;transition:transform .18s,box-shadow .18s;cursor:pointer;display:flex;flex-direction:column}
 .card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
 .card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -217,9 +218,6 @@ button{font-family:inherit}
 <link rel="stylesheet" href="/legal.css?v=20261106">
 <link rel="stylesheet" href="/shared/shared-ui/lingxi.css?v=20261125a">
 <link rel="stylesheet" href="/shared/shared-ui/guide.css?v=20261125a">
-<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
-<link rel="stylesheet" href="gallery-layout.css">
-<script defer src="/shared/shared-ui/choice-navigation.js"></script>
 </head>
 <body data-guide-page="fan">
 <div class="nav-bar">

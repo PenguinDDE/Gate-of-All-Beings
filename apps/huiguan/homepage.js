@@ -175,19 +175,12 @@
     if (event === 'BROWSE') { state.browsing = true; state.phase = 'archive'; }
     if (event === 'SELECT' || event === 'CLOSE') {
       var old = state.selected;
-      var focusDoor = grid.contains(document.activeElement);
       state.selected = event === 'SELECT' ? value : null;
       state.browsing = state.selected === 'character';
       state.phase = state.selected ? 'active' : 'archive';
       state.progress = 1;
       flow.classList.toggle('has-active-archive', !!state.selected);
       if (state.selected) grid.dataset.selected = state.selected; else delete grid.dataset.selected;
-      const sections = archive.querySelector('.archive-sections');
-      sections.hidden = !state.selected;
-      sections.querySelectorAll('[data-section]').forEach(function (button) {
-        if (button.dataset.section === state.selected) button.setAttribute('aria-current', 'page');
-        else button.removeAttribute('aria-current');
-      });
       delete grid.dataset.focus;
       reset.hidden = !state.selected;
       grid.querySelectorAll('.archive-door').forEach(function (door) {
@@ -198,7 +191,6 @@
       if (registration.parentNode !== registrationMount) registrationMount.appendChild(registration);
       if (location.hash === '#charForm' || state.selected === 'character') history.replaceState(null, '', state.selected === 'character' ? '#charForm' : location.pathname + location.search);
       if (!options || options.scroll !== false) window.scrollTo({ top: geometry.archiveTop - 76, behavior: reduced ? 'instant' : 'smooth' });
-      if (event === 'SELECT' && focusDoor) sections.querySelector('[aria-current]')?.focus({preventScroll:true});
       if (event === 'CLOSE' && old) grid.querySelector('[data-door="' + old + '"] .door-main').focus({ preventScroll: true });
     }
     render(); schedule();
@@ -302,7 +294,6 @@
     end: endSeek
   }));
   cleanups.push(window.LXHIntro.bindSkip(document.getElementById('gateSkip'), function () {
-    flow.removeAttribute('data-replaying');
     pause(); seek(duration); transition('HERO');
     try { sessionStorage.setItem(INTRO_KEY, '1'); } catch (error) {}
     window.scrollTo({ top: geometry.archiveTop - 76, behavior: reduced ? 'instant' : 'smooth' });
@@ -312,10 +303,6 @@
     if (!button) return;
     var key = button.closest('.archive-door').dataset.door;
     transition('SELECT', key);
-  });
-  listen(archive.querySelector('.archive-sections'), 'click', function (event) {
-    var button = event.target.closest('[data-section]');
-    if (button && button.dataset.section !== state.selected) transition('SELECT', button.dataset.section);
   });
   listen(grid, 'pointerover', function (event) {
     if (event.pointerType === 'touch') return;
@@ -333,7 +320,6 @@
   listen(grid, 'focusout', function (event) { if (!grid.contains(event.relatedTarget)) { delete grid.dataset.focus; delete grid.dataset.edgeFocus; } });
   listen(reset, 'click', function () { transition('CLOSE'); });
   listen(document.getElementById('heroReturn'), 'click', function () {
-    flow.setAttribute('data-replaying', '');
     if (state.selected) transition('CLOSE');
     window.scrollTo({ top: geometry.flowTop, behavior: reduced ? 'instant' : 'smooth' });
   });

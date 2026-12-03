@@ -3,6 +3,33 @@
   'use strict';
   var nav = document.getElementById('qc-nav');
   if (!nav) return;
+
+  // 会馆入口与米白开关：主页和 /hero.html 共用这一份，避免各页各写一条导航。
+  var slot = window.IridescentlyNav && window.IridescentlyNav.slot ? window.IridescentlyNav.slot() : null;
+  if (slot) {
+    if (!slot.querySelector('.fan-corner-btn')) {
+      var hall = document.createElement('a');
+      hall.className = 'fan-corner-btn';
+      hall.href = '/fan.html';
+      hall.title = '同人画廊';
+      hall.textContent = '会馆';
+      slot.appendChild(hall);
+    }
+    // 米白开关切的是主页档案室配色，别的页面没有这套变量。
+    if (document.getElementById('homeFlow') && !document.getElementById('creamToggleBtn')) {
+      var cream = document.createElement('button');
+      cream.type = 'button';
+      cream.className = 'cream-corner-btn';
+      cream.id = 'creamToggleBtn';
+      cream.title = '切换为会馆米白背景';
+      cream.textContent = '☾ 会馆米白';
+      cream.addEventListener('click', function () {
+        if (typeof window.toggleCreamMode === 'function') window.toggleCreamMode();
+      });
+      slot.appendChild(cream);
+      if (typeof window.syncCreamBtn === 'function') window.syncCreamBtn();
+    }
+  }
   document.body.classList.add('huiguan-homepage');
   // The first /api/user response can precede shared-chrome's replacement of the original bar.
   // Repaint from the existing session, then let the normal account flow continue updating it.

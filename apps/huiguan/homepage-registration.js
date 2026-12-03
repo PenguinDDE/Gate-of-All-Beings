@@ -1,32 +1,34 @@
-/* Keep the editor and its draft mounted while switching registration views. */
+/* Chapter reveal only: 展开这一列始终由点击门扇决定，滚动不抢动作。 */
 (function () {
   'use strict';
   var form = document.getElementById('charForm');
-  var saved = document.getElementById('savedSection');
+  var basic = document.getElementById('registrationBasics');
+  var palette = document.getElementById('registrationPalette');
   var registration = document.getElementById('characterRegistration');
   var mount = document.getElementById('registrationMount');
-  var modes = registration.querySelector('.registration-modes');
-  var hint = registration.querySelector('.registration-reading-hint');
-  var basics = document.getElementById('registrationBasics');
-  var palette = document.getElementById('registrationPalette');
-  if (basics && palette) form.insertBefore(basics, palette);
-  mount.appendChild(registration);
-  Array.from(form.children).filter(node => node.classList.contains('section'))
-    .forEach(node => node.classList.add('form-chapter', 'is-revealed'));
-
-  function showEditor(editing) {
-    form.hidden = !editing;
-    saved.hidden = editing;
-    hint.hidden = !editing;
-    for (const button of modes.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.getAttribute('aria-controls') === (editing ? form.id : saved.id)));
-    }
+  if (!form || !basic || !palette) return;
+  form.insertBefore(basic, palette);
+  if (mount && registration && registration.parentNode !== mount) mount.appendChild(registration);
+  var cleanups = [];
+  function listen(target, type, callback, options) {
+    target.addEventListener(type, callback, options);
+    cleanups.push(function () { target.removeEventListener(type, callback, options); });
   }
-  modes.addEventListener('click', function (event) {
-    var button = event.target.closest('button[aria-controls]');
-    if (button) showEditor(button.getAttribute('aria-controls') === form.id);
+  var chapters = Array.from(form.children).filter(function (node) { return node.classList.contains('section'); });
+  chapters.forEach(function (node) { node.classList.add('form-chapter'); });
+  if (window.IntersectionObserver) {
+    var reveal = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) entry.target.classList.add('is-revealed');
+        else if (entry.boundingClientRect.top > innerHeight * .88) entry.target.classList.remove('is-revealed');
+      });
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0 });
+    chapters.forEach(function (node) { reveal.observe(node); });
+    cleanups.push(function () { reveal.disconnect(); });
+  } else chapters.forEach(function (node) { node.classList.add('is-revealed'); });
+  listen(form, 'focusin', function (event) {
+    var chapter = event.target.closest('.form-chapter');
+    if (chapter) chapter.classList.add('is-revealed');
   });
-  document.addEventListener('huiguan:edit-registration', function () { showEditor(true); });
-  window.addEventListener('hashchange', function () { if (location.hash === '#charForm') showEditor(true); });
-  showEditor(true);
+  listen(window, 'pagehide', function () { cleanups.forEach(function (remove) { remove(); }); }, { once: true });
 })();

@@ -30,8 +30,6 @@ import { CivPanel } from './ui/civPanel.js';
 import { WORLD } from './ui/theme.js';
 import { computeOrganismStats } from './core/organism.js';
 import { totalBiomass } from './world/plants.js';
-import '../../../packages/shared-ui/site-layout.css';
-import '../habitat-layout.css';
 
 const canvas = document.getElementById('scene');
 const hudCells = document.getElementById('hud-cells');

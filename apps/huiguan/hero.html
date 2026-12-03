@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="site-layout archive-theme">
+<head>
+<script src="/shared/site-domains/index.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>人设详细设置 · 西木会馆</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="/design-system/design-system.css">
+<link rel="stylesheet" href="/nav-extras.css?v=20261203">
+<link rel="stylesheet" href="coc.css">
+</head>
+<body class="qc-body">
+<div class="wrap">
+  <a class="back" href="/">← 返回会馆</a>
+  <header class="coc-topbar">
+    <div class="coc-title">
+      <p class="eyebrow">人设总档 · OC 设定表</p>
+      <h1 id="docTitle">人设细表</h1>
+      <p class="coc-meta" id="docMeta"></p>
+    </div>
+    <div class="coc-actions">
+      <span id="saveState" class="save-state" data-state="saved">就绪</span>
+      <button type="button" id="exportBtn" class="qc-btn qc-btn--ghost">导出 JSON</button>
+      <button type="button" id="printBtn" class="qc-btn qc-btn--ghost">打印</button>
+      <button type="button" id="saveBtn" class="qc-btn qc-btn--gold">保存</button>
+    </div>
+  </header>
+  <div id="exampleBanner" class="qc-banner" hidden>
+    示例档案：<b id="exampleName">沈青梧</b> 只是看个样子，不会写进任何账户。登录后从「已登记人设 → 细表」进入，编辑你自己的细表。
+    <a href="/?openauth=1">登录 / 注册</a>
+  </div>
+  <div id="pageState" class="qc-loading" role="status" hidden></div>
+</div>
+<nav class="tabs" role="tablist" aria-label="人设表分页">
+    <button type="button" data-tab="profile" class="active" role="tab">档案</button>
+    <button type="button" data-tab="attributes" role="tab">属性与加点</button>
+    <button type="button" data-tab="skills" role="tab">技能</button>
+    <button type="button" data-tab="abilities" role="tab">能力体系</button>
+    <button type="button" data-tab="history" role="tab">履历与关系</button>
+    <button type="button" data-tab="checks" role="tab">检定</button>
+  </nav>
+
+  <main>
+    <!-- 档案 -->
+    <section id="tab-profile" class="panel active">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">档案 · PROFILE</p>
+          <h2>身份与形貌</h2>
+        </div>
+        <p class="hint">会馆只负责把设定收拢成可读的档案；能力与检定的最终解释权在检定组。</p>
+      </div>
+
+      <div class="profile-top">
+        <aside class="card portrait-card">
+          <div class="portrait" id="portrait"><span id="portraitInitial">？</span></div>
+          <label class="field">
+            <span>立绘路径 / URL（可选）</span>
+            <input type="text" data-bind="identity.portrait" placeholder="assets/portraits/xxx.png">
+          </label>
+          <p class="tiny">未填写时以姓名首字作印记。图片放在本目录内即可用相对路径引用。</p>
+        </aside>
+
+        <div class="card">
+          <div class="form-grid">
+            <label class="field col-4"><span>姓名 *</span><input type="text" data-bind="identity.name" placeholder="档案上的名字" readonly></label>
+            <label class="field col-3"><span>称呼 / 代号</span><input type="text" data-bind="identity.code" placeholder="同僚怎么称呼" readonly></label>
+            <label class="field col-2"><span>性别</span>
+              <select data-bind="identity.gender">
+                <option>女</option><option>男</option><option>中性 / 无</option><option>其他</option>
+              </select>
+            </label>
+            <label class="field col-3"><span>种族类型</span>
+              <select data-bind="identity.speciesType">
+                <option>妖精</option><option>人类</option><option>半妖</option><option>造物</option><option>灵体</option><option>其他</option>
+              </select>
+            </label>
+
+            <label class="field col-4"><span>种族 / 科属详述</span><input type="text" data-bind="identity.speciesDetail" placeholder="如：鹤科 · 白鹤"></label>
+            <label class="field col-4"><span>所属会馆 / 组织</span><input type="text" data-bind="identity.org" placeholder="如：西木会馆 · 藏卷司"></label>
+            <label class="field col-4"><span>身份 / 职务</span><input type="text" data-bind="identity.role" placeholder="在组织里做什么"></label>
+
+            <label class="field col-3"><span>实际年龄</span><input type="number" data-bind="identity.ageActual" min="0" placeholder="妖龄 / 人龄"></label>
+            <label class="field col-3"><span>外表年龄</span><input type="number" data-bind="identity.ageApparent" min="0" placeholder="肉身看起来几岁"></label>
+            <label class="field col-3"><span>修炼年数</span><input type="number" data-bind="identity.cultivationYears" min="0" placeholder="有效修炼时间"></label>
+            <label class="field col-3"><span>入世 / 登记年份</span><input type="text" data-bind="identity.awakenYear" placeholder="如：公元 1814 年"></label>
+
+            <label class="field col-3"><span>身高 / 形貌尺寸</span><input type="text" data-bind="identity.height" placeholder="如：168cm（化形）"></label>
+            <label class="field col-3"><span>现居</span><input type="text" data-bind="identity.residence" placeholder="住处 / 常驻会馆"></label>
+            <label class="field col-3"><span>故乡</span><input type="text" data-bind="identity.birthplace" placeholder="出生 / 化形之地"></label>
+            <label class="field col-3"><span>档案编号</span><input type="text" data-bind="meta.archiveNo" placeholder="HG-OC-0000"></label>
+
+            <label class="field col-6"><span>记录人</span><input type="text" data-bind="identity.recorder" placeholder="填表人 / 档案维护人"></label>
+            <label class="field col-6"><span>当前状态</span>
+              <select data-bind="identity.status">
+                <option>在馆</option><option>在外游历</option><option>沉睡</option><option>封印</option><option>失踪</option><option>其他</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>一句话与形貌</h3>
+        <div class="form-grid">
+          <label class="field col-12"><span>标志性台词 / 一句话简介</span><input type="text" data-bind="identity.quote" placeholder="一句能让别人记住这个角色的话"></label>
+          <label class="field col-12"><span>简介</span><textarea rows="2" data-bind="identity.intro" placeholder="档案摘要：是谁、在哪里、做什么"></textarea></label>
+          <label class="field col-6"><span>外貌与衣着</span><textarea rows="4" data-bind="identity.appearance" placeholder="五官、发色、体态、惯常穿着、显眼特征"></textarea></label>
+          <label class="field col-6"><span>性格与行为习惯</span><textarea rows="4" data-bind="identity.personality" placeholder="说话方式、处事方式、生气或高兴时的表现"></textarea></label>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>喜恶</h3>
+        <div class="form-grid">
+          <label class="field col-4"><span>喜欢</span><textarea rows="3" data-bind="identity.likes" placeholder="物、事、场景"></textarea></label>
+          <label class="field col-4"><span>讨厌</span><textarea rows="3" data-bind="identity.dislikes" placeholder="物、事、场景"></textarea></label>
+          <label class="field col-4"><span>食物</span><textarea rows="3" data-bind="identity.food" placeholder="爱吃什么、忌口、化形后的变化"></textarea></label>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>过往与隐秘</h3>
+        <div class="form-grid">
+          <label class="field col-12"><span>背景故事</span><textarea rows="5" data-bind="identity.background" placeholder="出身、化形、入馆、关键转折"></textarea></label>
+          <label class="field col-6"><span>秘密</span><textarea rows="4" data-bind="identity.secret" placeholder="没写进公开档案的部分"></textarea></label>
+          <label class="field col-6"><span>信念 / 执念</span><textarea rows="4" data-bind="identity.belief" placeholder="角色相信什么，愿意为什么破例"></textarea></label>
+          <label class="field col-6"><span>宝物 / 信物</span><textarea rows="3" data-bind="identity.treasure" placeholder="随身携带、有来历的东西"></textarea></label>
+          <label class="field col-6"><span>其他备注</span><textarea rows="3" data-bind="identity.misc" placeholder="留给档案维护人的补充"></textarea></label>
+        </div>
+      </div>
+
+      
+    </section>
+
+    <!-- 属性 -->
+    <section id="tab-attributes" class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">属性 · ATTRIBUTES</p>
+          <h2>初始、加点与年龄补正</h2>
+        </div>
+        <p class="hint">初始点数默认上限 575；修炼加点单独记录，避免把百年修为塞进一次建卡。</p>
+      </div>
+
+      <div class="card rule-bar">
+        <label class="inline-field"><span>初始点数上限</span><input type="number" min="0" data-bind="rules.initialBudget"></label>
+        <span id="initStat">初始已用 <b data-out="init-used">0</b> / <b data-out="init-budget">575</b></span>
+        <span>修炼加点合计 <b data-out="add-used">0</b></span>
+        <span class="hint">数值只做归档与提示，不阻止保存。</span>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="attr-table">
+            <thead>
+              <tr>
+                <th>属性</th>
+                <th>初始</th>
+                <th>年龄 / 修炼加点</th>
+                <th>最终</th>
+                <th>困难</th>
+                <th>极限</th>
+                <th>状态 / 来源备注</th>
+              </tr>
+            </thead>
+            <tbody id="attrRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>年龄与修炼</h3>
+        <p class="age-line">
+          外表年龄 <b data-out="apparent-age">—</b>
+          <span class="sep">/</span> 实际年龄 <b data-bind-text="identity.ageActual">—</b>
+          <span class="sep">/</span> 修炼 <b data-bind-text="identity.cultivationYears">—</b> 年
+        </p>
+        <p id="ageHint" class="age-hint"></p>
+        <div class="form-grid">
+          <label class="field col-12"><span>年龄补正说明</span><input type="text" data-bind="rules.ageNote" placeholder="为什么这样分配力量 / 体质 / 敏捷的年龄修正"></label>
+        </div>
+      </div>
+
+      <div class="stat-grid mt">
+        <div class="stat"><span>体力 HP</span><b data-out="hp">0</b><small>（体质 + 体型）÷ 10</small></div>
+        <div class="stat"><span>心智 SAN</span><b data-out="san">0</b><small>上限 <em data-out="san-max">99</em></small></div>
+        <div class="stat"><span>灵力 MP</span><b data-out="mp">0</b><small>意志 ÷ 5</small></div>
+        <div class="stat"><span>移动 MOV</span><b data-out="mov">0</b><small>体型与年龄修正</small></div>
+        <div class="stat"><span>伤害加值 DB</span><b data-out="db">0</b><small>力量 + 体型</small></div>
+        <div class="stat"><span>体格 Build</span><b data-out="build">0</b><small>力量 + 体型</small></div>
+        <div class="stat"><span>闪避</span><b data-out="dodge">0</b><small>敏捷 ÷ 2</small></div>
+        <div class="stat"><span>母语</span><b data-out="mother-tongue">0</b><small>教育</small></div>
+        <div class="stat"><span>职业点</span><b data-out="occ-pool">0</b><small>教育 × 4</small></div>
+        <div class="stat"><span>兴趣点</span><b data-out="int-pool">0</b><small>智力 × 2</small></div>
+        <div class="stat"><span>教育进步</span><b data-out="edu-checks">0</b><small>按外表年龄</small></div>
+      </div>
+    </section>
+
+    <!-- 技能 -->
+    <section id="tab-skills" class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">技能 · SKILLS</p>
+          <h2>基础值、职业点与兴趣点</h2>
+        </div>
+        <p class="hint">技能基础值已预置；自设技能可随时追加。</p>
+      </div>
+
+      <div class="card rule-bar">
+        <span id="occStat">职业点 <b data-out="occ-used">0</b> / <b data-out="occ-pool">0</b></span>
+        <span id="intStat">兴趣点 <b data-out="int-used">0</b> / <b data-out="int-pool">0</b></span>
+        <span class="hint">闪避与母语随敏捷 / 教育自动变化，不占用加点。</span>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-scroll">
+          <table class="skill-table">
+            <thead>
+              <tr>
+                <th title="本职工作技能">本职</th>
+                <th>技能</th>
+                <th>基础</th>
+                <th>职业</th>
+                <th>兴趣</th>
+                <th>成功</th>
+                <th>困难</th>
+                <th>极限</th>
+                <th>备注</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="skillBody"></tbody>
+          </table>
+        </div>
+        <button type="button" class="ghost add-row" data-action="add-row" data-list="skills">＋ 添加自设技能</button>
+      </div>
+    </section>
+
+    <!-- 能力 -->
+    <section id="tab-abilities" class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">能力 · ABILITIES</p>
+          <h2>系别、评定与代价</h2>
+        </div>
+        <p class="hint">会馆不按技能树点能力，按“能做到什么、要付什么”归档。</p>
+      </div>
+
+      <div class="card explain-card">
+        <p>御灵五行为主干，生灵 / 造物 / 空间 / 心灵 / 锁御为旁支；多系合用的招式归入「合璧」。评定是档案等级，不代表绝对战力。消耗、代价与检定基准都可以留待检定组复核。</p>
+      </div>
+
+      <div id="abilityList" class="ability-grid mt"></div>
+      <button type="button" class="ghost add-row no-print" data-action="add-row" data-list="abilities">＋ 添加能力</button>
+    </section>
+
+    <!-- 履历 -->
+    <section id="tab-history" class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">履历 · HISTORY</p>
+          <h2>时间线、关系与随身物</h2>
+        </div>
+        <p class="hint">关系人只记录“对角色有意义”的部分，不必把会馆名册搬进来。</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>时间线</h3><button type="button" class="ghost small no-print" data-action="add-row" data-list="timeline">＋ 添加节点</button></div>
+        <div id="timelineList" class="timeline-list"></div>
+      </div>
+
+      <div class="card mt">
+        <div class="card-head"><h3>关系人</h3><button type="button" class="ghost small no-print" data-action="add-row" data-list="relationships">＋ 添加关系</button></div>
+        <div id="relationList" class="relation-list"></div>
+      </div>
+
+      <div class="card mt">
+        <div class="card-head"><h3>持有物 / 信物</h3><button type="button" class="ghost small no-print" data-action="add-row" data-list="inventory">＋ 添加持有物</button></div>
+        <div id="inventoryList" class="inventory-list"></div>
+      </div>
+
+      <div class="card mt">
+        <h3>信用与资产</h3>
+        <div class="form-grid">
+          <label class="field col-3"><span>信用评级</span><input type="number" min="0" max="99" data-bind="assets.credit" placeholder="0–99"></label>
+          <label class="field col-3"><span>生活水平</span>
+            <select data-bind="assets.living">
+              <option>赤贫</option><option>拮据</option><option>普通</option><option>宽裕</option><option>富豪</option>
+            </select>
+          </label>
+          <label class="field col-6"><span>主要资产 / 收入来源</span><input type="text" data-bind="assets.note" placeholder="俸禄、产业、信托、欠债……"></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 检定 -->
+    <section id="tab-checks" class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">检定 · CHECKS</p>
+          <h2>成功率与难度基准</h2>
+        </div>
+        <p class="hint">普通 / 困难 / 极限按 1 / 2 / 5 折算，仅作框架；最终修正与特殊判定由检定组填写。</p>
+      </div>
+
+      <div class="card warn-card">
+        <p><b>给检定组：</b>本页的数值是自动折算的演示值。对抗、能力消耗、环境修正、年龄与伤势补正，请直接写入各表的备注或页尾总注。</p>
+      </div>
+
+      <div class="card table-card mt">
+        <h3>属性检定</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>属性</th><th>普通</th><th>困难</th><th>极限</th><th>检定备注（检定组）</th></tr></thead>
+            <tbody id="checkAttrs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card table-card mt">
+        <h3>技能检定</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>技能</th><th>分类</th><th>成功</th><th>困难</th><th>极限</th><th>备注</th></tr></thead>
+            <tbody id="checkSkills"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card table-card mt">
+        <div class="card-head"><h3>自设检定</h3><button type="button" class="ghost small no-print" data-action="add-row" data-list="checks.custom">＋ 添加检定</button></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>名称</th><th>成功率</th><th>困难</th><th>极限</th><th>备注</th><th></th></tr></thead>
+            <tbody id="checkCustom"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <h3>能力检定摘要</h3>
+        <div id="checkAbilities" class="check-abilities"></div>
+      </div>
+
+      <div class="card mt">
+        <h3>检定组总注</h3>
+        <label class="field"><span>全局修正、待确认事项</span><textarea rows="4" data-bind="checks.notes" placeholder="例：本角色所有与“旧纸 / 文字”相关的检定 +10。"></textarea></label>
+      </div>
+    </section>
+  </main>
+
+  </div>
+<footer class="footer no-print">
+    <span>西木会馆 · 人设细表</span>
+    <span>数据保存在会馆人设档案的细表字段中</span>
+    <span>数值框架待检定组核定</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="coc.js"></script>
+  <script src="/shared/shared-ui/site-nav.js?v=20261129-curator"></script>
+  <script src="/homepage-chrome.js?v=20261203"></script>
+  <script>
+  /* 登录走同源主页弹窗；site-nav 用域名表拼出线上绝对地址，且会随会话刷新重画。 */
+  (function () {
+    var bar = document.getElementById('authBar');
+    if (!bar) return;
+    function localize() {
+      [].forEach.call(bar.querySelectorAll('a[href*="openauth"]'), function (a) { a.href = '/?openauth=1'; });
+    }
+    localize();
+    new MutationObserver(localize).observe(bar, { childList: true, subtree: true });
+  })();
+  </script>
+</body>
+</html>

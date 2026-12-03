@@ -9,6 +9,7 @@
 | 职责 | 文件 |
 | --- | --- |
 | 页面内容、原有人设表单 `#charForm`、会馆账户流程 | `index.html` |
+| 人设细表（COC 六页）页面，`/hero.html` | `hero.html`、`coc.js`、`coc.css` |
 | 校验结果汇总、字段提示与定位（规则仍在 `index.html`） | `form-feedback.js` |
 | 开场 / 浏览 / 选中档案的状态、播放器、滚动与销毁 | `homepage.js` |
 | 官方与同人预览、自己的登记、搜索、现有账户事件接入 | `homepage-content.js` |
