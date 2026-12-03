@@ -44,8 +44,6 @@
   --plum: #563444;
 }
 
-/* 导航在渐变上会左绿右黄，这里加深磨砂底色，保持整条一致。 */
-html #qc-nav { --qc-glass: rgba(10, 30, 23, 0.72); }
 
 * { box-sizing: border-box; }
 
