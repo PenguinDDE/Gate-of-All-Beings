@@ -1014,6 +1014,11 @@
   <div class="sub">为角色写下一份档案，让它在会馆里留下名字。</div>
 </header>
 <div class="container">
+  <div class="saved-section" id="savedSection">
+    <h2>已登记人设</h2>
+    <div class="card-grid" id="cardGrid"></div>
+    <button class="btn-clear-all" id="btnClearAll" style="display:none;" onclick="clearAll()">清空全部登记</button>
+  </div>
   <form id="charForm" novalidate>
     <div class="edit-tip" id="editTip" style="display:none;margin-bottom:14px;padding:10px 14px;border:1px dashed var(--accent);border-radius:10px;background:var(--accent-glow);color:var(--accent);font-size:13px;"></div>
 
@@ -1421,11 +1426,6 @@
   </form>
 
   <!-- ══════ 已登记列表 ══════ -->
-  <div class="saved-section" id="savedSection">
-    <h2>已登记人设</h2>
-    <div class="card-grid" id="cardGrid"></div>
-    <button class="btn-clear-all" id="btnClearAll" style="display:none;" onclick="clearAll()">清空全部登记</button>
-  </div>
 </div>
  </section>
 

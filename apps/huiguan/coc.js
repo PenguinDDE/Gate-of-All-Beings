@@ -726,9 +726,30 @@
     if (reason) pageError(reason);
   }
 
+  function openFirstOwned() {
+    fetch("/api/get-characters", { credentials: "include" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (doc) {
+        var list = (doc && doc.characters) || [];
+        if (!list.length) {
+          showExample("你还没有已登记人设。先回会馆登记一份，再回来写细表。");
+          return;
+        }
+        location.replace("/hero.html?code=" + encodeURIComponent(list[0].code));
+      })
+      .catch(function () { showExample("读取失败，请刷新或回会馆重试。"); });
+  }
+
   function loadSheet() {
     var code = new URLSearchParams(location.search).get("code") || "";
-    if (!code) { showExample(""); return; }
+    if (!code) {
+      // 登录用户不该看到别人的示例档案，直接接到自己第一份已登记人设。
+      fetch("/api/user", { credentials: "include" })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (me) { if (me && me.logged_in) openFirstOwned(); else showExample(""); })
+        .catch(function () { showExample(""); });
+      return;
+    }
     setStatus("读取中…", "");
     fetch("/api/oc/coc?code=" + encodeURIComponent(code), { credentials: "include" })
       .then(function (r) {
