@@ -169,6 +169,7 @@ jobs:
           npm run build --prefix apps/softie -- --base /app/modules/softie/
           node apps/management/tests/save-browser.mjs
           PLAYWRIGHT_MODULE="$PWD/apps/management/node_modules/playwright" node apps/shell/tests/navigation-real-save-smoke.cjs
+          node apps/shell/tests/navigation-real-cards-slay.cjs
       - name: Regression suite (one module per process; print command diagnostics)
         if: steps.scope.outputs.full == 'true'
         run: >-
