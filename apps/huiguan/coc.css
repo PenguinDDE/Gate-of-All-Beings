@@ -195,8 +195,9 @@ main {
   background: var(--gold); vertical-align: -1px;
 }
 
-.profile-top { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
-.portrait-card { display: grid; gap: 12px; }
+.profile-top { display: grid; grid-template-columns: 220px 1fr; gap: 16px; }
+.portrait-card { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 12px; }
+.profile-top > .card + .card { margin-top: 0; }
 .portrait {
   position: relative;
   display: grid; place-items: center;
