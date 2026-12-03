@@ -682,6 +682,7 @@
 <link rel="stylesheet" href="/shared/shared-ui/lingxi.css?v=20261125a">
 <link rel="stylesheet" href="/shared/shared-ui/guide.css?v=20261125a">
 <link rel="stylesheet" href="/homepage.css?v=20261027z">
+<link rel="stylesheet" href="/nav-extras.css?v=20261203">
 <link rel="stylesheet" href="/legal.css?v=20261106">
 <link rel="preload" as="script" href="/design-system/ui/lxh-intro.js?v=20261027z">
 <link rel="preload" as="script" href="/assets/gate/gate-scene.js?v=20261027z">
@@ -786,13 +787,6 @@
     50%  { transform: rotate(180deg) translateX(40px); opacity: 0.7; }
     100% { top: 105%; opacity: 0; transform: rotate(360deg) translateX(-30px); }
   }
-  .fan-corner-btn{position:fixed;top:14px;right:54px;z-index:999;display:inline-block;padding:5px 14px;font-size:12px;font-family:inherit;letter-spacing:1px;background:var(--gold);color:#fff;border-radius:6px;text-decoration:none;transition:all .15s;box-shadow:0 2px 8px rgba(212,168,64,.25)}
-  .fan-corner-btn:hover{filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 4px 14px rgba(212,168,64,.35)}
-  .cream-corner-btn{position:fixed;top:14px;right:118px;z-index:10000;padding:5px 14px;font-size:12px;font-family:inherit;letter-spacing:1px;background:#f5f0e8;color:#3a4a3e;border:1px solid #d4cfbe;border-radius:6px;cursor:pointer;transition:all .15s;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-  .cream-corner-btn:hover{background:#fbf8f2;border-color:#5a9e8f;color:#2a3a2e;transform:translateY(-1px)}
-  @media (max-width: 720px) {
-    .fan-corner-btn, .cream-corner-btn { padding: 4px 8px; letter-spacing: 0; white-space: nowrap; }
-  }
   .theme-transition{transition:background-color .6s ease,color .6s ease}
 </style>
 
@@ -851,35 +845,6 @@
 })();
 </script>
 
-<a href="fan.html" class="fan-corner-btn" title="同人画廊">会馆</a>
-<button type="button" class="cream-corner-btn" id="creamToggleBtn" onclick="toggleCreamMode()" title="切换为会馆米白背景">☾ 会馆米白</button>
-<script>
-// 将米白切换按钮移入外部导航栏 #qc-nav 的 .qc-right 内（authBar 登录/注册之前），
-// 与账户区水平排开、互不遮挡；导航栏由 site-nav.js 在页面末尾注入，故轮询等待
-(function () {
-  var btn = document.getElementById('creamToggleBtn');
-  if (!btn) return;
-  function place() {
-    if (!btn.isConnected) return;
-    var nav = document.getElementById('qc-nav');
-    if (!nav) { setTimeout(place, 200); return; }
-    var slot = nav.querySelector('.qc-nav-slot');
-    if (!slot) { setTimeout(place, 200); return; }
-    // Corner controls live in the shared bar's page slot (design-system.md 布局约束).
-    [document.querySelector('.fan-corner-btn'), btn].forEach(function (control) {
-      if (!control || control.parentNode === slot) return;
-      control.style.position = 'static';
-      control.style.top = 'auto';
-      control.style.right = 'auto';
-      slot.appendChild(control);
-    });
-  }
-  if (document.readyState === 'complete') setTimeout(place, 250);
-  else window.addEventListener('load', function () { setTimeout(place, 250); });
-  setTimeout(place, 500);
-  setTimeout(place, 1000);
-})();
-</script>
 
 <!-- 登录/注册弹窗：两个页签，各自一张表单 -->
 <div class="auth-mask" id="authMask" hidden onclick="if(event.target===this)closeAuthModal()">

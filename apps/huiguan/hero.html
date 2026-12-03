@@ -8,6 +8,7 @@
 <title>人设详细设置 · 西木会馆</title>
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="/design-system/design-system.css">
+<link rel="stylesheet" href="/nav-extras.css?v=20261203">
 <link rel="stylesheet" href="coc.css">
 </head>
 <body class="qc-body">
@@ -361,5 +362,18 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="coc.js"></script>
   <script src="/shared/shared-ui/site-nav.js?v=20261129-curator"></script>
+  <script src="/homepage-chrome.js?v=20261203"></script>
+  <script>
+  /* 登录走同源主页弹窗；site-nav 用域名表拼出线上绝对地址，且会随会话刷新重画。 */
+  (function () {
+    var bar = document.getElementById('authBar');
+    if (!bar) return;
+    function localize() {
+      [].forEach.call(bar.querySelectorAll('a[href*="openauth"]'), function (a) { a.href = '/?openauth=1'; });
+    }
+    localize();
+    new MutationObserver(localize).observe(bar, { childList: true, subtree: true });
+  })();
+  </script>
 </body>
 </html>

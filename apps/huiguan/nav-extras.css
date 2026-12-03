@@ -1,0 +1,41 @@
+/* 站点导航里的会馆专属入口：主页与 /hero.html 共用（由 homepage-chrome.js 放进 site-nav 的 slot）。 */
+.fan-corner-btn {
+  display: inline-block;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  letter-spacing: 1px;
+  background: var(--qc-gold, #d4a840);
+  color: #fff;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: all .15s;
+  box-shadow: 0 2px 8px rgba(212, 168, 64, .25);
+}
+.fan-corner-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(212, 168, 64, .35);
+}
+.cream-corner-btn {
+  padding: 5px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  letter-spacing: 1px;
+  background: var(--qc-bg, #f5f0e8);
+  color: var(--qc-text, #3a4a3e);
+  border: 1px solid var(--qc-border, #d4cfbe);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all .15s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+}
+.cream-corner-btn:hover {
+  background: var(--qc-panel, #fbf8f2);
+  border-color: var(--qc-accent, #5a9e8f);
+  color: #2a3a2e;
+  transform: translateY(-1px);
+}
+@media (max-width: 720px) {
+  .fan-corner-btn, .cream-corner-btn { padding: 4px 8px; letter-spacing: 0; white-space: nowrap; }
+}
