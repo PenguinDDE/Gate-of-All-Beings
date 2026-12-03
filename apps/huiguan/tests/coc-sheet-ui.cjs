@@ -103,6 +103,16 @@ function hasCamelKey(value) {
     assert.equal(hasCamelKey(body.coc), false, 'no legacy camelCase keys in POST');
     await own.waitForFunction(() => document.getElementById('saveState').textContent === '已保存');
 
+    // 5xx 不是“没有数据”：不渲染示例档案，也不显示保存按钮，只提示刷新。
+    const broken = await context.newPage();
+    broken.on('pageerror', e => errors.push(e.message));
+    await broken.route('**/api/oc/coc*', r => r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' }));
+    await broken.goto(ORIGIN + '/hero.html?code=broken');
+    await broken.waitForFunction(() => !document.getElementById('pageState').hidden);
+    assert.equal(await visible(broken, 'exampleBanner'), false, '5xx must not show the example banner');
+    assert.equal(await visible(broken, 'saveBtn'), false, '5xx must hide Save');
+    assert.match(await broken.locator('#pageState').textContent(), /503/, '5xx error names the status');
+
     assert.deepEqual(errors, [], 'no page errors');
     console.log('Huiguan COC sheet UI PASS');
   } finally {

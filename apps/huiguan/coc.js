@@ -715,16 +715,26 @@
     return c;
   }
 
-  function showExample(reason) {
+  function lockSheet() {
     state.readOnly = true;
-    state.sheet = sampleCharacter();
-    renderAll();
-    document.getElementById("exampleBanner").hidden = false;
     document.getElementById("saveBtn").hidden = true;
     document.getElementById("saveState").hidden = true;
     document.querySelectorAll("main :is(input, select, textarea)").forEach(function (el) { el.disabled = true; });
     document.querySelectorAll("main :is([data-action='add-row'], [data-remove])").forEach(function (el) { el.hidden = true; });
+  }
+
+  function showExample(reason) {
+    state.sheet = sampleCharacter();
+    renderAll();
+    document.getElementById("exampleBanner").hidden = false;
+    lockSheet();
     if (reason) pageError(reason);
+  }
+
+  // 5xx 时保持普通页面：不渲染示例档案，也不允许在空表上编辑。
+  function showLoadFailure(reason) {
+    lockSheet();
+    pageError(reason);
   }
 
   function openFirstOwned() {
@@ -768,7 +778,8 @@
       })
       .catch(function (err) {
         if (err.message === "missing") { pageError("没有找到「" + code + "」这份人设档案。"); return; }
-        showExample(err.message === "auth" ? "登录后从「已登记人设 → 细表」进入，才能编辑自己的细表。" : "读取细表失败：" + err.message);
+        if (err.message === "auth") { showExample("登录后从「已登记人设 → 细表」进入，才能编辑自己的细表。"); return; }
+        showLoadFailure("读取细表失败：" + err.message + "，请刷新页面重试。");
       });
   }
 
@@ -838,21 +849,6 @@
     else if (list === "abilities") { renderAbilities(); renderChecks(); refresh(); }
     else if (list === "timeline" || list === "relationships" || list === "inventory") { renderHistory(); refresh(); }
     else { renderChecks(); refresh(); }
-  }
-
-  function download() {
-    var c = current();
-    if (!c) return;
-    var name = (c.identity.name || "oc").replace(/[\\/:*?"<>|]/g, "");
-    var blob = new Blob([JSON.stringify(c, null, 2)], { type: "application/json" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name + "·会馆人设.json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    toast("已导出 JSON");
   }
 
   function download() {

@@ -3455,6 +3455,12 @@ class Handler(BaseStaticHandler):
         if not isinstance(data_field, dict):
             self._oc_action_error(400, "invalid_oc_record", "设表数据格式不正确，请保留编辑内容并刷新页面。", legacy="invalid_oc_record")
             return
+        coc_problem = self._coc_payload_problem(data_field.get("coc"))
+        if coc_problem:
+            status, code = coc_problem
+            message = "细表超过 512 KB，请精简后再保存。" if status == 413 else "细表格式或版本不正确。"
+            self._oc_action_error(status, code, message, legacy=code)
+            return
         if not isinstance(html, str):
             self._oc_action_error(400, "invalid_showcase_html", "展示页格式无效，请重新生成展示页后保存。", "html")
             return
@@ -3536,6 +3542,16 @@ class Handler(BaseStaticHandler):
         chars = body.get("characters", [])
         if not isinstance(chars, list) or any(not isinstance(c, dict) for c in chars):
             self._json(400, {"error": "invalid_oc_records"}); return
+        # 先按既有规则回填 coc，再统一校验，拒绝的超限细表不会触发配额或写入。
+        prior = {c["code"]: c for c in character_store().list(ident)}
+        for c in chars:
+            if "coc" not in c:
+                prior_data = (prior.get(c.get("code", "")) or {}).get("data")
+                if isinstance(prior_data, dict) and prior_data.get("coc") is not None:
+                    c["coc"] = prior_data["coc"]
+            problem = self._coc_payload_problem(c.get("coc"))
+            if problem:
+                self._json(problem[0], {"error": problem[1]}); return
         if not oc_storage_charge(ident, sum(oc_incoming_image_bytes(c) for c in chars), "save-all-characters"):
             self._json(429, {"error": "今日保存的图片和展示页已达上限，请明天再试"}); return
         new_chars = []
@@ -3597,24 +3613,48 @@ class Handler(BaseStaticHandler):
     # 人设细表（COC 六页）存在 data.coc 里，单独读写，避免整表覆盖其它登记字段。
     COC_MAX_BYTES = 512 * 1024
 
-    @staticmethod
-    def _coc_key(key):
-        if key.isupper(): return key
-        return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key).lower()
+    # 只登记契约已知的旧 camelCase 键；未知键（含 checks.attr_notes 里的 SAN、MaxHP）原样保留。
+    COC_ALIASES = {
+        ("statsMod",): "stats_mod", ("statsNote",): "stats_note",
+        ("identity", "speciesType"): "species_type",
+        ("identity", "speciesDetail"): "species_detail",
+        ("identity", "ageActual"): "age_actual",
+        ("identity", "ageApparent"): "age_apparent",
+        ("identity", "cultivationYears"): "cultivation_years",
+        ("identity", "awakenYear"): "awaken_year",
+        ("meta", "archiveNo"): "archive_no",
+        ("rules", "initialBudget"): "initial_budget",
+        ("rules", "ageNote"): "age_note",
+        ("checks", "attrNotes"): "attr_notes",
+    }
 
     @classmethod
-    def _canonical_coc(cls, value):
+    def _coc_payload_problem(cls, coc):
+        """save-character / save-all 共用：只校验，不做键名规范化。"""
+        if coc is None: return None
+        if not isinstance(coc, dict): return 400, "invalid_oc_record"
+        schema = coc.get("schema", 1)
+        if not isinstance(schema, int) or isinstance(schema, bool) or schema != 1:
+            return 400, "invalid_oc_record"
+        try:
+            if len(oc_store.canonical(coc).encode("utf-8")) > cls.COC_MAX_BYTES:
+                return 413, "oc_payload_too_large"
+        except (TypeError, ValueError, RecursionError):
+            return 400, "invalid_oc_record"
+        return None
+
+    @classmethod
+    def _canonical_coc(cls, value, path=()):
         """旧 camelCase 与 snake_case 混用时，canonical key 优先，legacy 只补缺。"""
         if isinstance(value, dict):
-            canonical = {k for k in value if isinstance(k, str) and cls._coc_key(k) == k}
             out = {}
             for key, item in value.items():
                 if not isinstance(key, str): continue
-                target = cls._coc_key(key)
-                if key != target and target in canonical: continue
-                out[target] = cls._canonical_coc(item)
+                target = cls.COC_ALIASES.get(path + (key,), key)
+                if target != key and target in value: continue
+                out[target] = cls._canonical_coc(item, path + (key,))
             return out
-        if isinstance(value, list): return [cls._canonical_coc(item) for item in value]
+        if isinstance(value, list): return [cls._canonical_coc(item, path) for item in value]
         return value
 
     @classmethod
