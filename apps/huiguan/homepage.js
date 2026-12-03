@@ -302,8 +302,7 @@
     var button = event.target.closest('.door-main');
     if (!button) return;
     var key = button.closest('.archive-door').dataset.door;
-    if (key === 'character' && !state.selected) transition('BROWSE');
-    else transition('SELECT', key);
+    transition('SELECT', key);
   });
   listen(grid, 'pointerover', function (event) {
     if (event.pointerType === 'touch') return;
