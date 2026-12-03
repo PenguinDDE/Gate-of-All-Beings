@@ -179,6 +179,7 @@
 #characterRegistration { color: var(--text); }
 #characterRegistration .section { background: var(--surface); }
 .registration-poster { display: inline-block; margin-bottom: 20px; padding: 5px 0; border-bottom: 1px solid var(--home-line); color: var(--home-gold); font-size: 13px; text-decoration: none; }
+.registration-poster + .registration-poster { margin-left: 18px; }
 .registration-palette > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--text); font-weight: 700; letter-spacing: .1em; }
 .registration-palette > summary::-webkit-details-marker { display: none; }
 .registration-palette > summary::after { content: '+'; margin-left: auto; font-weight: 400; }
