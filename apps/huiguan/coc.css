@@ -18,6 +18,29 @@
   --serif: var(--qc-font-body);
 }
 
+/* 与主页档案室同一主题（值取自 homepage.css 的 --home-*）。 */
+:root {
+  color-scheme: dark;
+  --qc-bg: #0c251d;
+  --qc-panel: #12301f;
+  --qc-border: #a3be8052;
+  --qc-text: #f9f1d1;
+  --qc-dim: #b9cbbb;
+  --qc-accent: #b5d482;
+  --qc-gold: #edbd58;
+  --qc-danger: #e0735c;
+  --qc-accent-glow: rgba(181, 212, 130, 0.10);
+  --qc-gold-glow: rgba(237, 189, 88, 0.10);
+  --qc-accent-ring: rgba(181, 212, 130, 0.28);
+  --qc-accent-line: rgba(181, 212, 130, 0.42);
+  --qc-gold-line: rgba(237, 189, 88, 0.42);
+  --qc-on-accent: #16220f;
+  --qc-font-body: "LXGW WenKai", "Noto Serif SC", "Source Han Serif SC", serif;
+  --qc-font-hand: "LXGW WenKai", "Noto Serif SC", serif;
+  --qc-nav-bg: rgba(12, 37, 29, 0.92);
+  --qc-nav-text: #f9f1d1;
+}
+
 * { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; }
@@ -32,7 +55,8 @@ body {
 }
 
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
-h1 { font-size: 20px; letter-spacing: .08em; }
+h1 { font-size: 27px; letter-spacing: .08em; }
+a { color: var(--gold); }
 h2 { font-size: 24px; letter-spacing: .04em; }
 h3 { font-size: 16px; letter-spacing: .04em; }
 p { margin: 0; }
