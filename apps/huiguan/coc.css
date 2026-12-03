@@ -3,7 +3,7 @@
   color-scheme: light;
   --paper: var(--qc-bg);
   --panel: var(--qc-panel);
-  --field: var(--qc-panel);
+  --field: rgba(8, 22, 16, 0.28);
   --ink: var(--qc-text);
   --ink-soft: var(--qc-text);
   --dim: var(--qc-dim);
@@ -22,8 +22,8 @@
 :root {
   color-scheme: dark;
   --qc-bg: #0c251d;
-  --qc-panel: #12301f;
-  --qc-border: #a3be8052;
+  --qc-panel: rgba(249, 245, 236, 0.065);
+  --qc-border: rgba(249, 241, 209, 0.14);
   --qc-text: #f9f1d1;
   --qc-dim: #b9cbbb;
   --qc-accent: #b5d482;
