@@ -410,6 +410,9 @@
   /* 已提交列表 */
   .saved-section { margin-top: 40px; }
   .saved-section h2 { margin-bottom: 12px; }
+  .saved-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .saved-head h2 { margin-bottom: 12px; }
+  .saved-head .btn-clear-all { margin-top: 0; }
   .card-grid { display: grid; gap: 12px; }
   .char-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
@@ -1015,9 +1018,11 @@
 </header>
 <div class="container">
   <div class="saved-section" id="savedSection">
-    <h2>已登记人设</h2>
+    <div class="saved-head">
+      <h2>已登记人设</h2>
+      <button class="btn-clear-all" id="btnClearAll" style="display:none;" onclick="clearAll()">清空全部登记</button>
+    </div>
     <div class="card-grid" id="cardGrid"></div>
-    <button class="btn-clear-all" id="btnClearAll" style="display:none;" onclick="clearAll()">清空全部登记</button>
   </div>
   <form id="charForm" novalidate>
     <div class="edit-tip" id="editTip" style="display:none;margin-bottom:14px;padding:10px 14px;border:1px dashed var(--accent);border-radius:10px;background:var(--accent-glow);color:var(--accent);font-size:13px;"></div>
@@ -1492,16 +1497,26 @@ function maybeGroupReminder() {
 }
 
 // 提醒已登记人设的用户公开到同人画廊
+const FAN_SUGGEST_SEEN = 'huiguan.fanSuggestSeen';
+function fanSuggestSeen() {
+  try { return Number(localStorage.getItem(FAN_SUGGEST_SEEN) || 0); } catch (e) { return 0; }
+}
+function markFanSuggestSeen(count) {
+  try { localStorage.setItem(FAN_SUGGEST_SEEN, String(count)); } catch (e) {}
+}
+
 function maybeFanGalleryReminder() {
   if (!currentUser || !currentUser.logged_in) return;
   fetch('/api/fan/check-suggest').then(r => r.json()).then(d => {
     if (!d.suggest) return;
+    const count = d.character_count || 0;
+    // 同一批人设只提醒一次；新增了人设才会再提。
+    if (count <= fanSuggestSeen()) return;
     let m = document.getElementById('fanSuggestModal');
     if (m) m.remove(); // 避免重复弹窗
     m = document.createElement('div');
     m.id = 'fanSuggestModal';
     m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(20,26,22,.6);display:flex;align-items:center;justify-content:center;padding:20px;';
-    const count = d.character_count || 0;
     m.innerHTML = `<div style="background:var(--panel,#fbf8f2);border:1px solid var(--border,#d4cfbe);border-radius:12px;max-width:440px;width:100%;padding:22px;">
       <strong style="display:block;font-size:16px;letter-spacing:1px;color:#3a4a3e;">你有 ${count} 个已登记角色</strong>
       <p style="font-size:13px;color:#5a6b5f;line-height:1.8;margin:12px 0;">你的人设已收录进会馆名册，要不要把它们公开到<strong style="color:#3a4a3e;">同人角色画廊</strong>，让更多同好看到？</p>
@@ -1511,8 +1526,8 @@ function maybeFanGalleryReminder() {
       </div>
     </div>`;
     document.body.appendChild(m);
-    m.querySelector('#fanSuggestGo').onclick = () => { m.remove(); location.href = 'fan.html'; };
-    m.querySelector('#fanSuggestClose').onclick = () => { m.remove(); };
+    m.querySelector('#fanSuggestGo').onclick = () => { markFanSuggestSeen(count); m.remove(); location.href = 'fan.html'; };
+    m.querySelector('#fanSuggestClose').onclick = () => { markFanSuggestSeen(count); m.remove(); };
   }).catch(() => {});
 }
 
