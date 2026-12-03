@@ -2061,7 +2061,11 @@ class Handler(BaseStaticHandler):
             return os.path.join(STATIC_DIR, "__missing__")
         decoded = decoded.replace("\\", "/")
         normalized = "/" + posixpath.normpath(decoded).lstrip("/")
-        for prefix, root in (("/design-system/ui/", os.path.join(CODE_ROOT, "packages", "shared-ui")),):
+        for prefix, root in (
+            ("/design-system/ui/", os.path.join(CODE_ROOT, "packages", "shared-ui")),
+            ("/shared/shared-ui/", os.path.join(CODE_ROOT, "packages", "shared-ui")),
+            ("/shared/site-domains/", os.path.join(CODE_ROOT, "packages", "site-domains")),
+        ):
             if normalized.startswith(prefix):
                 relative = normalized[len(prefix):]
                 target = os.path.abspath(os.path.join(root, relative))
