@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" class="site-layout archive-home archive-theme">
+<html lang="zh-CN">
 <head>
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="UTF-8">
@@ -685,11 +685,9 @@
 <link rel="stylesheet" href="/legal.css?v=20261106">
 <link rel="preload" as="script" href="/design-system/ui/lxh-intro.js?v=20261027z">
 <link rel="preload" as="script" href="/assets/gate/gate-scene.js?v=20261027z">
-<link rel="preload" as="script" href="/homepage.js?v=ui-1-20261129">
+<link rel="preload" as="script" href="/homepage.js?v=20261027z">
 <script>document.documentElement.classList.add('home-booting');</script>
 <script src="/oc-revisions.js?v=20261026"></script>
-<link rel="stylesheet" href="/shared/shared-ui/site-layout.css">
-<link rel="stylesheet" href="archive-layout.css">
 </head>
 <body data-guide-page="hall">
 <!-- ============================================
@@ -985,11 +983,6 @@
         <p>在《罗小黑战记》的世界里，翻阅官方记录，写下自己的角色，也看看其他创作者带来的故事。</p>
       </div>
       <div class="archive-room-tools"><button id="archiveReset" type="button" hidden>← 三列档案</button><button id="heroReturn" type="button">↑ 返回开场</button></div>
-      <nav class="archive-sections" aria-label="档案室栏目" hidden>
-        <button type="button" data-section="official" aria-controls="officialContent">官方角色档案</button>
-        <button type="button" data-section="character" aria-controls="registrationMount">人设登记</button>
-        <button type="button" data-section="fan" aria-controls="fanContent">同人角色档案</button>
-      </nav>
       <div class="archive-door-grid" aria-label="档案室目录">
         <section class="archive-door" data-door="official">
           <div class="door-head">
@@ -1027,7 +1020,7 @@
           </button>
           <div class="archive-body" id="registrationMount">
             <a class="registration-poster" href="/haibao/">自定义角色配色海报 ↗</a>
-            <div class="registration-preview"><img loading="lazy" src="/api/official/img?cid=1&n=0&t=1" alt="罗小黑" decoding="async"><p>名字、能力、经历。<br>从这里，留下你的角色档案。</p><button type="button" data-home-register>填写人设</button></div>
+            <div class="registration-preview"><img loading="lazy" src="/api/official/img?cid=1&n=0&t=1" alt="罗小黑" decoding="async"><p>名字、能力、经历。<br>从这里，留下你的角色档案。</p><span>在这一列向下滑，逐页写下角色。</span></div>
           </div>
         </section>
         <section class="archive-door" data-door="fan">
@@ -1055,11 +1048,6 @@
   <div class="sub">为角色写下一份档案，让它在会馆里留下名字。</div>
 </header>
 <div class="container">
-  <nav class="registration-modes" aria-label="人设登记视图">
-    <button type="button" aria-controls="charForm" aria-pressed="true">填写人设</button>
-    <button type="button" aria-controls="savedSection" aria-pressed="false">已登记人设</button>
-  </nav>
-  <p class="registration-reading-hint">在这一列向下滑，逐页写下角色。</p>
   <form id="charForm" novalidate>
     <div class="edit-tip" id="editTip" style="display:none;margin-bottom:14px;padding:10px 14px;border:1px dashed var(--accent);border-radius:10px;background:var(--accent-glow);color:var(--accent);font-size:13px;"></div>
 
@@ -1467,7 +1455,7 @@
   </form>
 
   <!-- ══════ 已登记列表 ══════ -->
-  <div class="saved-section" id="savedSection" hidden>
+  <div class="saved-section" id="savedSection">
     <h2>已登记人设</h2>
     <div class="card-grid" id="cardGrid"></div>
     <button class="btn-clear-all" id="btnClearAll" style="display:none;" onclick="clearAll()">清空全部登记</button>
@@ -4324,7 +4312,6 @@ function fillFormFromData(c) {
 }
 
 function editChar(i) {
-  document.dispatchEvent(new Event('huiguan:edit-registration'));
   const all = loadAll();
   const c = all[i];
   if (!c) return;
@@ -4374,7 +4361,7 @@ function renderList() {
       </div>
       <div class="card-actions">
         <a class="btn-show" href="/show.html?code=${encodeURIComponent(c.code)}${currentUser ? '&amp;owned=1' : ''}" target="_blank" rel="noopener">展示页</a>
-        <a class="btn-show" href="/hero.html?code=${encodeURIComponent(c.code)}" target="_blank" rel="noopener">详细设置</a>
+        <a class="btn-show" href="/hero.html?code=${encodeURIComponent(c.code)}">详细设置</a>
         <button class="btn-edit" onclick="editChar(${i})">编辑</button>
         <button class="btn-del" onclick="delChar(${i})">删除</button>
       </div>
@@ -4498,12 +4485,12 @@ if (new URLSearchParams(location.search).get('openauth')) initialLoginCheck.then
 
 <script src="/design-system/ui/lxh-intro.js?v=20261027z"></script>
 <script src="/assets/gate/gate-scene.js?v=20261027z"></script>
-<script src="/homepage.js?v=ui-1-20261129"></script>
-<script src="/shared/shared-ui/site-nav.js?v=ui-1-curator-20261129"></script>
+<script src="/homepage.js?v=20261027z"></script>
+<script src="/shared/shared-ui/site-nav.js?v=20261129-curator"></script>
 <script src="/homepage-chrome.js?v=20261027z"></script>
 <script src="/homepage-content.js?v=20261126a"></script>
 <script src="/original-image-viewer.js?v=20261027z"></script>
-<script src="/homepage-registration.js?v=ui-1-20261129"></script>
+<script src="/homepage-registration.js?v=20261027z"></script>
 <script src="/shared/shared-ui/guide.js?v=20261125a"></script>
 <script src="/onboarding.js?v=20261125a"></script>
 <script>
