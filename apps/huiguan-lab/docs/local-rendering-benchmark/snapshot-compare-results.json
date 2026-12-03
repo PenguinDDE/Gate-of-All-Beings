@@ -1,0 +1,30 @@
+{
+  "10_clustered": {
+    "players": 10,
+    "baseline_mbps_json": 0.401,
+    "tiered_mbps_json": 0.401,
+    "saved_pct": 0.0,
+    "near_deliveries": 27000
+  },
+  "30_clustered": {
+    "players": 30,
+    "baseline_mbps_json": 3.345,
+    "tiered_mbps_json": 3.345,
+    "saved_pct": 0.0,
+    "near_deliveries": 261000
+  },
+  "30_spread_same_room": {
+    "players": 30,
+    "baseline_mbps_json": 3.423,
+    "tiered_mbps_json": 1.384,
+    "saved_pct": 59.6,
+    "near_deliveries": 52384
+  },
+  "30_three_rooms_of_10": {
+    "players": 30,
+    "baseline_mbps_json": 1.203,
+    "tiered_mbps_json": 1.203,
+    "saved_pct": 0.0,
+    "near_deliveries": 81000
+  }
+}
