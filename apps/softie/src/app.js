@@ -1,7 +1,5 @@
 import './style.css';
 import { getCurrentLanguage, translate } from './i18n.js';
-import '../../../packages/shared-ui/site-layout.css';
-import './games/spirit-playground/scene-layout.css';
 
 // softie 入口：可独立运行，也可被统一壳无 iframe 挂载（mount/unmount）。
 let container, home, spirit, homeModule, spiritModule, spiritScene, pageToken = 0;

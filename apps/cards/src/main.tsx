@@ -3,8 +3,6 @@ import {createRoot} from 'react-dom/client';
 import GameShell from './gate/GameShell';
 import {mountOrientationViewport} from './gate/OrientationViewport';
 import './index.css';
-import '../../../packages/shared-ui/site-layout.css';
-import './game/travel-layout.css';
 
 function mount() {
   const viewport = mountOrientationViewport();
