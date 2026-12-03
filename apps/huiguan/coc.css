@@ -130,7 +130,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 /* 页签 */
 .tabs {
   display: flex; gap: 4px; overflow-x: auto;
-  padding: 0 clamp(16px, 4vw, 48px);
+  width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 0;
   border-bottom: 1px solid var(--line);
   scrollbar-width: none;
 }
@@ -146,6 +146,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .tabs button:hover { color: var(--ink); }
 .tabs button.active { color: var(--ink); border-bottom-color: var(--green); }
+.tabs button:first-child { padding-left: 0; }
 
 /* 版式 */
 main {
@@ -376,6 +377,7 @@ td .pct.base { color: var(--dim); font-weight: 600; }
 }
 @media (max-width: 560px) {
   main { width: calc(100% - 20px); padding-top: 18px; }
+  .tabs { width: calc(100% - 20px); }
   .form-grid { gap: 10px; }
   .col-2, .col-3, .col-4, .col-6, .col-8 { grid-column: span 12; }
   .card { padding: 14px; }
