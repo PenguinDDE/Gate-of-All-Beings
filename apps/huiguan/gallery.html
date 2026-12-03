@@ -188,7 +188,6 @@ async function load(reset=true){
     document.getElementById('stat').textContent=`共 ${total} 个角色`;
     if(reset && !list.length){ renderListMessage('empty', '没有匹配的角色。'); hideMore(); return; }
     grid.insertAdjacentHTML('beforeend', list.map(cardHTML).join(''));
-    placeRelated();
     loaded+=list.length;
     curPage=page;
     updateMore();
@@ -203,28 +202,12 @@ async function load(reset=true){
     }
   }
 }
-const related = document.querySelector('.archive-related');
-const entries = document.querySelector('.archive-entries');
-const compact = matchMedia('(max-width:850px)');
-const phone = matchMedia('(max-width:600px)');
 function renderListMessage(className, text) {
   const message = document.createElement('div');
   message.className = className;
   message.textContent = text;
   document.getElementById('grid').replaceChildren(message);
-  placeRelated();
 }
-function placeRelated() {
-  if (!compact.matches) {
-    if (related.parentNode !== entries.parentNode) entries.before(related);
-    return;
-  }
-  const grid = document.getElementById('grid');
-  const anchor = grid.querySelectorAll('a.card')[phone.matches ? 3 : 2] || null;
-  if (related.parentNode !== grid || related.nextElementSibling !== anchor) grid.insertBefore(related,anchor);
-}
-compact.addEventListener('change',placeRelated);
-phone.addEventListener('change',placeRelated);
 function loadMore(){ load(false); }
 function updateMore(){
   const b=document.getElementById('loadMore');
