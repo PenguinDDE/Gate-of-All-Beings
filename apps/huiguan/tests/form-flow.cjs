@@ -42,6 +42,10 @@ const server = spawn(process.env.PYTHON || 'python', ['-u', '-c', python, root, 
     const origin = 'http://127.0.0.1:' + fixture.port;
     for (const [i, width] of [1440, 390].entries()) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+      // This test is about the form, not onboarding: a guide note must not cover the submit button.
+      await context.addInitScript(() => localStorage.setItem('iridescently.onboarding.v1', JSON.stringify({
+        v: 1, chapters: { world: { status: 'completed', seen: [] }, identity: { status: 'completed', seen: [] } },
+      })));
       await context.route('**/*', route => route.request().url().startsWith(origin + '/') && !route.request().url().startsWith(origin + '/api/official/') ? route.continue() : route.abort());
       await context.route(origin + '/shared/site-domains/index.js*', route => route.fulfill({
         path: path.join(root, 'packages/site-domains/index.js'), contentType: 'text/javascript',
