@@ -127,6 +127,8 @@ def test_plain_client_still_gets_json_snapshots(gateway):
     sock, _welcome = enter(gateway)
     try:
         for msg, parsed in frames(sock, 5.0):
+            if parsed.get("t") != "s":
+                continue
             assert isinstance(msg, str) and parsed["p"], "legacy clients keep the JSON frame"
             return
         raise AssertionError("no json snapshot")
