@@ -4,10 +4,11 @@
 <script src="/shared/site-domains/index.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="《众生之门·编年录》（Chronicles of the Gate，CoG）人设细表：以众生为角色，记录罗小黑世界观中的奇遇。">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>人设详细设置 · 西木会馆</title>
+<title>人设详细设置 · 众生之门·编年录</title>
 <link rel="icon" href="favicon.png">
-<link rel="stylesheet" href="/design-system/design-system.css">
+<link rel="stylesheet" href="/design-system/design-system.css?v=20261204-coc-sheet">
 <link rel="stylesheet" href="/nav-extras.css?v=20261203">
 <link rel="stylesheet" href="coc.css?v=20261204">
 </head>
@@ -16,7 +17,7 @@
   <a class="back" href="/">← 返回会馆</a>
   <header class="coc-topbar">
     <div class="coc-title">
-      <p class="eyebrow">人设总档 · OC 设定表</p>
+      <p class="eyebrow">众生之门·编年录 · OC 设定表</p>
       <h1 id="docTitle">人设细表</h1>
       <p class="coc-meta" id="docMeta"></p>
     </div>
@@ -73,24 +74,24 @@
               </select>
             </label>
             <label class="field col-3"><span>种族类型</span>
-              <select data-bind="identity.speciesType">
+              <select data-bind="identity.species_type">
                 <option>妖精</option><option>人类</option><option>半妖</option><option>造物</option><option>灵体</option><option>其他</option>
               </select>
             </label>
 
-            <label class="field col-4"><span>种族 / 科属详述</span><input type="text" data-bind="identity.speciesDetail" placeholder="如：鹤科 · 白鹤"></label>
+            <label class="field col-4"><span>种族 / 科属详述</span><input type="text" data-bind="identity.species_detail" placeholder="如：鹤科 · 白鹤"></label>
             <label class="field col-4"><span>所属会馆 / 组织</span><input type="text" data-bind="identity.org" placeholder="如：西木会馆 · 藏卷司"></label>
             <label class="field col-4"><span>身份 / 职务</span><input type="text" data-bind="identity.role" placeholder="在组织里做什么"></label>
 
-            <label class="field col-3"><span>实际年龄</span><input type="number" data-bind="identity.ageActual" min="0" placeholder="妖龄 / 人龄"></label>
-            <label class="field col-3"><span>外表年龄</span><input type="number" data-bind="identity.ageApparent" min="0" placeholder="肉身看起来几岁"></label>
-            <label class="field col-3"><span>修炼年数</span><input type="number" data-bind="identity.cultivationYears" min="0" placeholder="有效修炼时间"></label>
-            <label class="field col-3"><span>入世 / 登记年份</span><input type="text" data-bind="identity.awakenYear" placeholder="如：公元 1814 年"></label>
+            <label class="field col-3"><span>实际年龄</span><input type="number" data-bind="identity.age_actual" min="0" placeholder="妖龄 / 人龄"></label>
+            <label class="field col-3"><span>外表年龄</span><input type="number" data-bind="identity.age_apparent" min="0" placeholder="肉身看起来几岁"></label>
+            <label class="field col-3"><span>修炼年数</span><input type="number" data-bind="identity.cultivation_years" min="0" placeholder="有效修炼时间"></label>
+            <label class="field col-3"><span>入世 / 登记年份</span><input type="text" data-bind="identity.awaken_year" placeholder="如：公元 1814 年"></label>
 
             <label class="field col-3"><span>身高 / 形貌尺寸</span><input type="text" data-bind="identity.height" placeholder="如：168cm（化形）"></label>
             <label class="field col-3"><span>现居</span><input type="text" data-bind="identity.residence" placeholder="住处 / 常驻会馆"></label>
             <label class="field col-3"><span>故乡</span><input type="text" data-bind="identity.birthplace" placeholder="出生 / 化形之地"></label>
-            <label class="field col-3"><span>档案编号</span><input type="text" data-bind="meta.archiveNo" placeholder="HG-OC-0000"></label>
+            <label class="field col-3"><span>档案编号</span><input type="text" data-bind="meta.archive_no" placeholder="HG-OC-0000"></label>
 
             <label class="field col-6"><span>记录人</span><input type="text" data-bind="identity.recorder" placeholder="填表人 / 档案维护人"></label>
             <label class="field col-6"><span>当前状态</span>
@@ -146,7 +147,7 @@
       </div>
 
       <div class="card rule-bar">
-        <label class="inline-field"><span>初始点数上限</span><input type="number" min="0" data-bind="rules.initialBudget"></label>
+        <label class="inline-field"><span>初始点数上限</span><input type="number" min="0" data-bind="rules.initial_budget"></label>
         <span id="initStat">初始已用 <b data-out="init-used">0</b> / <b data-out="init-budget">575</b></span>
         <span>修炼加点合计 <b data-out="add-used">0</b></span>
         <span class="hint">数值只做归档与提示，不阻止保存。</span>
@@ -175,8 +176,8 @@
         <h3>年龄与修炼</h3>
         <p class="age-line">
           外表年龄 <b data-out="apparent-age">—</b>
-          <span class="sep">/</span> 实际年龄 <b data-bind-text="identity.ageActual">—</b>
-          <span class="sep">/</span> 修炼 <b data-bind-text="identity.cultivationYears">—</b> 年
+          <span class="sep">/</span> 实际年龄 <b data-bind-text="identity.age_actual">—</b>
+          <span class="sep">/</span> 修炼 <b data-bind-text="identity.cultivation_years">—</b> 年
         </p>
         <p id="ageHint" class="age-hint"></p>
         <div class="form-grid">
@@ -184,7 +185,7 @@
             <select id="realmSelect" data-bind="identity.realm"><option value="">未定</option></select>
           </label>
           <p id="realmHint" class="realm-hint col-8" role="status"></p>
-          <label class="field col-12"><span>年龄补正说明</span><input type="text" data-bind="rules.ageNote" placeholder="为什么这样分配力量 / 体质 / 敏捷的年龄修正"></label>
+          <label class="field col-12"><span>年龄补正说明</span><input type="text" data-bind="rules.age_note" placeholder="为什么这样分配力量 / 体质 / 敏捷的年龄修正"></label>
         </div>
       </div>
 
@@ -365,14 +366,14 @@
 
   </div>
 <footer class="footer no-print">
-    <span>西木会馆 · 人设细表</span>
+    <span>众生之门·编年录（CoG）· 人设细表</span>
     <span>数据保存在会馆人设档案的细表字段中</span>
     <span>数值框架待检定组核定</span>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="coc-lore.js?v=20261204"></script>
-  <script src="coc.js?v=20261204"></script>
+  <script src="coc.js?v=20261204-coc-sheet3"></script>
   <script src="/shared/shared-ui/site-nav.js?v=20261129-curator"></script>
   <script src="/homepage-chrome.js?v=20261203"></script>
   <script>

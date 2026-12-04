@@ -2061,7 +2061,11 @@ class Handler(BaseStaticHandler):
             return os.path.join(STATIC_DIR, "__missing__")
         decoded = decoded.replace("\\", "/")
         normalized = "/" + posixpath.normpath(decoded).lstrip("/")
-        for prefix, root in (("/design-system/ui/", os.path.join(CODE_ROOT, "packages", "shared-ui")),):
+        for prefix, root in (
+            ("/design-system/ui/", os.path.join(CODE_ROOT, "packages", "shared-ui")),
+            ("/shared/shared-ui/", os.path.join(CODE_ROOT, "packages", "shared-ui")),
+            ("/shared/site-domains/", os.path.join(CODE_ROOT, "packages", "site-domains")),
+        ):
             if normalized.startswith(prefix):
                 relative = normalized[len(prefix):]
                 target = os.path.abspath(os.path.join(root, relative))
@@ -3451,6 +3455,12 @@ class Handler(BaseStaticHandler):
         if not isinstance(data_field, dict):
             self._oc_action_error(400, "invalid_oc_record", "设表数据格式不正确，请保留编辑内容并刷新页面。", legacy="invalid_oc_record")
             return
+        coc_problem = self._coc_payload_problem(data_field.get("coc"))
+        if coc_problem:
+            status, code = coc_problem
+            message = "细表超过 512 KB，请精简后再保存。" if status == 413 else "细表格式或版本不正确。"
+            self._oc_action_error(status, code, message, legacy=code)
+            return
         if not isinstance(html, str):
             self._oc_action_error(400, "invalid_showcase_html", "展示页格式无效，请重新生成展示页后保存。", "html")
             return
@@ -3502,6 +3512,9 @@ class Handler(BaseStaticHandler):
         awarded = []
         with character_store().transaction(write=True) as session:
             prior = session.get(ident, previous_code or code)
+            prior_data = (prior or {}).get("data")
+            if "coc" not in data_field and isinstance(prior_data, dict) and prior_data.get("coc") is not None:
+                data_field["coc"] = prior_data["coc"]
             saved, created = session.save(ident, rec, body.get("version"), previous_code)
             pending = sync_fan_characters(session.conn, ident, code, data_field, previous_code,
                                           previous_data=(prior or {}).get("data"))
@@ -3529,6 +3542,16 @@ class Handler(BaseStaticHandler):
         chars = body.get("characters", [])
         if not isinstance(chars, list) or any(not isinstance(c, dict) for c in chars):
             self._json(400, {"error": "invalid_oc_records"}); return
+        # 先按既有规则回填 coc，再统一校验，拒绝的超限细表不会触发配额或写入。
+        prior = {c["code"]: c for c in character_store().list(ident)}
+        for c in chars:
+            if "coc" not in c:
+                prior_data = (prior.get(c.get("code", "")) or {}).get("data")
+                if isinstance(prior_data, dict) and prior_data.get("coc") is not None:
+                    c["coc"] = prior_data["coc"]
+            problem = self._coc_payload_problem(c.get("coc"))
+            if problem:
+                self._json(problem[0], {"error": problem[1]}); return
         if not oc_storage_charge(ident, sum(oc_incoming_image_bytes(c) for c in chars), "save-all-characters"):
             self._json(429, {"error": "今日保存的图片和展示页已达上限，请明天再试"}); return
         new_chars = []
@@ -3560,6 +3583,9 @@ class Handler(BaseStaticHandler):
             old_map = {c["code"]: c for c in old}
             for rec in new_chars:
                 entry = old_map.get(rec["code"], {})
+                entry_data = entry.get("data")
+                if "coc" not in rec["data"] and isinstance(entry_data, dict) and entry_data.get("coc") is not None:
+                    rec["data"]["coc"] = entry_data["coc"]
                 if entry.get("html_ref"): rec["html_ref"] = entry["html_ref"]
                 elif entry.get("html"):
                     try: rec["html_ref"] = store_showcase_html(entry["html"])
@@ -3587,6 +3613,57 @@ class Handler(BaseStaticHandler):
     # 人设细表（COC 六页）存在 data.coc 里，单独读写，避免整表覆盖其它登记字段。
     COC_MAX_BYTES = 512 * 1024
 
+    # 只登记契约已知的旧 camelCase 键；未知键（含 checks.attr_notes 里的 SAN、MaxHP）原样保留。
+    COC_ALIASES = {
+        ("statsMod",): "stats_mod", ("statsNote",): "stats_note",
+        ("identity", "speciesType"): "species_type",
+        ("identity", "speciesDetail"): "species_detail",
+        ("identity", "ageActual"): "age_actual",
+        ("identity", "ageApparent"): "age_apparent",
+        ("identity", "cultivationYears"): "cultivation_years",
+        ("identity", "awakenYear"): "awaken_year",
+        ("meta", "archiveNo"): "archive_no",
+        ("rules", "initialBudget"): "initial_budget",
+        ("rules", "ageNote"): "age_note",
+        ("checks", "attrNotes"): "attr_notes",
+    }
+
+    @classmethod
+    def _coc_payload_problem(cls, coc):
+        """save-character / save-all 共用：只校验，不做键名规范化。"""
+        if coc is None: return None
+        if not isinstance(coc, dict): return 400, "invalid_oc_record"
+        schema = coc.get("schema", 1)
+        if not isinstance(schema, int) or isinstance(schema, bool) or schema != 1:
+            return 400, "invalid_oc_record"
+        try:
+            if len(oc_store.canonical(coc).encode("utf-8")) > cls.COC_MAX_BYTES:
+                return 413, "oc_payload_too_large"
+        except (TypeError, ValueError, RecursionError):
+            return 400, "invalid_oc_record"
+        return None
+
+    @classmethod
+    def _canonical_coc(cls, value, path=()):
+        """旧 camelCase 与 snake_case 混用时，canonical key 优先，legacy 只补缺。"""
+        if isinstance(value, dict):
+            out = {}
+            for key, item in value.items():
+                if not isinstance(key, str): continue
+                target = cls.COC_ALIASES.get(path + (key,), key)
+                if target != key and target in value: continue
+                out[target] = cls._canonical_coc(item, path + (key,))
+            return out
+        if isinstance(value, list): return [cls._canonical_coc(item, path) for item in value]
+        return value
+
+    @classmethod
+    def _canonical_coc_sheet(cls, value):
+        if not isinstance(value, dict): return value
+        value = cls._canonical_coc(value)
+        value.setdefault("schema", 1)
+        return value
+
     def _api_get_coc(self, qs):
         ident = self._require_ident()
         if not ident: return
@@ -3598,8 +3675,13 @@ class Handler(BaseStaticHandler):
         seed = {key: data.get(key, "") for key in (
             "name", "code", "gender", "species_type", "species_detail", "personality",
             "appearance", "likes", "dislikes", "food", "background", "intro", "age", "height", "org")}
+        coc = data.get("coc")
+        if isinstance(coc, dict):
+            try: coc = self._canonical_coc_sheet(coc)
+            except RecursionError:
+                self._json(500, {"error": "invalid_oc_record", "message": "细表嵌套过深，无法读取。"}); return
         self._json(200, {"code": record["code"], "name": data.get("name", ""),
-                         "version": record.get("_oc_version", 0), "coc": data.get("coc"), "seed": seed})
+                         "version": record.get("_oc_version", 0), "coc": coc, "seed": seed})
 
     @oc_api
     def _api_save_coc(self):
@@ -3613,9 +3695,14 @@ class Handler(BaseStaticHandler):
         if not isinstance(code, str) or not code.strip() or code != code.strip() or not isinstance(coc, dict):
             self._oc_action_error(400, "invalid_oc_record", "细表格式不正确。", legacy="细表格式不正确"); return
         try:
-            if len(oc_store.canonical(coc)) > self.COC_MAX_BYTES:
+            coc = self._canonical_coc(coc)
+            schema = coc.get("schema", 1)
+            if not isinstance(schema, int) or isinstance(schema, bool) or schema != 1:
+                self._oc_action_error(400, "invalid_oc_record", "细表版本不受支持。", legacy="细表格式不正确"); return
+            coc["schema"] = 1
+            if len(oc_store.canonical(coc).encode("utf-8")) > self.COC_MAX_BYTES:
                 self._oc_action_error(413, "oc_payload_too_large", "细表超过 512 KB，请精简后再保存。", legacy="细表内容过大"); return
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             self._oc_action_error(400, "invalid_oc_json", "细表里有无法保存的内容。", legacy="细表格式不正确"); return
         with character_store().transaction(write=True) as session:
             record = session.get(ident, code)
