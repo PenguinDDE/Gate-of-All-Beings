@@ -17,8 +17,77 @@
     { key: "luck", label: "幸运", short: "LUCK" }
   ];
 
-  var SYSTEMS = ["御灵·金", "御灵·木", "御灵·水", "御灵·火", "御灵·土", "御灵·风", "生灵", "造物", "空间", "心灵", "锁御", "合璧", "未定"];
+  /* 设定参考（coc-lore.js，由 tools/build/build-coc-lore.py 从世界观库生成）；缺失时页面照常可用，只是没有说明与建议。 */
+  var LORE = window.COC_LORE || {};
+  var LORE_SYSTEMS = Array.isArray(LORE.systems) ? LORE.systems : [];
+  var LORE_ITEMS = Array.isArray(LORE.items) ? LORE.items : [];
+  var LORE_REALMS = Array.isArray(LORE.realms) ? LORE.realms : [];
+  var PLACEHOLDER = LORE.placeholder || {};
+  var ICON_BASE = "assets/coc/icons/";
+
+  var SYSTEMS = LORE_SYSTEMS.length ? LORE_SYSTEMS.map(function (s) { return s.value; })
+    : ["御灵·金", "御灵·木", "御灵·水", "御灵·火", "御灵·土", "御灵·风", "生灵", "造物", "空间", "心灵", "锁御", "合璧", "未定"];
   var LEVELS = ["初阶", "中阶", "高阶", "自创", "合璧", "禁忌", "失传"];
+
+  function systemInfo(value) {
+    for (var i = 0; i < LORE_SYSTEMS.length; i++) if (LORE_SYSTEMS[i].value === value) return LORE_SYSTEMS[i];
+    return null;
+  }
+
+  function systemIndex(value) {
+    return SYSTEMS.indexOf(value);
+  }
+
+  /* 系别图标：有美术图用图，没有就用文字占位（标“占位”）。 */
+  function systemIconInner(value) {
+    var info = systemInfo(value);
+    if (info && info.icon) {
+      return "<img src=\"" + ICON_BASE + esc(info.icon) + "\" alt=\"\" width=\"40\" height=\"40\" draggable=\"false\">";
+    }
+    var glyph = info && info.glyph ? info.glyph : (String(value || "？").replace(/^御灵·/, "").charAt(0) || "？");
+    return "<span class=\"sys-glyph\" title=\"占位图标，待美术工单\">" + esc(glyph) + "</span>";
+  }
+
+  /* 评定 → 建议单次灵力消耗（占位）。 */
+  function suggestedMp(level) {
+    var table = PLACEHOLDER.levelMp || {};
+    var v = table[level];
+    return typeof v === "number" ? v : null;
+  }
+
+  function hasValue(value) {
+    return value != null && String(value).trim() !== "";
+  }
+
+  function validMp(value) {
+    return (typeof value === "number" || typeof value === "string") && isFinite(Number(value)) && Number(value) >= 0;
+  }
+
+  function abilityIsBlank(a) {
+    return ![a.name, a.cost, a.mp, a.check, a.effect, a.drawback, a.note].some(hasValue);
+  }
+
+  function abilityMp(a) {
+    if (hasValue(a.mp)) return validMp(a.mp) ? { value: Number(a.mp) } : null;
+    var cost = String(a.cost || "").trim();
+    var legacy = /^(\d+(?:\.\d+)?)\s*MP$/i.exec(cost);
+    if (legacy && validMp(legacy[1])) return { value: Number(legacy[1]), legacy: true };
+    if (cost) return null; // 非单一 MP 消耗（例如持续消耗或材料）请单独填写数值。
+    var s = suggestedMp(a.level);
+    return s == null ? null : { value: s, placeholder: true };
+  }
+
+  function loreItem(name) {
+    name = String(name || "").trim();
+    if (!name) return null;
+    for (var i = 0; i < LORE_ITEMS.length; i++) if (LORE_ITEMS[i].name === name) return LORE_ITEMS[i];
+    return null;
+  }
+
+  function realmInfo(key) {
+    for (var i = 0; i < LORE_REALMS.length; i++) if (LORE_REALMS[i].key === key) return LORE_REALMS[i];
+    return null;
+  }
 
   var DEFAULT_SKILLS = [
     { name: "侦查", group: "探索", base: 25, work: true },
@@ -51,24 +120,28 @@
   ];
 
   var DEFAULT_ABILITIES = [
-    { name: "鹤唳清越", system: "御灵·风", level: "中阶", cost: "3 MP", check: "意志对抗", effect: "一声清唳，压住室内杂音与低语；对灵体可使其短暂凝滞。", drawback: "化形状态下会露出颈侧细羽。", note: "", enabled: true },
-    { name: "纸中取物", system: "空间", level: "中阶", cost: "5 MP", check: "神秘学（普通）", effect: "从视线内任意书页 / 纸叠中取出曾被夹入的小物件。", drawback: "取出的纸会皱，且留下指印。", note: "", enabled: true },
-    { name: "补字术", system: "造物", level: "初阶", cost: "2 MP", check: "书法（普通）", effect: "把残缺字迹补全到可读，字形随施术者习惯，会被行家认出。", drawback: "补过的页不能再作伪。", note: "", enabled: true },
-    { name: "守夜灯", system: "心灵", level: "初阶", cost: "1 MP / 刻", check: "无", effect: "在书库点起一盏不灭的小灯，范围内的人不易被旧物低语影响。", drawback: "灯灭前不能离开书库。", note: "", enabled: true },
-    { name: "折羽为刃", system: "御灵·金", level: "中阶", cost: "4 MP", check: "格斗（拳）或投掷", effect: "拔下一根鹤羽，化为薄刃射出或握持。", drawback: "每次拔羽都会留下秃斑，恢复需数日。", note: "伤害数值待检定组填写。", enabled: true },
-    { name: "旧页回廊", system: "空间", level: "自创", cost: "7 MP", check: "图书馆使用（困难）", effect: "把一整排书架折成一条短廊，藏身或隔断追兵。", drawback: "廊内存放的纸会被顺序打乱，事后需重新编目。", note: "", enabled: true },
-    { name: "空白一页", system: "锁御", level: "禁忌", cost: "10 MP", check: "意志（极限）", effect: "让自己在一份记录中暂时“不存在”，可绕过名册、门禁与登记。", drawback: "使用后本人也会忘记这段时间。", note: "会馆明令禁用，需馆长授权。", enabled: true }
+    { name: "鹤唳清越", system: "御灵·风", level: "中阶", cost: "3 MP", mp: 3, check: "意志对抗", effect: "一声清唳，压住室内杂音与低语；对灵体可使其短暂凝滞。", drawback: "化形状态下会露出颈侧细羽。", note: "", enabled: true },
+    { name: "纸中取物", system: "空间", level: "中阶", cost: "5 MP", mp: 5, check: "神秘学（普通）", effect: "从视线内任意书页 / 纸叠中取出曾被夹入的小物件。", drawback: "取出的纸会皱，且留下指印。", note: "", enabled: true },
+    { name: "补字术", system: "造物", level: "初阶", cost: "2 MP", mp: 2, check: "书法（普通）", effect: "把残缺字迹补全到可读，字形随施术者习惯，会被行家认出。", drawback: "补过的页不能再作伪。", note: "", enabled: true },
+    { name: "守夜灯", system: "心灵", level: "初阶", cost: "1 MP / 刻", mp: 1, check: "无", effect: "在书库点起一盏不灭的小灯，范围内的人不易被旧物低语影响。", drawback: "灯灭前不能离开书库。", note: "", enabled: true },
+    { name: "折羽为刃", system: "御灵·金", level: "中阶", cost: "4 MP", mp: 4, check: "格斗（拳）或投掷", effect: "拔下一根鹤羽，化为薄刃射出或握持。", drawback: "每次拔羽都会留下秃斑，恢复需数日。", note: "伤害数值待检定组填写。", enabled: true },
+    { name: "旧页回廊", system: "空间", level: "自创", cost: "7 MP", mp: 7, check: "图书馆使用（困难）", effect: "把一整排书架折成一条短廊，藏身或隔断追兵。", drawback: "廊内存放的纸会被顺序打乱，事后需重新编目。", note: "", enabled: true },
+    { name: "空白一页", system: "锁御", level: "禁忌", cost: "10 MP", mp: 10, check: "意志（极限）", effect: "让自己在一份记录中暂时“不存在”，可绕过名册、门禁与登记。", drawback: "使用后本人也会忘记这段时间。", note: "会馆明令禁用，需馆长授权。", enabled: true }
   ];
 
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
 
+  function blankAbility() {
+    return { name: "", system: "未定", level: "初阶", cost: "", mp: "", check: "", effect: "", drawback: "", note: "", enabled: true };
+  }
+
   function blankCharacter() {
     var skills = DEFAULT_SKILLS.map(function (s) {
       return { name: s.name, group: s.group, base: s.base, auto: s.auto || "", work: !!s.work, occ: 0, int: 0, note: "" };
     });
-    var abilities = [{ name: "", system: "未定", level: "初阶", cost: "", check: "", effect: "", drawback: "", note: "", enabled: true }];
+    var abilities = [blankAbility()];
     var stats = {};
     var mods = {};
     var notes = {};
@@ -81,7 +154,7 @@
         name: "", code: "", gender: "女", species_type: "妖精", species_detail: "",
         org: "", role: "", age_actual: "", age_apparent: "", cultivation_years: "",
         awaken_year: "", height: "", residence: "", birthplace: "", recorder: "",
-        status: "在馆",
+        status: "在馆", realm: "",
         quote: "", intro: "", appearance: "", personality: "",
         likes: "", dislikes: "", food: "", background: "", secret: "",
         belief: "", treasure: "", misc: "", portrait: ""
@@ -131,7 +204,8 @@
       belief: "字被写下来，就该有人读到最后。为此可以破一次规矩。",
       treasure: "一支秃了尖的鹤羽笔（养父遗物）、半块焦边的端砚。",
       misc: "左肩旧伤：阴雨天抬不起手，长时间抄写需休息。",
-      status: "在馆"
+      status: "在馆",
+      realm: "golden"
     });
     c.meta.archive_no = "HG-OC-0013";
     c.rules.age_note = "外表 24 岁（20–39 档）：1 次教育进步；修炼年数计入「修炼加点」列，不占初始点数。";
@@ -362,12 +436,24 @@
     d["occ-used"] = occUsed;
     d["int-used"] = intUsed;
 
+    var mpSum = 0, mpPlaceholder = 0, mpUnknown = 0, mpCount = 0;
     c.abilities.forEach(function (a, i) {
+      var blank = abilityIsBlank(a);
+      var mp = blank ? null : abilityMp(a);
+      var mpText = mp ? (mp.value + " MP" + (mp.placeholder ? "（占位）" : "")) : "待定";
       d["ability-name-" + i] = a.name || "（未命名能力）";
       d["ability-level-" + i] = a.level || "未定";
-      d["ability-meta-" + i] = [a.system, a.level, a.cost ? "消耗：" + a.cost : ""].filter(Boolean).join(" · ");
+      d["ability-meta-" + i] = [a.system, a.level, a.cost && !(mp && mp.legacy) ? "消耗说明：" + a.cost : "", blank ? "" : "灵力：" + mpText].filter(Boolean).join(" · ");
       d["ability-check-" + i] = a.check || "检定基准待检定组填写";
+      if (!a.enabled || blank) return;
+      mpCount++;
+      if (!mp) { mpUnknown++; return; }
+      mpSum += mp.value;
+      if (mp.placeholder) mpPlaceholder++;
     });
+    d["ability-mp-sum"] = mpSum;
+    d["ability-mp-note"] = !mpCount ? "没有启用的能力" : ([mpPlaceholder ? mpPlaceholder + " 项按评定占位" : "", mpUnknown ? mpUnknown + " 项消耗待定（未计入）" : ""].filter(Boolean).join("，") || "均有明确数值");
+    if (mpSum > d["mp"]) d["ability-mp-note"] += "；超过灵力上限，满灵力也无法每项各用一次（恢复规则待定）";
 
     c.checks.custom.forEach(function (x, i) {
       var pct = num(x.base);
@@ -507,17 +593,20 @@
     list.innerHTML = c.abilities.map(function (a, i) {
       return "<article class=\"card ability-card\" data-ability-card=\"" + i + "\">" +
         "<div class=\"card-head\">" +
-          "<label class=\"inline-field\"><input type=\"checkbox\" data-field=\"abilities." + i + ".enabled\" aria-label=\"启用\"><span class=\"ability-badge\" data-out=\"ability-level-" + i + "\"></span></label>" +
+          "<button type=\"button\" class=\"sys-icon\" data-sys-icon=\"" + i + "\" aria-expanded=\"false\" aria-label=\"展开系别说明\"></button>" +
+          "<label class=\"inline-field ability-toggle\"><input type=\"checkbox\" data-field=\"abilities." + i + ".enabled\" aria-label=\"启用\"><span class=\"ability-badge\" data-out=\"ability-level-" + i + "\"></span></label>" +
           "<button type=\"button\" class=\"icon-btn\" data-remove=\"abilities\" data-index=\"" + i + "\" aria-label=\"删除能力\">✕</button>" +
         "</div>" +
+        "<div class=\"sys-lore\" data-sys-lore=\"" + i + "\"></div>" +
         "<div class=\"form-grid\">" +
-          "<label class=\"field col-12\"><span>名称</span><input type=\"text\" data-field=\"abilities." + i + ".name\" placeholder=\"能力 / 招式名\"></label>" +
+          "<label class=\"field col-12\"><span>名称</span><input type=\"text\" data-field=\"abilities." + i + ".name\" placeholder=\"能力 / 招式名\" autocomplete=\"off\"></label>" +
           "<label class=\"field col-6\"><span>系别</span><select data-field=\"abilities." + i + ".system\">" +
             SYSTEMS.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</select></label>" +
           "<label class=\"field col-6\"><span>评定</span><select data-field=\"abilities." + i + ".level\">" +
             LEVELS.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</select></label>" +
-          "<label class=\"field col-6\"><span>消耗</span><input type=\"text\" data-field=\"abilities." + i + ".cost\" placeholder=\"MP / 材料 / 代价\"></label>" +
-          "<label class=\"field col-6\"><span>检定基准</span><input type=\"text\" data-field=\"abilities." + i + ".check\" placeholder=\"技能 + 难度\"></label>" +
+          "<label class=\"field col-4\"><span>消耗</span><input type=\"text\" data-field=\"abilities." + i + ".cost\" placeholder=\"MP / 材料 / 代价\"></label>" +
+          "<label class=\"field col-3\"><span>灵力 MP</span><input type=\"number\" min=\"0\" step=\"any\" data-field=\"abilities." + i + ".mp\" aria-label=\"单次灵力消耗\" aria-describedby=\"mp-error-" + i + "\"><small id=\"mp-error-" + i + "\" class=\"mp-error\" hidden>请填写非负数，或留空。</small></label>" +
+          "<label class=\"field col-5\"><span>检定基准</span><input type=\"text\" data-field=\"abilities." + i + ".check\" placeholder=\"技能 + 难度\"></label>" +
           "<label class=\"field col-12\"><span>效果</span><textarea rows=\"3\" data-field=\"abilities." + i + ".effect\" placeholder=\"能做到什么、范围、持续时间\"></textarea></label>" +
           "<label class=\"field col-12\"><span>代价 / 副作用</span><textarea rows=\"2\" data-field=\"abilities." + i + ".drawback\" placeholder=\"每次使用的损耗、后遗症\"></textarea></label>" +
           "<label class=\"field col-12\"><span>备注（合璧 / 禁忌 / 待核定）</span><input type=\"text\" data-field=\"abilities." + i + ".note\"></label>" +
@@ -561,16 +650,123 @@
     var il = document.getElementById("inventoryList");
     il.innerHTML = c.inventory.length ? c.inventory.map(function (x, i) {
       return "<div class=\"row inventory-row\">" +
-        "<input type=\"text\" data-field=\"inventory." + i + ".name\" placeholder=\"物品\" aria-label=\"物品\">" +
+        "<input type=\"text\" data-field=\"inventory." + i + ".name\" placeholder=\"物品\" aria-label=\"物品\" list=\"coc-items\" autocomplete=\"off\">" +
         "<input type=\"text\" data-field=\"inventory." + i + ".qty\" placeholder=\"数量\" aria-label=\"数量\">" +
         "<input type=\"text\" data-field=\"inventory." + i + ".note\" placeholder=\"来历 / 用途\" aria-label=\"物品备注\">" +
         "<button type=\"button\" class=\"icon-btn\" data-remove=\"inventory\" data-index=\"" + i + "\" aria-label=\"删除物品\">✕</button>" +
+        "<p class=\"item-lore tiny\" data-item-lore=\"" + i + "\" hidden></p>" +
         "</div>";
     }).join("") : "<p class=\"empty\">还没有记录持有物。</p>";
 
     fillFields(tl, c, "timeline");
     fillFields(rl, c, "relationships");
     fillFields(il, c, "inventory");
+  }
+
+  /* 设定参考：datalist 只建一次，供名称 / 组织 / 持有物输入建议。 */
+  function buildDatalists() {
+    if (document.getElementById("coc-lore-lists")) return;
+    var box = document.createElement("div");
+    box.id = "coc-lore-lists";
+    box.hidden = true;
+    var html = "";
+    LORE_SYSTEMS.forEach(function (s, i) {
+      if (!s.skills || !s.skills.length) return;
+      html += "<datalist id=\"coc-skills-" + i + "\">" + s.skills.map(function (k) {
+        return "<option value=\"" + esc(k.name) + "\">" + esc(k.desc) + "</option>";
+      }).join("") + "</datalist>";
+    });
+    html += "<datalist id=\"coc-items\">" + LORE_ITEMS.map(function (k) {
+      return "<option value=\"" + esc(k.name) + "\">" + esc(k.desc) + "</option>";
+    }).join("") + "</datalist>";
+    html += "<datalist id=\"coc-orgs\">" + (LORE.orgs || []).map(function (k) {
+      return "<option value=\"" + esc(k) + "\"></option>";
+    }).join("") + "</datalist>";
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    var org = document.querySelector("[data-bind='identity.org']");
+    if (org) org.setAttribute("list", "coc-orgs");
+
+    var realm = document.getElementById("realmSelect");
+    if (realm && realm.options.length <= 1) {
+      LORE_REALMS.forEach(function (r) {
+        var o = document.createElement("option");
+        o.value = r.key;
+        o.textContent = r.name;
+        realm.appendChild(o);
+      });
+    }
+  }
+
+  function decorateAbilities() {
+    var c = current();
+    document.querySelectorAll("[data-ca-icon]").forEach(function (el) {
+      var a = c.abilities[Number(el.dataset.caIcon)];
+      if (!a || el.dataset.system === a.system) return;
+      var info = systemInfo(a.system);
+      el.dataset.system = a.system;
+      el.innerHTML = systemIconInner(a.system);
+      el.style.setProperty("--sys-tone", info && info.tone ? info.tone : "var(--line)");
+    });
+    document.querySelectorAll("[data-sys-icon]").forEach(function (btn) {
+      var i = Number(btn.dataset.sysIcon), a = c.abilities[i];
+      if (!a) return;
+      var info = systemInfo(a.system);
+      if (btn.dataset.system !== a.system) {
+        btn.dataset.system = a.system;
+        btn.innerHTML = systemIconInner(a.system);
+        btn.style.setProperty("--sys-tone", info && info.tone ? info.tone : "var(--line)");
+        btn.title = a.system + (info && info.canon === false ? " · 共创 / 待核" : "");
+        var lore = document.querySelector("[data-sys-lore='" + i + "']");
+        if (lore) {
+          var skills = info && info.skills && info.skills.length
+            ? "<div class=\"sys-skills\"><b>原作技能参考</b><ul>" + info.skills.map(function (k) {
+                return "<li><details><summary>" + esc(k.name) + "</summary><p>" + esc(k.desc) + "</p></details></li>";
+              }).join("") + "</ul></div>" : "";
+          lore.innerHTML = info
+            ? "<p class=\"sys-desc\">" + esc(info.desc || "本版本暂未提供该系的设定说明。") + "</p>" +
+              (info.caveat ? "<p class=\"sys-caveat\">" + esc(info.caveat) + "</p>" : "") + skills
+            : "<p class=\"sys-desc\">这个系别不在设定参考里，请检定组核对。</p>";
+        }
+        var nameInput = document.querySelector("[data-field='abilities." + i + ".name']");
+        var idx = systemIndex(a.system);
+        if (nameInput) {
+          if (idx > -1 && document.getElementById("coc-skills-" + idx)) nameInput.setAttribute("list", "coc-skills-" + idx);
+          else nameInput.removeAttribute("list");
+        }
+      }
+      var mpInput = document.querySelector("[data-field='abilities." + i + ".mp']");
+      if (mpInput) {
+        var readCost = abilityMp({ cost: a.cost, level: a.level });
+        mpInput.placeholder = !readCost ? "待定" : (readCost.legacy ? "旧档 " : "占位 ") + readCost.value;
+      }
+    });
+  }
+
+  function decorateInventory() {
+    var c = current();
+    document.querySelectorAll("[data-item-lore]").forEach(function (el) {
+      var x = c.inventory[Number(el.dataset.itemLore)];
+      var hit = x ? loreItem(x.name) : null;
+      el.textContent = hit ? "设定参考：" + hit.desc : "";
+      el.hidden = !hit;
+    });
+  }
+
+  function updateRealmHint(c, d) {
+    var hint = document.getElementById("realmHint");
+    if (!hint) return;
+    var realm = realmInfo(c.identity.realm);
+    if (!realm) {
+      hint.textContent = "修为档为共创占位，尚未纳入正式规则；不选不影响任何计算。";
+      hint.classList.remove("over");
+      return;
+    }
+    var cap = realm.addCap;
+    var used = d["add-used"] || 0;
+    hint.textContent = realm.name + "：年龄与修炼净加点参考上限 " + (cap == null ? "待定" : cap) +
+      "（占位，待策划核定），当前净加点 " + used + "。现有栏位没有分开记录两者。";
+    hint.classList.toggle("over", cap != null && used > cap);
   }
 
   function renderChecks() {
@@ -613,6 +809,7 @@
 
     document.getElementById("checkAbilities").innerHTML = c.abilities.map(function (a, i) {
       return "<div class=\"ca-row\">" +
+        "<span class=\"ca-icon\" data-ca-icon=\"" + i + "\" aria-hidden=\"true\"></span>" +
         "<span class=\"ca-name\" data-out=\"ability-name-" + i + "\"></span>" +
         "<span class=\"ca-meta\" data-out=\"ability-meta-" + i + "\"></span>" +
         "<span class=\"tiny\" data-out=\"ability-check-" + i + "\"></span>" +
@@ -630,12 +827,17 @@
     setOutputs(d);
     fillTexts(c);
     updateAgeHint(c);
+    updateRealmHint(c, d);
+    decorateAbilities();
+    decorateInventory();
 
     var initUsed = d["init-used"] || 0;
     var budget = d["init-budget"] || 0;
     document.getElementById("initStat").classList.toggle("over", budget > 0 && initUsed > budget);
     document.getElementById("occStat").classList.toggle("over", (d["occ-pool"] || 0) > 0 && (d["occ-used"] || 0) > (d["occ-pool"] || 0));
     document.getElementById("intStat").classList.toggle("over", (d["int-pool"] || 0) > 0 && (d["int-used"] || 0) > (d["int-pool"] || 0));
+    var mpPlan = document.getElementById("mpPlanStat");
+    if (mpPlan) mpPlan.classList.toggle("over", (d["ability-mp-sum"] || 0) > (d["mp"] || 0));
 
     document.querySelectorAll("[data-ability-card]").forEach(function (card) {
       var a = c.abilities[Number(card.dataset.abilityCard)];
@@ -652,6 +854,7 @@
   }
 
   function renderAll() {
+    buildDatalists();
     renderHeading();
     fillBindings();
     renderAttrs();
@@ -775,6 +978,8 @@
         state.sheet = doc.coc ? normalize(doc.coc) : seedSheet(doc);
         renderAll();
         setStatus("就绪", "saved");
+        document.getElementById("saveBtn").hidden = false;
+        document.getElementById("saveState").hidden = false;
       })
       .catch(function (err) {
         if (err.message === "missing") { pageError("没有找到「" + code + "」这份人设档案。"); return; }
@@ -786,6 +991,12 @@
   function save(silent) {
     var c = current();
     if (!c || state.readOnly) return;
+    var invalidMp = document.querySelector(".ability-card input[type='number']:invalid");
+    if (invalidMp) {
+      document.querySelector(".tabs button[data-tab='abilities']").click();
+      invalidMp.reportValidity();
+      return;
+    }
     setStatus("保存中…", "");
     fetch("/api/oc/coc", {
       method: "POST",
@@ -817,6 +1028,13 @@
     if (!path) return;
     var c = current();
     if (!c || state.readOnly) return;
+    if (/^abilities\.\d+\.mp$/.test(path)) {
+      var invalid = !el.validity.valid || (el.value !== "" && !validMp(el.value));
+      document.getElementById(el.getAttribute("aria-describedby")).hidden = !invalid;
+      if (invalid) el.setAttribute("aria-invalid", "true");
+      else el.removeAttribute("aria-invalid");
+      if (invalid) return;
+    }
     setPath(c, path, readEl(el));
     markDirty();
     refresh();
@@ -826,7 +1044,7 @@
     var c = current();
     if (!c) return;
     if (list === "skills") c.skills.push({ name: "", group: "自设", base: 0, auto: "", work: false, occ: 0, int: 0, note: "" });
-    else if (list === "abilities") c.abilities.push({ name: "", system: "未定", level: "初阶", cost: "", check: "", effect: "", drawback: "", note: "", enabled: true });
+    else if (list === "abilities") c.abilities.push(blankAbility());
     else if (list === "timeline") c.timeline.push({ when: "", what: "" });
     else if (list === "relationships") c.relationships.push({ name: "", role: "", note: "" });
     else if (list === "inventory") c.inventory.push({ name: "", qty: "", note: "" });
@@ -866,6 +1084,28 @@
     toast("已导出 JSON");
   }
 
+  /* 系别图标：按下缩小、松手复原并换成“点击后”图（美术示意），同时展开 / 收起系别说明。 */
+  var iconTimers = {};
+  function pressSystemIcon(btn) {
+    var i = btn.dataset.sysIcon;
+    var info = systemInfo(btn.dataset.system);
+    var card = btn.closest(".ability-card");
+    var open = card.classList.toggle("lore-open");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    btn.setAttribute("aria-label", open ? "收起系别说明" : "展开系别说明");
+    btn.classList.remove("is-bounce");
+    void btn.offsetWidth;
+    btn.classList.add("is-bounce");
+    var img = btn.querySelector("img");
+    if (!img || !info || !info.iconActive) return;
+    img.src = ICON_BASE + info.iconActive;
+    clearTimeout(iconTimers[i]);
+    iconTimers[i] = setTimeout(function () {
+      var now = btn.querySelector("img");
+      if (now && btn.dataset.system === info.value) now.src = ICON_BASE + info.icon;
+    }, 1400);
+  }
+
   function confirmDiscard() {
     return !state.dirty || confirm("当前档案有未保存的改动，刷新后会丢失。继续？");
   }
@@ -888,6 +1128,8 @@
     document.getElementById("printBtn").addEventListener("click", function () { window.print(); });
 
     document.addEventListener("click", function (e) {
+      var icon = e.target.closest("[data-sys-icon]");
+      if (icon) { pressSystemIcon(icon); return; }
       var add = e.target.closest("[data-action='add-row']");
       if (add) { addRow(add.dataset.list); return; }
       var rm = e.target.closest("[data-remove]");
