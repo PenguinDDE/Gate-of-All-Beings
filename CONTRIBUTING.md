@@ -87,6 +87,7 @@ Windows 用户使用 PowerShell。仓库同时被 Linux CI 使用，脚本不要
 | `npm run check:world-map` | 世界地图模块单独检查 |
 | `python services/platform/tests/verify_portal.py` | 门户路由、Host 与 Origin 策略检查 |
 | `python tools/checks/regression.py --full` | 全量回归，只用临时 test 存储 |
+| `python tools/checks/regression.py --full --groups <组>` | 只跑选中的组（见 `docs/development/CI_REGRESSION.md`） |
 | `python tools/checks/regression.py --full --report <path>` | 全量回归并另存机器可读 JSON 摘要 |
 | `python tools/checks/local-smoke.py` | 本机运行时起来后的只读冒烟 |
 
@@ -265,7 +266,7 @@ python tools/checks/regression.py --full --modules <candidate>/modules --report 
 ## 代码审查流程
 
 1. **自审**：提交前按[检查清单](#提交前检查清单)自查，并在本地跑完命令
-2. **CI 校验**：每条推送的分支跑 `regression`，PR 再跑 `merge-gate`（针对合并结果），未通过前不可合并
+2. **CI 校验**：每条推送的分支跑 `regression`，PR 再跑 `merge-gate`（针对合并结果），未通过前不可合并；job 内按改动路径选择检查（纯文档只跑依赖审计，共享包/未知路径回退全量），选择日志见 `docs/development/CI_REGRESSION.md`
 3. **团队审查**：所有代码需经至少一位维护者审查
 4. **修改**：根据反馈更新并重新推送，逐条回应评论
 5. **合并**：全部通过后由维护者合并进 `master`
