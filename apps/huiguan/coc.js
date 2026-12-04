@@ -75,28 +75,29 @@
     STATS.forEach(function (s) { stats[s.key] = 50; mods[s.key] = 0; notes[s.key] = ""; });
 
     return {
+      schema: 1,
       id: "",
       identity: {
-        name: "", code: "", gender: "女", speciesType: "妖精", speciesDetail: "",
-        org: "", role: "", ageActual: "", ageApparent: "", cultivationYears: "",
-        awakenYear: "", height: "", residence: "", birthplace: "", recorder: "",
+        name: "", code: "", gender: "女", species_type: "妖精", species_detail: "",
+        org: "", role: "", age_actual: "", age_apparent: "", cultivation_years: "",
+        awaken_year: "", height: "", residence: "", birthplace: "", recorder: "",
         status: "在馆",
         quote: "", intro: "", appearance: "", personality: "",
         likes: "", dislikes: "", food: "", background: "", secret: "",
         belief: "", treasure: "", misc: "", portrait: ""
       },
-      meta: { archiveNo: "" },
-      rules: { initialBudget: 575, ageNote: "" },
+      meta: { archive_no: "" },
+      rules: { initial_budget: 575, age_note: "" },
       stats: stats,
-      statsMod: mods,
-      statsNote: notes,
+      stats_mod: mods,
+      stats_note: notes,
       skills: skills,
       abilities: abilities,
       timeline: [],
       relationships: [],
       inventory: [],
       assets: { credit: 0, living: "普通", note: "" },
-      checks: { notes: "", attrNotes: {}, custom: [] }
+      checks: { notes: "", attr_notes: {}, custom: [] }
     };
   }
 
@@ -106,14 +107,14 @@
     Object.assign(c.identity, {
       name: "沈青梧",
       code: "青梧",
-      speciesType: "妖精",
-      speciesDetail: "鹤科 · 白鹤（西木泽旧族群）",
+      species_type: "妖精",
+      species_detail: "鹤科 · 白鹤（西木泽旧族群）",
       org: "西木会馆 · 藏卷司",
       role: "司书 / 古籍修复",
-      ageActual: 212,
-      ageApparent: 24,
-      cultivationYears: 186,
-      awakenYear: "公元 1814 年",
+      age_actual: 212,
+      age_apparent: 24,
+      cultivation_years: 186,
+      awaken_year: "公元 1814 年",
       height: "168cm（化形）/ 翼展 2.4m",
       residence: "会馆东厢 · 听雨阁",
       birthplace: "西木泽北岸 · 苇汀",
@@ -132,11 +133,11 @@
       misc: "左肩旧伤：阴雨天抬不起手，长时间抄写需休息。",
       status: "在馆"
     });
-    c.meta.archiveNo = "HG-OC-0013";
-    c.rules.ageNote = "外表 24 岁（20–39 档）：1 次教育进步；修炼年数计入「修炼加点」列，不占初始点数。";
+    c.meta.archive_no = "HG-OC-0013";
+    c.rules.age_note = "外表 24 岁（20–39 档）：1 次教育进步；修炼年数计入「修炼加点」列，不占初始点数。";
     c.stats = { str: 45, con: 50, siz: 50, dex: 70, app: 65, int: 80, pow: 70, edu: 80, luck: 65 };
-    c.statsMod = { str: 5, con: 5, siz: 0, dex: 5, app: 0, int: 10, pow: 10, edu: 15, luck: 5 };
-    c.statsNote = {
+    c.stats_mod = { str: 5, con: 5, siz: 0, dex: 5, app: 0, int: 10, pow: 10, edu: 15, luck: 5 };
+    c.stats_note = {
       str: "长年搬卷、执笔", con: "鹤骨轻，底子弱", siz: "", dex: "鹤步轻捷",
       app: "", int: "辨字、记目", pow: "静坐守库", edu: "会馆藏书自修", luck: ""
     };
@@ -181,7 +182,7 @@
       { name: "《西木泽志》残卷", qty: "一函", note: "缺第七、十二折；会馆一级藏品。" }
     ];
     c.assets = { credit: 35, living: "普通", note: "会馆俸禄 + 修补私活；无地产。" };
-    c.checks.attrNotes = { pow: "对抗旧物低语时 +10" };
+    c.checks.attr_notes = { pow: "对抗旧物低语时 +10" };
     c.checks.custom = [
       { name: "辨认残页笔迹", base: 55, note: "古文辨识与灵笔抄录的平均值。" }
     ];
@@ -306,18 +307,18 @@
     var initUsed = 0, addUsed = 0;
     STATS.forEach(function (s) {
       var raw = num(c.stats[s.key]);
-      var mod = num(c.statsMod[s.key]);
+      var mod = num(c.stats_mod[s.key]);
       initUsed += raw;
       addUsed += mod;
       finals[s.key] = Math.max(0, Math.round(raw + mod));
     });
 
-    var age = num(c.identity.ageApparent);
+    var age = num(c.identity.age_apparent);
     var total = finals.str + finals.siz;
     var sanMax = 99;
 
     d["init-used"] = initUsed;
-    d["init-budget"] = num(c.rules.initialBudget);
+    d["init-budget"] = num(c.rules.initial_budget);
     d["add-used"] = addUsed;
     d["hp"] = Math.floor((finals.con + finals.siz) / 10);
     d["san"] = Math.max(0, Math.min(finals.pow, sanMax));
@@ -414,7 +415,7 @@
   }
 
   function updateAgeHint(c) {
-    var age = num(c.identity.ageApparent);
+    var age = num(c.identity.age_apparent);
     var hint = document.getElementById("ageHint");
     if (!age) { hint.textContent = ""; return; }
     var band = ageBand(age);
@@ -428,8 +429,8 @@
     } else {
       lines.push(band.label + " 档：力量 / 体质 / 敏捷合计 -5，外貌 -5；移动 -" + movPenalty(age) + "；教育进步 " + band.checks + " 次。");
     }
-    if (num(c.identity.cultivationYears) > 0) {
-      lines.push("修炼 " + num(c.identity.cultivationYears) + " 年：加点请填「修炼加点」列，并在此说明来源。");
+    if (num(c.identity.cultivation_years) > 0) {
+      lines.push("修炼 " + num(c.identity.cultivation_years) + " 年：加点请填「修炼加点」列，并在此说明来源。");
     }
     hint.textContent = lines.join(" ");
   }
@@ -461,16 +462,16 @@
       return "<tr>" +
         "<td><b>" + s.label + "</b> <span class=\"tiny\">" + s.short + "</span></td>" +
         "<td><input type=\"number\" min=\"0\" data-field=\"stats." + s.key + "\" aria-label=\"" + s.label + "初始\"></td>" +
-        "<td><input type=\"number\" data-field=\"statsMod." + s.key + "\" aria-label=\"" + s.label + "年龄或修炼加点\"></td>" +
+        "<td><input type=\"number\" data-field=\"stats_mod." + s.key + "\" aria-label=\"" + s.label + "年龄或修炼加点\"></td>" +
         "<td class=\"final-cell\" data-out=\"final-" + s.key + "\"></td>" +
         "<td class=\"half-cell\" data-out=\"half-" + s.key + "\"></td>" +
         "<td class=\"fifth-cell\" data-out=\"fifth-" + s.key + "\"></td>" +
-        "<td><input type=\"text\" data-field=\"statsNote." + s.key + "\" placeholder=\"状态 / 来源\" aria-label=\"" + s.label + "备注\"></td>" +
+        "<td><input type=\"text\" data-field=\"stats_note." + s.key + "\" placeholder=\"状态 / 来源\" aria-label=\"" + s.label + "备注\"></td>" +
         "</tr>";
     }).join("");
     fillFields(body, c, "stats");
-    fillFields(body, c, "statsMod");
-    fillFields(body, c, "statsNote");
+    fillFields(body, c, "stats_mod");
+    fillFields(body, c, "stats_note");
   }
 
   function renderSkills() {
@@ -581,7 +582,7 @@
         "<td class=\"num-strong\" data-out=\"final-" + s.key + "\"></td>" +
         "<td class=\"pct\" data-out=\"half-" + s.key + "\"></td>" +
         "<td class=\"pct\" data-out=\"fifth-" + s.key + "\"></td>" +
-        "<td><input type=\"text\" data-field=\"checks.attrNotes." + s.key + "\" placeholder=\"修正 / 特殊判定\"></td>" +
+        "<td><input type=\"text\" data-field=\"checks.attr_notes." + s.key + "\" placeholder=\"修正 / 特殊判定\"></td>" +
         "</tr>";
     }).join("");
 
@@ -618,7 +619,7 @@
         "</div>";
     }).join("");
 
-    fillFields(document.getElementById("checkAttrs"), c, "checks.attrNotes");
+    fillFields(document.getElementById("checkAttrs"), c, "checks.attr_notes");
     fillFields(document.getElementById("checkCustom"), c, "checks.custom");
   }
 
@@ -699,8 +700,8 @@
     id.name = seed.name || doc.name || "";
     id.code = seed.code || doc.code || "";
     if (gender) id.gender = gender;
-    if (species.indexOf(seed.species_type) > -1) id.speciesType = seed.species_type;
-    id.speciesDetail = seed.species_detail || "";
+    if (species.indexOf(seed.species_type) > -1) id.species_type = seed.species_type;
+    id.species_detail = seed.species_detail || "";
     id.personality = seed.personality || "";
     id.appearance = seed.appearance || "";
     id.likes = seed.likes || "";
@@ -709,21 +710,31 @@
     id.background = seed.background || "";
     id.intro = seed.intro || "";
     id.org = seed.org || "";
-    if (seed.age) id.ageActual = seed.age;
+    if (seed.age) id.age_actual = seed.age;
     if (seed.height) id.height = seed.height;
     return c;
   }
 
-  function showExample(reason) {
+  function lockSheet() {
     state.readOnly = true;
-    state.sheet = sampleCharacter();
-    renderAll();
-    document.getElementById("exampleBanner").hidden = false;
     document.getElementById("saveBtn").hidden = true;
     document.getElementById("saveState").hidden = true;
     document.querySelectorAll("main :is(input, select, textarea)").forEach(function (el) { el.disabled = true; });
     document.querySelectorAll("main :is([data-action='add-row'], [data-remove])").forEach(function (el) { el.hidden = true; });
+  }
+
+  function showExample(reason) {
+    state.sheet = sampleCharacter();
+    renderAll();
+    document.getElementById("exampleBanner").hidden = false;
+    lockSheet();
     if (reason) pageError(reason);
+  }
+
+  // 5xx 时保持普通页面：不渲染示例档案，也不允许在空表上编辑。
+  function showLoadFailure(reason) {
+    lockSheet();
+    pageError(reason);
   }
 
   function openFirstOwned() {
@@ -767,7 +778,8 @@
       })
       .catch(function (err) {
         if (err.message === "missing") { pageError("没有找到「" + code + "」这份人设档案。"); return; }
-        showExample(err.message === "auth" ? "登录后从「已登记人设 → 细表」进入，才能编辑自己的细表。" : "读取细表失败：" + err.message);
+        if (err.message === "auth") { showExample("登录后从「已登记人设 → 细表」进入，才能编辑自己的细表。"); return; }
+        showLoadFailure("读取细表失败：" + err.message + "，请刷新页面重试。");
       });
   }
 
@@ -837,21 +849,6 @@
     else if (list === "abilities") { renderAbilities(); renderChecks(); refresh(); }
     else if (list === "timeline" || list === "relationships" || list === "inventory") { renderHistory(); refresh(); }
     else { renderChecks(); refresh(); }
-  }
-
-  function download() {
-    var c = current();
-    if (!c) return;
-    var name = (c.identity.name || "oc").replace(/[\\/:*?"<>|]/g, "");
-    var blob = new Blob([JSON.stringify(c, null, 2)], { type: "application/json" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name + "·会馆人设.json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    toast("已导出 JSON");
   }
 
   function download() {
