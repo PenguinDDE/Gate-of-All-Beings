@@ -46,6 +46,8 @@ python tools/runtime/local-runtime.py status | stop
 
 线上热修复必须同时进入 trunk，规则见 [分支策略](development/BRANCH_STRATEGY.md)。
 
+CoG 美术资产随源码保管的只有密文；公开发布不需要它。若本次部署还要更新已授权的内部预览，按 [CoG 美术解密检查](../tools/ops/cog-artwork/README.md#生产部署检查) 先在目标主机的私有目录解密并验证，再切换内部版本。密钥与明文不进入香港公开 overlay 或静态目录。
+
 ## 数据维护
 
 - 持久数据在外部 data 根（`<data>/huiguan/users.db`、`<data>/juling/` 等），不在源码树。一致性快照：`python tools/runtime/backup-storage.py snapshot`；校验：`… verify <快照目录>`。
