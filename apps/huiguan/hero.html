@@ -9,7 +9,7 @@
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="/design-system/design-system.css">
 <link rel="stylesheet" href="/nav-extras.css?v=20261203">
-<link rel="stylesheet" href="coc.css">
+<link rel="stylesheet" href="coc.css?v=20261204">
 </head>
 <body class="qc-body">
 <div class="wrap">
@@ -21,10 +21,10 @@
       <p class="coc-meta" id="docMeta"></p>
     </div>
     <div class="coc-actions">
-      <span id="saveState" class="save-state" data-state="saved">就绪</span>
+      <span id="saveState" class="save-state" data-state="saved" hidden>就绪</span>
       <button type="button" id="exportBtn" class="qc-btn qc-btn--ghost">导出 JSON</button>
       <button type="button" id="printBtn" class="qc-btn qc-btn--ghost">打印</button>
-      <button type="button" id="saveBtn" class="qc-btn qc-btn--gold">保存</button>
+      <button type="button" id="saveBtn" class="qc-btn qc-btn--gold" hidden>保存</button>
     </div>
   </header>
   <div id="exampleBanner" class="qc-banner" hidden>
@@ -180,14 +180,18 @@
         </p>
         <p id="ageHint" class="age-hint"></p>
         <div class="form-grid">
+          <label class="field col-4"><span>修为档（共创占位）</span>
+            <select id="realmSelect" data-bind="identity.realm"><option value="">未定</option></select>
+          </label>
+          <p id="realmHint" class="realm-hint col-8" role="status"></p>
           <label class="field col-12"><span>年龄补正说明</span><input type="text" data-bind="rules.ageNote" placeholder="为什么这样分配力量 / 体质 / 敏捷的年龄修正"></label>
         </div>
       </div>
 
       <div class="stat-grid mt">
-        <div class="stat"><span>体力 HP</span><b data-out="hp">0</b><small>（体质 + 体型）÷ 10</small></div>
-        <div class="stat"><span>心智 SAN</span><b data-out="san">0</b><small>上限 <em data-out="san-max">99</em></small></div>
-        <div class="stat"><span>灵力 MP</span><b data-out="mp">0</b><small>意志 ÷ 5</small></div>
+        <div class="stat stat--icon"><i class="stat-glyph" data-tone="hp" title="占位图标，待美术工单" aria-hidden="true">体</i><span>体力 HP</span><b data-out="hp">0</b><small>（体质 + 体型）÷ 10</small></div>
+        <div class="stat stat--icon"><i class="stat-glyph" data-tone="san" title="占位图标，待美术工单" aria-hidden="true">心</i><span>心智 SAN</span><b data-out="san">0</b><small>上限 <em data-out="san-max">99</em></small></div>
+        <div class="stat stat--icon"><i class="stat-glyph" data-tone="mp" title="占位图标，待美术工单" aria-hidden="true">灵</i><span>灵力 MP</span><b data-out="mp">0</b><small>意志 ÷ 5</small></div>
         <div class="stat"><span>移动 MOV</span><b data-out="mov">0</b><small>体型与年龄修正</small></div>
         <div class="stat"><span>伤害加值 DB</span><b data-out="db">0</b><small>力量 + 体型</small></div>
         <div class="stat"><span>体格 Build</span><b data-out="build">0</b><small>力量 + 体型</small></div>
@@ -251,6 +255,13 @@
 
       <div class="card explain-card">
         <p>御灵五行为主干，生灵 / 造物 / 空间 / 心灵 / 锁御为旁支；多系合用的招式归入「合璧」。评定是档案等级，不代表绝对战力。消耗、代价与检定基准都可以留待检定组复核。</p>
+        <p class="tiny">点系别标记可查看说明。公开版使用文字占位；配置设定参考后，名称、持有物和组织输入框可给出建议。设定参考不是官方设定集原文。「灵力 MP」留空时沿用可识别的单次文字消耗（如 8 MP）；复杂消耗需手填，无消耗说明时才按评定显示待核定的占位值。</p>
+      </div>
+
+      <div class="card rule-bar mt">
+        <span>灵力 MP 上限 <b data-out="mp">0</b></span>
+        <span id="mpPlanStat">已启用能力单次消耗合计 <b data-out="ability-mp-sum">0</b> MP</span>
+        <span class="hint" data-out="ability-mp-note"></span>
       </div>
 
       <div id="abilityList" class="ability-grid mt"></div>
@@ -360,7 +371,8 @@
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="coc.js"></script>
+  <script src="coc-lore.js?v=20261204"></script>
+  <script src="coc.js?v=20261204"></script>
   <script src="/shared/shared-ui/site-nav.js?v=20261129-curator"></script>
   <script src="/homepage-chrome.js?v=20261203"></script>
   <script>

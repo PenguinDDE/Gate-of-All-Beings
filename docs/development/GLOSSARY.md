@@ -114,6 +114,9 @@ OC 数据与 `fan_characters` 上的 `art_source`：`''` 未声明、`human` 手
 ### Character Sheet（人设细表）
 OC 档案里可选的一层 COC 式细表，字段为 OC 记录 `data.coc`（schema 1），保存身份补充、属性与加点、技能、能力体系、履历与关系、检定备注六页。身份中的姓名与代号来自 OC 本身，细表不复制。owner 与 OC 相同（Account `(kind, uid)` + code），只能经 `oc_store` 的事务读写；不进入同人画廊同步，也不在展示页公开。没有 `?code=` 时页面只展示示例档案，示例不写入任何账户。页面为 `/hero.html`（人设详细设置），代码见 `apps/huiguan/coc.js`，接口见 `NAMING_AND_CONTRACTS.md`。
 
+- **修为档（`identity.realm`）**：可选的共创分档。占位上限仅比较年龄与修炼的净加点，不代表独立的修炼点上限，也不参与正式规则计算。
+- **单次灵力消耗（`abilities[].mp`）**：可选的非负 MP 数值。留空时可读旧档明确的单次文字消耗；复杂消耗不猜测，没有消耗说明时才引用按评定给出的占位值。推导值不回写细表。
+
 ## 已知容易混淆的词
 
 - `uid`：部分认证/SSO 层使用的用户标识字段；不能脱离 `kind` 单独作为跨系统 owner。
