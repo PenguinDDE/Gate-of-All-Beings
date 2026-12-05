@@ -201,7 +201,6 @@ async function init() {
 let allUsers = [];
 let charMap = {};
 let searchTerm = '';
-const expanded = new Set();
 
 async function loadUsers() {
   const content = document.getElementById('content');
@@ -239,17 +238,6 @@ function renderUsers() {
       <a href="/member.html" style="margin-left:14px;color:var(--accent);text-decoration:none;font-weight:600;">前往成员管理 →</a>
     </div>`;
 }
-function roleTagText(role) {
-  return role === 'admin' ? '<span class="tag admin">管理员</span>'
-    : role === 'elder' ? '<span class="tag admin">长老</span>'
-    : '<span class="tag local">执行者</span>';
-}
-function toggleExpand(kind, uid) {
-  const k = kind + ':' + uid;
-  if (expanded.has(k)) expanded.delete(k); else expanded.add(k);
-  renderUsers();
-}
-
 async function adminPost(url, payload) {
   const err = document.getElementById('err');
   err.textContent = '';

@@ -1,0 +1,161 @@
+"""Member moderation: who may read a private persona, and what the audit surfaces expose."""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+from http.cookies import SimpleCookie
+from pathlib import Path
+
+HUIGUAN = Path(__file__).resolve().parents[1]
+PASSWORD = "test-password-123"
+LAUNCH = r'''
+import sys, http.server
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, str(__import__("pathlib").Path(sys.argv[1]).parents[1] / "services" / "platform"))
+from storage_paths import initialize_storage; initialize_storage(); import server_huiguan as s
+s.init_user_db()
+conn = s.db()
+for uid, username, role in ((1, "admin_one", "admin"), (2, "elder_one", "elder"), (3, "plain_one", "executor")):
+    conn.execute("INSERT INTO local_users (uid, username, pass_hash, nickname, role, status, created_at, last_login) VALUES (?,?,?,?,?,?,?,?)",
+                 (uid, username, s.hash_password("test-password-123"), username, role, "active", s.now_iso(), s.now_iso()))
+conn.execute("INSERT INTO users (user_id, nickname, first_login, last_login) VALUES ('7','站长','2026-01-01','2026-01-01')")
+conn.commit(); conn.close()
+with s.character_store().transaction(write=True) as session:
+    for ident, code, secret in ((("local","1"),"AA01","admin"), (("local","2"),"AA02","elder"),
+                                (("local","3"),"AA03","plain"), (("usso","7"),"AA07","env-admin")):
+        session.save({"kind": ident[0], "uid": ident[1]},
+                     {"code": code, "data": {"name": code, "coc": {"secret": secret}}})
+http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), s.Handler).serve_forever()
+'''
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+class Client:
+    def __init__(self, base):
+        self.base = base
+        self.session = ""
+
+    def call(self, path, body=None):
+        data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
+        headers = {"Content-Type": "application/json"}
+        if self.session:
+            headers["Cookie"] = "session=" + self.session
+        request = urllib.request.Request(self.base + path, data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                cookie = SimpleCookie()
+                for header in response.headers.get_all("Set-Cookie") or []:
+                    cookie.load(header)
+                if "session" in cookie:
+                    self.session = cookie["session"].value
+                return response.status, json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, json.loads(error.read() or b"{}")
+
+
+class MemberAuditTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = tempfile.TemporaryDirectory()
+        app = Path(cls.root.name) / "apps" / "huiguan"
+        app.mkdir(parents=True)
+        port = free_port()
+        env = dict(os.environ, IRIDESCENTLY_STORAGE_ROOT=cls.root.name,
+                   IRIDESCENTLY_ENVIRONMENT="test", HX_SSO_SECRET="test-only-secret")
+        for key in ("DATA", "ASSETS", "CACHE", "RELEASE", "BACKUP", "PROJECT"):
+            env.pop(f"IRIDESCENTLY_{key}_ROOT", None)
+        cls.proc = subprocess.Popen([sys.executable, "-c", LAUNCH, str(HUIGUAN), str(port)], env=env,
+                                    stdout=subprocess.DEVNULL, stderr=None)
+        cls.base = f"http://127.0.0.1:{port}"
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(cls.base + "/api/fan/list", timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.proc.terminate()
+        cls.proc.wait(10)
+        cls.root.cleanup()
+
+    def login(self, username):
+        client = Client(self.base)
+        status, result = client.call("/api/auth", {"username": username, "password": PASSWORD})
+        self.assertEqual(status, 200, result)
+        return client
+
+    def read(self, client, kind, uid, code):
+        return client.call(f"/api/member/character?owner_kind={kind}&owner_uid={uid}&code={code}")
+
+    def test_anonymous_cannot_read_personas(self):
+        status, _ = self.read(Client(self.base), "local", "3", "AA03")
+        self.assertEqual(status, 401)
+
+    def test_elder_reads_plain_member_but_not_elder_admin_or_env_admin(self):
+        elder = self.login("elder_one")
+        status, result = self.read(elder, "local", "3", "AA03")
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["data"]["coc"]["secret"], "plain")
+        self.assertEqual(self.read(elder, "local", "2", "AA02")[0], 403)
+        self.assertEqual(self.read(elder, "local", "1", "AA01")[0], 403)
+        # USSO 7 is an admin through ADMIN_USSO_IDS, not through user_flags.
+        self.assertEqual(self.read(elder, "usso", "7", "AA07")[0], 403)
+
+    def test_admin_reads_every_persona(self):
+        admin = self.login("admin_one")
+        for kind, uid, code in (("local", "1", "AA01"), ("local", "2", "AA02"),
+                                ("local", "3", "AA03"), ("usso", "7", "AA07")):
+            self.assertEqual(self.read(admin, kind, uid, code)[0], 200, (kind, uid))
+        self.assertEqual(self.read(admin, "local", "3", "NOPE")[0], 404)
+
+    def test_elder_character_list_hides_privileged_owners(self):
+        elder = self.login("elder_one")
+        status, result = elder.call("/api/member/characters")
+        self.assertEqual(status, 200, result)
+        self.assertEqual([r["owner"] for r in result["characters"]], ["local:3"])
+        admin = self.login("admin_one")
+        status, result = admin.call("/api/member/characters")
+        self.assertEqual(status, 200, result)
+        self.assertEqual({r["owner"] for r in result["characters"]}, {"local:1", "local:2", "local:3", "7"})
+
+    def test_login_ip_is_recorded_and_shown(self):
+        plain = self.login("plain_one")
+        plain.call("/api/auth", {"username": "plain_one", "password": PASSWORD})
+        status, result = plain.call("/api/member/users")
+        self.assertEqual(status, 403)
+        admin = self.login("admin_one")
+        status, result = admin.call("/api/member/users")
+        self.assertEqual(status, 200, result)
+        me = next(u for u in result["users"] if u["name"] == "plain_one")
+        self.assertEqual(me["last_ip"], "127.0.0.1")
+        self.assertEqual(me["prev_ip"], "127.0.0.1")
+
+    def test_elder_cannot_appoint_fan_reviewer_or_edit_missing_account(self):
+        elder = self.login("elder_one")
+        status, _ = elder.call("/api/member/user/update",
+                               {"kind": "local", "uid": "3", "set": {"is_fan_reviewer": True}})
+        self.assertEqual(status, 403)
+        status, _ = elder.call("/api/member/user/update",
+                               {"kind": "local", "uid": "3", "set": {"is_fan_reviewer": False}})
+        self.assertEqual(status, 200)
+        status, _ = elder.call("/api/member/user/update",
+                               {"kind": "local", "uid": "999", "set": {"edit_role": "scribe"}})
+        self.assertEqual(status, 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

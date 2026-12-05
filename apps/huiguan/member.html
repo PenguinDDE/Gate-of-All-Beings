@@ -107,8 +107,8 @@ async function loadUsers(){
   const r=await fetch('/api/member/users'); const d=await r.json();
   if(!r.ok){err.textContent=d.error||'加载失败';return;}
   users=d.users||[];
-  if(myScope==='all' && !loadedChars){
-    try{ const cr=await fetch('/api/admin/characters'); const cd=await cr.json();
+  if(!loadedChars){
+    try{ const cr=await fetch('/api/member/characters'); const cd=await cr.json();
       charMap={}; (cd.characters||[]).forEach(c=>{(charMap[c.owner]=charMap[c.owner]||[]).push(c);}); loadedChars=true;
     }catch(e){}
   }

@@ -788,6 +788,12 @@ def init_user_db():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_fanart_sub_cmt ON official_fanart_sub_comments(fanart_id, id)")
+        # 登录 IP 只留 180 天，够审核用，不给个人信息无限期攒着。
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=180)).isoformat(timespec="seconds")
+        for table, since in (("local_users", "created_at"), ("users", "first_login")):
+            conn.execute(f"""UPDATE {table} SET last_ip='', prev_ip=''
+                             WHERE (COALESCE(last_ip,'')!='' OR COALESCE(prev_ip,'')!='')
+                               AND COALESCE(NULLIF(last_login,''), {since}, '') < ?""", (cutoff,))
         game_saves.init_schema(conn)
         account_progress.init_schema(conn)
         game_saves.import_legacy(conn, GAME_SAVE_FILE)
@@ -2224,6 +2230,8 @@ class Handler(BaseStaticHandler):
             return self._api_admin_exempt_requests()
         if path == "/api/member/users":
             return self._api_member_users()
+        if path == "/api/member/characters":
+            return self._api_member_characters()
         if path == "/api/member/character":
             return self._api_member_character(qs)
         if path == "/api/fan/list":
@@ -2309,7 +2317,7 @@ class Handler(BaseStaticHandler):
         if path == "/api/save-all-characters":
             return self._api_save_all()
         if path == "/api/admin/user/update":
-            return self._api_admin_update()
+            return self._api_member_user_update()
         if path == "/api/admin/user/delete":
             return self._api_admin_delete()
         if path == "/api/elder/apply":
@@ -4201,59 +4209,6 @@ class Handler(BaseStaticHandler):
         finally:
             conn.close()
 
-    def _api_admin_update(self):
-        admin = self._require_admin()
-        if not admin:
-            return
-        body = self._read_json()
-        if body is None:
-            return
-        kind, uid = body.get("kind"), str(body.get("uid", ""))
-        patch = body.get("set", {})
-        if kind not in ("local", "usso") or not uid:
-            self._json(400, {"error": "参数错误"})
-            return
-        if kind == admin["kind"] and uid == admin["uid"] and ("role" in patch or "status" in patch):
-            self._json(400, {"error": "不能修改自己的角色或状态"})
-            return
-
-        status = patch.get("status")
-        role = patch.get("role")
-        if role == "user":
-            role = "executor"
-        if status not in (None, "active", "banned") or role not in (None, "executor", "elder", "admin"):
-            self._json(400, {"error": "非法的状态/角色值"})
-            return
-
-        with DB_LOCK:
-            conn = db()
-            if kind == "local":
-                row = conn.execute("SELECT uid FROM local_users WHERE uid=?", (uid,)).fetchone()
-                if not row:
-                    conn.close()
-                    self._json(404, {"error": "用户不存在"})
-                    return
-                if status:
-                    conn.execute("UPDATE local_users SET status=? WHERE uid=?", (status, uid))
-                if role:
-                    conn.execute("UPDATE local_users SET role=? WHERE uid=?", (role, uid))
-            else:
-                row = conn.execute("SELECT user_id FROM users WHERE user_id=?", (uid,)).fetchone()
-                if not row:
-                    conn.close()
-                    self._json(404, {"error": "用户不存在"})
-                    return
-                if status:
-                    conn.execute("""INSERT INTO user_flags (kind, uid, status) VALUES ('usso', ?, ?)
-                                    ON CONFLICT(kind, uid) DO UPDATE SET status=excluded.status""", (uid, status))
-                if role:
-                    conn.execute("""INSERT INTO user_flags (kind, uid, role) VALUES ('usso', ?, ?)
-                                    ON CONFLICT(kind, uid) DO UPDATE SET role=excluded.role""", (uid, role))
-            conn.commit()
-            conn.close()
-        destroy_user_sessions(kind, uid) if status == "banned" else None
-        self._json(200, {"ok": True})
-
     @oc_api
     def _api_admin_delete(self):
         admin = self._require_admin()
@@ -5618,6 +5573,7 @@ class Handler(BaseStaticHandler):
             return "lower"
         return None
 
+    @oc_api
     def _api_member_character(self, qs):
         """馆长/管理员查看任意账号的人设全文，包括从未公开、只在本机保存过的细表。"""
         ident = self._require_ident()
@@ -5629,27 +5585,47 @@ class Handler(BaseStaticHandler):
         kind = _first(qs, "owner_kind") or ""
         uid = _first(qs, "owner_uid") or ""
         code = _first(qs, "code") or ""
-        if kind not in ("local", "usso") or not uid or not code:
+        if kind not in ("local", "usso") or not uid or not code or (kind == "local" and not uid.isdigit()):
             self._json(400, {"error": "缺少 owner/code 参数"}); return
         if scope == "lower":
             # 长老只能看普通成员，不能借这个口子读管理员/长老自己的私表。
-            with DB_LOCK:
-                conn = db()
-                row = (conn.execute("SELECT role FROM local_users WHERE CAST(uid AS TEXT)=?", (uid,)).fetchone()
-                       if kind == "local" else
-                       conn.execute("SELECT role FROM user_flags WHERE kind='usso' AND uid=?", (uid,)).fetchone())
-                conn.close()
-            if row and (row["role"] or "") in ("admin", "elder"):
+            # 管理员身份有两个来源（user_flags.role 与 ADMIN_USSO_IDS），只查表会漏掉后者。
+            owner = resolve_identity(kind, uid)
+            if owner and (owner.get("is_admin") or owner.get("role") in ("admin", "elder")):
                 self._json(403, {"error": "需要管理员权限"}); return
         record = character_store().get({"kind": kind, "uid": uid}, code)
         if not record:
             self._json(404, {"error": "没有这份人设档案"}); return
+        print("[member-audit] by=%s:%s target=%s:%s code=%s"
+              % (ident["kind"], ident["uid"], kind, uid, code), flush=True)
         data = record.get("data") if isinstance(record.get("data"), dict) else {}
         self._json(200, {"code": record.get("code") or code,
                          "name": record.get("name") or data.get("name") or code,
                          "owner": f"{kind}:{uid}",
                          "version": record.get("version"),
                          "data": data})
+
+    @oc_api
+    def _api_member_characters(self):
+        """成员人设清单（只有元数据，无正文）；长老看不到长老/管理员的设表。"""
+        ident = self._require_ident()
+        if not ident:
+            return
+        scope = self._member_scope(ident)
+        if not scope:
+            self._json(403, {"error": "需要长老或管理员权限"}); return
+        rows = get_admin_characters()
+        if scope == "lower":
+            with DB_LOCK:
+                conn = db()
+                blocked = {"local:" + str(r["uid"]) for r in conn.execute(
+                    "SELECT uid FROM local_users WHERE role IN ('admin','elder')")}
+                blocked |= {str(r["uid"]) for r in conn.execute(
+                    "SELECT uid FROM user_flags WHERE kind='usso' AND role IN ('admin','elder')")}
+                conn.close()
+            blocked |= ADMIN_USSO_IDS
+            rows = [r for r in rows if r["owner"] not in blocked]
+        self._json(200, {"scope": scope, "characters": rows})
 
     def _api_member_users(self):
         ident = self._require_ident()
@@ -5818,6 +5794,8 @@ class Handler(BaseStaticHandler):
             conn = db()
             if kind == "local":
                 t = conn.execute("SELECT role FROM local_users WHERE uid=?", (uid,)).fetchone()
+                if not t:
+                    conn.close(); self._json(404, {"error": "账号不存在"}); return
                 t_role = (t["role"] if t else "executor") or "executor"
             else:
                 f = conn.execute("SELECT role FROM user_flags WHERE kind='usso' AND uid=?", (uid,)).fetchone()
@@ -5844,6 +5822,11 @@ class Handler(BaseStaticHandler):
             self._json(400, {"error": "非法文书等级"}); return
         if fan_reviewer not in (None, True, False):
             self._json(400, {"error": "非法审核员设置"}); return
+        # 长老可以撤销审核员，但不能任命（任命等于放大自己的审核权）。
+        if fan_reviewer is True and scope != "all":
+            self._json(403, {"error": "仅管理员可任命同人审核员"}); return
+        if role == "user":
+            role = "executor"
         if role not in (None, "executor"):
             # 只有管理员能设 elder/admin；长老只能设 executor
             if not (scope == "all" and role in ("executor", "elder", "admin")):
@@ -5870,6 +5853,11 @@ class Handler(BaseStaticHandler):
                                  (uid, int(fan_reviewer)))
             conn.commit()
             conn.close()
+        if status == "banned":
+            destroy_user_sessions(kind, uid)
+        if status == "banned" or role:
+            print("[member-update] by=%s:%s target=%s:%s status=%s role=%s"
+                  % (ident["kind"], ident["uid"], kind, uid, status or "", role or ""), flush=True)
         self._json(200, {"ok": True})
 
     # ---------- 自定义配色海报 ----------
