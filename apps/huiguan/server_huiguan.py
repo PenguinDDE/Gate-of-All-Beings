@@ -423,6 +423,18 @@ def db():
     return conn
 
 
+def record_login(kind, uid, ip):
+    """记录本次登录 IP，把上一次的挪到 prev_ip。"""
+    table, key = ("local_users", "uid") if kind == "local" else ("users", "user_id")
+    with DB_LOCK:
+        conn = db()
+        conn.execute(
+            f"UPDATE {table} SET prev_ip=last_ip, last_ip=?, last_login=? WHERE {key}=?",
+            (ip or "", now_iso(), uid))
+        conn.commit()
+        conn.close()
+
+
 def init_user_db():
     if (os.environ.get("IRIDESCENTLY_OC_BACKEND", "json") == "sqlite"
             or oc_store.state(RUNTIME_DIR)["backend"] == "sqlite") and not Path(USER_DB).is_file():
@@ -538,6 +550,13 @@ def init_user_db():
         # 用户自定义主题色（默认空=宣纸乳白；签发 hx_sso 时编入 color 字段）
         for tbl in ("users", "local_users"):
             for col in ("theme_primary", "theme_accent"):
+                try:
+                    conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
+                except Exception:
+                    pass
+        # 登录 IP：本次与上一次。馆长/管理员审核需要知道账号从哪登录，留档即可，不做地理库解析。
+        for tbl in ("local_users", "users"):
+            for col in ("last_ip", "prev_ip"):
                 try:
                     conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
                 except Exception:
@@ -2205,6 +2224,8 @@ class Handler(BaseStaticHandler):
             return self._api_admin_exempt_requests()
         if path == "/api/member/users":
             return self._api_member_users()
+        if path == "/api/member/character":
+            return self._api_member_character(qs)
         if path == "/api/fan/list":
             return self._api_fan_list(qs)
         if path == "/api/toy/archive":
@@ -2647,6 +2668,7 @@ class Handler(BaseStaticHandler):
         if error:
             self._json(403, {"error": error})
             return
+        record_login("usso", user_id, self._client_ip())
         self.send_response(302)
         self.send_header("Location", "/")
         self.send_header("Set-Cookie", self._session_cookie(session_id))
@@ -2720,8 +2742,8 @@ class Handler(BaseStaticHandler):
             conn = db()
             try:
                 cur = conn.execute(
-                    "INSERT INTO local_users (username, pass_hash, nickname, role, status, created_at, last_login) VALUES (?,?,?,?,?,?,?)",
-                    (username, pass_hash, nickname, role, "active", now_iso(), ""))
+                    "INSERT INTO local_users (username, pass_hash, nickname, role, status, created_at, last_login, last_ip) VALUES (?,?,?,?,?,?,?,?)",
+                    (username, pass_hash, nickname, role, "active", now_iso(), "", ip))
                 uid = cur.lastrowid
                 legal_consent.record(conn, "local", uid, body.get("legal_version"), "register")
             except sqlite3.IntegrityError:
@@ -2776,11 +2798,7 @@ class Handler(BaseStaticHandler):
         if not u:
             usso = find_usso_password_login(username) if username else None
             if usso and verify_password(password, usso["pass_hash"]):
-                with DB_LOCK:
-                    conn = db()
-                    conn.execute("UPDATE users SET last_login=? WHERE user_id=?", (now_iso(), usso["user_id"]))
-                    conn.commit()
-                    conn.close()
+                record_login("usso", usso["user_id"], ip)
                 session_id = create_session("usso", usso["user_id"], request_root(self))
                 ident = resolve_identity("usso", usso["user_id"])
                 self._json(200, {"ok": True, "user": ident},
@@ -2798,11 +2816,7 @@ class Handler(BaseStaticHandler):
             self._json(403, {"error": "该账号已被封禁"})
             return
 
-        with DB_LOCK:
-            conn = db()
-            conn.execute("UPDATE local_users SET last_login=? WHERE uid=?", (now_iso(), u["uid"]))
-            conn.commit()
-            conn.close()
+        record_login("local", u["uid"], ip)
 
         session_id = create_session("local", u["uid"], request_root(self))
         ident = resolve_identity("local", u["uid"])
@@ -2830,6 +2844,7 @@ class Handler(BaseStaticHandler):
                     conn = db()
                     conn.execute("UPDATE users SET last_login=? WHERE user_id=?", (now_iso(), usso_email["user_id"]))
                     conn.commit(); conn.close()
+                record_login("usso", usso_email["user_id"], ip)
                 session_id = create_session("usso", usso_email["user_id"], request_root(self))
                 ident = resolve_identity("usso", usso_email["user_id"])
                 self._json(200, {"ok": True, "registered": False, "user": ident},
@@ -2849,11 +2864,7 @@ class Handler(BaseStaticHandler):
             if u.get("status") != "active":
                 self._json(403, {"error": "该账号已被封禁"})
                 return
-            with DB_LOCK:
-                conn = db()
-                conn.execute("UPDATE local_users SET last_login=? WHERE uid=?", (now_iso(), u["uid"]))
-                conn.commit()
-                conn.close()
+            record_login("local", u["uid"], ip)
             session_id = create_session("local", u["uid"], request_root(self))
             ident = resolve_identity("local", u["uid"])
             self._json(200, {"ok": True, "registered": False, "user": ident},
@@ -2866,10 +2877,7 @@ class Handler(BaseStaticHandler):
             rkey = f"login:{username.lower()}|{ip}"
             if rate_blocked(rkey, 8, 600):
                 self._json(429, {"error": "尝试次数过多，请 10 分钟后再试"}); return
-            with DB_LOCK:
-                conn = db()
-                conn.execute("UPDATE users SET last_login=? WHERE user_id=?", (now_iso(), usso["user_id"]))
-                conn.commit(); conn.close()
+            record_login("usso", usso["user_id"], ip)
             session_id = create_session("usso", usso["user_id"], request_root(self))
             ident = resolve_identity("usso", usso["user_id"])
             self._json(200, {"ok": True, "registered": False, "user": ident},
@@ -3743,9 +3751,9 @@ class Handler(BaseStaticHandler):
             return
         conn = db()
         locals_ = [dict(r) for r in conn.execute(
-            "SELECT uid, username, nickname, email, role, status, created_at, last_login FROM local_users ORDER BY uid")]
+            "SELECT uid, username, nickname, email, role, status, created_at, last_login, last_ip, prev_ip FROM local_users ORDER BY uid")]
         usso = [dict(r) for r in conn.execute(
-            "SELECT user_id, nickname, email, picture, first_login, last_login FROM users ORDER BY first_login")]
+            "SELECT user_id, nickname, email, picture, first_login, last_login, last_ip, prev_ip FROM users ORDER BY first_login")]
         flags = {(r["kind"], r["uid"]): dict(r) for r in conn.execute("SELECT * FROM user_flags")}
         conn.close()
 
@@ -3757,6 +3765,7 @@ class Handler(BaseStaticHandler):
                 "email": u.get("email", ""),
                 "role": u.get("role", "user"), "status": u.get("status", "active"),
                 "created_at": u.get("created_at", ""), "last_login": u.get("last_login", ""),
+                "last_ip": u.get("last_ip") or "", "prev_ip": u.get("prev_ip") or "",
             })
         for u in usso:
             f = flags.get(("usso", u["user_id"]), {})
@@ -3768,6 +3777,7 @@ class Handler(BaseStaticHandler):
                 "role": "admin" if is_admin else "user",
                 "status": f.get("status", "active"),
                 "created_at": u.get("first_login", ""), "last_login": u.get("last_login", ""),
+                "last_ip": u.get("last_ip") or "", "prev_ip": u.get("prev_ip") or "",
             })
         self._json(200, {"users": out, "self": {"kind": admin["kind"], "uid": admin["uid"]}})
 
@@ -5608,6 +5618,39 @@ class Handler(BaseStaticHandler):
             return "lower"
         return None
 
+    def _api_member_character(self, qs):
+        """馆长/管理员查看任意账号的人设全文，包括从未公开、只在本机保存过的细表。"""
+        ident = self._require_ident()
+        if not ident:
+            return
+        scope = self._member_scope(ident)
+        if not scope:
+            self._json(403, {"error": "需要长老或管理员权限"}); return
+        kind = _first(qs, "owner_kind") or ""
+        uid = _first(qs, "owner_uid") or ""
+        code = _first(qs, "code") or ""
+        if kind not in ("local", "usso") or not uid or not code:
+            self._json(400, {"error": "缺少 owner/code 参数"}); return
+        if scope == "lower":
+            # 长老只能看普通成员，不能借这个口子读管理员/长老自己的私表。
+            with DB_LOCK:
+                conn = db()
+                row = (conn.execute("SELECT role FROM local_users WHERE CAST(uid AS TEXT)=?", (uid,)).fetchone()
+                       if kind == "local" else
+                       conn.execute("SELECT role FROM user_flags WHERE kind='usso' AND uid=?", (uid,)).fetchone())
+                conn.close()
+            if row and (row["role"] or "") in ("admin", "elder"):
+                self._json(403, {"error": "需要管理员权限"}); return
+        record = character_store().get({"kind": kind, "uid": uid}, code)
+        if not record:
+            self._json(404, {"error": "没有这份人设档案"}); return
+        data = record.get("data") if isinstance(record.get("data"), dict) else {}
+        self._json(200, {"code": record.get("code") or code,
+                         "name": record.get("name") or data.get("name") or code,
+                         "owner": f"{kind}:{uid}",
+                         "version": record.get("version"),
+                         "data": data})
+
     def _api_member_users(self):
         ident = self._require_ident()
         if not ident:
@@ -5618,9 +5661,9 @@ class Handler(BaseStaticHandler):
         with DB_LOCK:
             conn = db()
             locals_ = [dict(r) for r in conn.execute(
-                "SELECT uid, username, nickname, role, edit_role, is_fan_reviewer, status, created_at, last_login FROM local_users ORDER BY uid")]
+                "SELECT uid, username, nickname, role, edit_role, is_fan_reviewer, status, created_at, last_login, last_ip, prev_ip FROM local_users ORDER BY uid")]
             usso = [dict(r) for r in conn.execute(
-                "SELECT user_id, nickname, email, picture, first_login FROM users ORDER BY first_login")]
+                "SELECT user_id, nickname, email, picture, first_login, last_login, last_ip, prev_ip FROM users ORDER BY first_login")]
             flags = {(r["kind"], r["uid"]): dict(r) for r in conn.execute("SELECT * FROM user_flags")}
             conn.close()
         out = []
@@ -5631,7 +5674,8 @@ class Handler(BaseStaticHandler):
                         "nickname": u.get("nickname") or "", "role": role,
                         "edit_role": u.get("edit_role") or "none", "is_fan_reviewer": bool(u.get("is_fan_reviewer")),
                         "status": u.get("status") or "active",
-                        "last_login": u.get("last_login") or ""})
+                        "last_login": u.get("last_login") or "",
+                        "last_ip": u.get("last_ip") or "", "prev_ip": u.get("prev_ip") or ""})
         for u in usso:
             f = flags.get(("usso", u["user_id"]), {})
             is_admin = u["user_id"] in ADMIN_USSO_IDS or f.get("role") == "admin"
@@ -5641,7 +5685,8 @@ class Handler(BaseStaticHandler):
                         "nickname": u.get("nickname") or "", "role": role,
                         "edit_role": f.get("edit_role") or "none", "is_fan_reviewer": bool(f.get("is_fan_reviewer")),
                         "status": f.get("status") or "active",
-                        "last_login": u.get("first_login") or ""})
+                        "last_login": u.get("last_login") or u.get("first_login") or "",
+                        "last_ip": u.get("last_ip") or "", "prev_ip": u.get("prev_ip") or ""})
         if scope == "lower":
             out = [u for u in out if u["role"] not in ("elder", "admin")]
         # 聚合每位用户的自定义配色与配色海报（供 member 管理）
