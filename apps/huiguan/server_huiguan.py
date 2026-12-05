@@ -3359,12 +3359,11 @@ class Handler(BaseStaticHandler):
         self.wfile.write(body)
 
     def _show_page_visible(self, owner, code, ident):
-        """展示页只有作者本人、长老/管理员或审核通过的同人条目能打开。"""
+        """展示页只有作者本人、管理员或已投稿的公开条目能打开。"""
         if ident and owner == oc_store.owner_key({"kind": ident["kind"], "uid": ident["uid"]}):
             return True
         if ident and ident.get("is_admin"):
             return True
-        kind, uid = ("local", owner.split(":", 1)[1]) if owner.startswith("local:") else ("usso", owner)
         with DB_LOCK:
             conn = db()
             # 公开投稿是按 code 分享的：同一 code 只要有一个公开条目，展示页就按公开处理。
