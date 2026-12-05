@@ -36,7 +36,9 @@ with s.character_store().transaction(write=True) as session:
                                 (("local","3"),"AA05","never-submitted")):
         session.save({"kind": ident[0], "uid": ident[1]},
                      {"code": code, "data": {"name": code, "coc": {"secret": secret}},
-                      **({"html": "<div>SECRET-SHOWCASE</div>"} if code == "AA03" else {})})
+                      **({"html": '<div>SECRET-SHOWCASE</div><img src="/assets/uploads/'
+                                 + "a" * 32 + '.png"> %3Cimg src=x onerror=alert(1)%3E'}
+                         if code == "AA03" else {})})
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), s.Handler).serve_forever()
 '''
 
@@ -120,30 +122,22 @@ class MemberAuditTest(unittest.TestCase):
         status, _ = self.read(Client(self.base), "local", "3", "AA03")
         self.assertEqual(status, 401)
 
-    def test_elder_reads_plain_member_but_not_elder_admin_or_env_admin(self):
+    def test_elder_cannot_read_unpublished_personas(self):
+        # 未公开设定只给管理员和馆长（站长），长老是普通用户，不能看。
         elder = self.login("elder_one")
-        status, result = self.read(elder, "local", "3", "AA03")
-        self.assertEqual(status, 200, result)
-        self.assertEqual(result["data"]["coc"]["secret"], "plain")
-        self.assertEqual(self.read(elder, "local", "2", "AA02")[0], 403)
-        self.assertEqual(self.read(elder, "local", "1", "AA01")[0], 403)
-        # USSO 7 is an admin through ADMIN_USSO_IDS, not through user_flags.
-        self.assertEqual(self.read(elder, "usso", "7", "AA07")[0], 403)
+        for kind, uid, code in (("local", "3", "AA03"), ("local", "2", "AA02"),
+                                ("local", "1", "AA01"), ("usso", "7", "AA07")):
+            self.assertEqual(self.read(elder, kind, uid, code)[0], 403, (kind, uid))
 
-    def test_elder_cannot_read_banned_admin_persona(self):
-        # 封禁不能让管理员的人设对长老重新可见。
-        elder = self.login("elder_one")
-        self.assertEqual(self.read(elder, "local", "4", "AA04")[0], 403)
+    def test_admin_can_audit_banned_admin_persona(self):
         admin = self.login("admin_one")
         status, result = self.read(admin, "local", "4", "AA04")
         self.assertEqual(status, 200, result)
         self.assertEqual(result["data"]["coc"]["secret"], "banned-admin")
-        status, result = elder.call("/api/member/characters")
-        self.assertNotIn("local:4", [r["owner"] for r in result["characters"]])
 
     def test_owner_uid_must_be_ascii_digits(self):
-        elder = self.login("elder_one")
-        self.assertEqual(self.read(elder, "local", "%C2%B2", "AA03")[0], 400)
+        admin = self.login("admin_one")
+        self.assertEqual(self.read(admin, "local", "%C2%B2", "AA03")[0], 400)
 
     def test_admin_reads_every_persona(self):
         admin = self.login("admin_one")
@@ -152,11 +146,10 @@ class MemberAuditTest(unittest.TestCase):
             self.assertEqual(self.read(admin, kind, uid, code)[0], 200, (kind, uid))
         self.assertEqual(self.read(admin, "local", "3", "NOPE")[0], 404)
 
-    def test_elder_character_list_hides_privileged_owners(self):
+    def test_elder_cannot_list_personas(self):
         elder = self.login("elder_one")
-        status, result = elder.call("/api/member/characters")
-        self.assertEqual(status, 200, result)
-        self.assertEqual({r["owner"] for r in result["characters"]}, {"local:3"})
+        status, _ = elder.call("/api/member/characters")
+        self.assertEqual(status, 403)
         admin = self.login("admin_one")
         status, result = admin.call("/api/member/characters")
         self.assertEqual(status, 200, result)
@@ -179,10 +172,14 @@ class MemberAuditTest(unittest.TestCase):
         path = "/api/get-character?code=AA03"
         status, body = self.raw(Client(self.base), path)
         self.assertEqual(status, 404, body)
+        self.assertEqual(self.raw(self.login("elder_one"), path)[0], 404)
         owner = self.login("plain_one")
         status, body = self.raw(owner, path)
         self.assertEqual(status, 200, body)
         self.assertIn("SECRET-SHOWCASE", body)
+        # 只解码单个地址；文档里的百分号编码标签不能被还原成可执行标签。
+        self.assertIn("%3Cimg", body)
+        self.assertNotIn("<img src=x onerror", body)
         self.assertEqual(self.raw(self.login("admin_one"), path)[0], 200)
         db = next(Path(self.root.name).rglob("users.db"))
         conn = sqlite3.connect(str(db))
@@ -225,6 +222,41 @@ class MemberAuditTest(unittest.TestCase):
         status, _ = admin.call("/api/member/user/update",
                                {"kind": "usso", "uid": "999999", "set": {"role": "executor"}})
         self.assertEqual(status, 404)
+
+    def test_elder_does_not_see_login_ips(self):
+        elder = self.login("elder_one")
+        status, result = elder.call("/api/member/users")
+        self.assertEqual(status, 200, result)
+        me = next(u for u in result["users"] if u["name"] == "plain_one")
+        self.assertEqual((me["last_ip"], me["prev_ip"]), ("", ""))
+
+    def test_admin_cannot_delete_self_with_padded_uid(self):
+        admin = self.login("admin_one")
+        status, _ = admin.call("/api/admin/user/delete", {"kind": "local", "uid": "01"})
+        self.assertEqual(status, 400)
+        self.login("admin_one")
+
+    def test_delete_clears_account_recovery_rows(self):
+        db = next(Path(self.root.name).rglob("users.db"))
+        conn = sqlite3.connect(str(db))
+        conn.execute("INSERT INTO local_users (uid, username, pass_hash, nickname, role, status, created_at, last_login) "
+                     "VALUES (9,'doomed','x','doomed','executor','active','2026-01-01','2026-01-01')")
+        conn.execute("INSERT INTO account_profiles (kind, uid) VALUES ('local','9')")
+        conn.execute("INSERT INTO account_emails (kind, uid, email, email_norm, verified_at) "
+                     "VALUES ('local','9','d@example.com','d@example.com','2026-01-01')")
+        conn.commit(); conn.close()
+        admin = self.login("admin_one")
+        status, _ = admin.call("/api/admin/user/delete", {"kind": "local", "uid": "9"})
+        self.assertEqual(status, 200)
+        conn = sqlite3.connect(str(db))
+        try:
+            left = [conn.execute("SELECT COUNT(*) FROM local_users WHERE uid=9").fetchone()[0]]
+            left += [conn.execute(f"SELECT COUNT(*) FROM {t} WHERE kind='local' AND uid='9'").fetchone()[0]
+                     for t in ("account_profiles", "account_emails")]
+        finally:
+            conn.close()
+        self.assertEqual(left, [0, 0, 0])
+        self.login("admin_one")
 
     def test_prev_ip_is_the_previous_login_ip(self):
         plain = self.login("plain_one")

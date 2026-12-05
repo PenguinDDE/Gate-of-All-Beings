@@ -47,7 +47,11 @@ def static_allowed(path):
     for p in parts:
         if p in BLOCKED_DIRS or p.startswith("."):
             return False
-    name = parts[-1] if parts else ""
+    name = (parts[-1] if parts else "").rstrip(" .")
+    # Windows ignores trailing dots/spaces and accepts NTFS streams, so "x.py." and "x.py::$DATA"
+    # would reach a file the suffix block list rejected.
+    if ":" in name:
+        return False
     if name in BLOCKED_NAMES:
         return False
     if ".bak" in name:

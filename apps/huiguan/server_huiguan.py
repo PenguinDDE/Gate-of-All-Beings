@@ -1842,6 +1842,9 @@ def _safe_image_reference(value, *, private_source=False):
     return _register_image_source(source)
 
 
+SINGLE_REFERENCE = re.compile(r"(?:https?://[^\s\"'<>]+|/assets/[^\s\"'<>]+|data:image/[^\s\"'<>]+|[A-Za-z]:\\[^\s\"'<>]+)", re.I)
+
+
 def _sanitize_image_urls_in_text(value):
     if not isinstance(value, str):
         return value
@@ -1851,7 +1854,9 @@ def _sanitize_image_urls_in_text(value):
         if next_value == decoded:
             break
         decoded = next_value
-    if "/assets/uploads/" in decoded.lower():
+    # 只解码「整串就是一个地址」的值。文档里出现 /assets/uploads/ 就整篇解码，会把消毒后的
+    # %3Cimg ...%3E 还原成可执行标签。
+    if decoded != value and SINGLE_REFERENCE.fullmatch(decoded.strip()):
         value = decoded
     data_uri = re.compile(r"data:image/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+", re.I)
     upload_path = re.compile(r"/assets/uploads/([A-Za-z0-9]{16,64}\.(?:png|jpe?g|webp|gif))", re.I)
@@ -3356,7 +3361,7 @@ class Handler(BaseStaticHandler):
         """展示页只有作者本人、长老/管理员或审核通过的同人条目能打开。"""
         if ident and owner == oc_store.owner_key({"kind": ident["kind"], "uid": ident["uid"]}):
             return True
-        if ident and (ident.get("is_admin") or ident.get("role") == "elder"):
+        if ident and ident.get("is_admin"):
             return True
         kind, uid = ("local", owner.split(":", 1)[1]) if owner.startswith("local:") else ("usso", owner)
         with DB_LOCK:
@@ -4228,6 +4233,13 @@ class Handler(BaseStaticHandler):
         finally:
             conn.close()
 
+    @staticmethod
+    def _same_account(uid, other):
+        # SQLite 的整数亲和会把 "01"、" 1"、"1.0" 都当成同一个 uid，比较必须按数值。
+        if str(uid).isascii() and str(uid).isdigit() and str(other).isascii() and str(other).isdigit():
+            return int(uid) == int(other)
+        return str(uid) == str(other)
+
     @oc_api
     def _api_admin_delete(self):
         admin = self._require_admin()
@@ -4240,7 +4252,7 @@ class Handler(BaseStaticHandler):
         if kind not in ("local", "usso") or not uid:
             self._json(400, {"error": "参数错误"})
             return
-        if kind == admin["kind"] and uid == admin["uid"]:
+        if kind == admin["kind"] and self._same_account(uid, admin["uid"]):
             self._json(400, {"error": "不能删除自己"})
             return
 
@@ -4252,6 +4264,13 @@ class Handler(BaseStaticHandler):
                 conn.execute("DELETE FROM users WHERE user_id=?", (uid,))
                 conn.execute("DELETE FROM user_flags WHERE kind='usso' AND uid=?", (uid,))
             conn.execute("DELETE FROM sessions_db WHERE kind=? AND uid=?", (kind, uid))
+            # 账号恢复用的密码、邮箱与资料也会跟着 uid 复活，一并清掉（老库可能还没这些表）。
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for table in ("account_email_challenges", "account_emails", "account_profiles"):
+                if table in tables:
+                    conn.execute(f"DELETE FROM {table} WHERE kind=? AND uid=?", (kind, uid))
+            if kind == "usso" and "usso_passwords" in tables:
+                conn.execute("DELETE FROM usso_passwords WHERE user_id=?", (uid,))
             if conn.execute("SELECT 1 FROM sqlite_master WHERE name='lab_auth_access' AND type='table'").fetchone():
                 lab_account_broker.set_access(conn, kind, uid, False)
             creator_directory.withdraw_deleted_account(conn, admin, (kind, uid))
@@ -5585,18 +5604,6 @@ class Handler(BaseStaticHandler):
         self._json(200, {"ok": True, "approved": approve})
 
     # ---------- 成员管理（长老管执行者/文书，管理员管全部） ----------
-    def _privileged_owner(self, kind, uid):
-        """目标账号是管理员/长老（含被封禁、USSO 环境管理员）。"""
-        if kind == "usso" and str(uid) in ADMIN_USSO_IDS:
-            return True
-        table = "local_users" if kind == "local" else "user_flags"
-        where = "uid=?" if kind == "local" else "kind='usso' AND uid=?"
-        with DB_LOCK:
-            conn = db()
-            row = conn.execute(f"SELECT role FROM {table} WHERE {where}", (uid,)).fetchone()
-            conn.close()
-        return bool(row and (row["role"] or "") in ("admin", "elder"))
-
     def _member_scope(self, ident):
         if ident.get("is_admin"):
             return "all"
@@ -5610,9 +5617,8 @@ class Handler(BaseStaticHandler):
         ident = self._require_ident()
         if not ident:
             return
-        scope = self._member_scope(ident)
-        if not scope:
-            self._json(403, {"error": "需要长老或管理员权限"}); return
+        if not ident.get("is_admin"):
+            self._json(403, {"error": "需要管理员权限"}); return
         kind = _first(qs, "owner_kind") or ""
         uid = _first(qs, "owner_uid") or ""
         code = _first(qs, "code") or ""
@@ -5620,12 +5626,6 @@ class Handler(BaseStaticHandler):
             self._json(400, {"error": "缺少 owner/code 参数"}); return
         if kind == "local" and not (uid.isascii() and uid.isdigit()):
             self._json(400, {"error": "缺少 owner/code 参数"}); return
-        if scope == "lower" and self._privileged_owner(kind, uid):
-            # 长老只能看普通成员，不能借这个口子读管理员/长老自己的私表。
-            # 管理员身份有两个来源（user_flags.role 与 ADMIN_USSO_IDS），只查表会漏掉后者。
-            # 被封禁的管理员会被 resolve_identity 返回 None，反而让长老读到对方的私表，
-            # 所以这里直接查角色。
-            self._json(403, {"error": "需要管理员权限"}); return
         record = character_store().get({"kind": kind, "uid": uid}, code)
         if not record:
             self._json(404, {"error": "没有这份人设档案"}); return
@@ -5640,34 +5640,24 @@ class Handler(BaseStaticHandler):
 
     @oc_api
     def _api_member_characters(self):
-        """成员人设清单（只有元数据，无正文）；长老看不到长老/管理员的设表。"""
+        """成员人设清单（只有元数据，无正文）；未公开设定只给管理员审核。"""
         ident = self._require_ident()
         if not ident:
             return
-        scope = self._member_scope(ident)
-        if not scope:
-            self._json(403, {"error": "需要长老或管理员权限"}); return
+        if not ident.get("is_admin"):
+            self._json(403, {"error": "需要管理员权限"}); return
         rows = get_admin_characters()
         # 送审 = 在同人画廊留下过 fan_characters 记录；没送审的只登记过，也要能被审核。
         with DB_LOCK:
             conn = db()
             submitted = {(r["user_kind"], str(r["user_uid"]), r["code"])
                          for r in conn.execute("SELECT user_kind, user_uid, code FROM fan_characters WHERE code!=''")}
-            blocked = set()
-            if scope == "lower":
-                blocked = {"local:" + str(r["uid"]) for r in conn.execute(
-                    "SELECT uid FROM local_users WHERE role IN ('admin','elder')")}
-                blocked |= {str(r["uid"]) for r in conn.execute(
-                    "SELECT uid FROM user_flags WHERE kind='usso' AND role IN ('admin','elder')")}
             conn.close()
         for row in rows:
             owner = row["owner"]
             kind, uid = ("local", owner.split(":", 1)[1]) if owner.startswith("local:") else ("usso", owner)
             row["submitted"] = (kind, uid, row["code"]) in submitted
-        if scope == "lower":
-            blocked |= ADMIN_USSO_IDS
-            rows = [r for r in rows if r["owner"] not in blocked]
-        self._json(200, {"scope": scope, "characters": rows})
+        self._json(200, {"scope": "all", "characters": rows})
 
     def _api_member_users(self):
         ident = self._require_ident()
@@ -5684,6 +5674,7 @@ class Handler(BaseStaticHandler):
                 "SELECT user_id, nickname, email, picture, first_login, last_login, last_ip, prev_ip FROM users ORDER BY first_login")]
             flags = {(r["kind"], r["uid"]): dict(r) for r in conn.execute("SELECT * FROM user_flags")}
             conn.close()
+        can_see_ip = bool(ident.get("is_admin"))
         out = []
         for u in locals_:
             role = u.get("role") or "executor"
@@ -5693,7 +5684,8 @@ class Handler(BaseStaticHandler):
                         "edit_role": u.get("edit_role") or "none", "is_fan_reviewer": bool(u.get("is_fan_reviewer")),
                         "status": u.get("status") or "active",
                         "last_login": u.get("last_login") or "",
-                        "last_ip": u.get("last_ip") or "", "prev_ip": u.get("prev_ip") or ""})
+                        "last_ip": (u.get("last_ip") or "") if can_see_ip else "",
+                        "prev_ip": (u.get("prev_ip") or "") if can_see_ip else ""})
         for u in usso:
             f = flags.get(("usso", u["user_id"]), {})
             is_admin = u["user_id"] in ADMIN_USSO_IDS or f.get("role") == "admin"
@@ -5704,7 +5696,8 @@ class Handler(BaseStaticHandler):
                         "edit_role": f.get("edit_role") or "none", "is_fan_reviewer": bool(f.get("is_fan_reviewer")),
                         "status": f.get("status") or "active",
                         "last_login": u.get("last_login") or u.get("first_login") or "",
-                        "last_ip": u.get("last_ip") or "", "prev_ip": u.get("prev_ip") or ""})
+                        "last_ip": (u.get("last_ip") or "") if can_see_ip else "",
+                        "prev_ip": (u.get("prev_ip") or "") if can_see_ip else ""})
         if scope == "lower":
             out = [u for u in out if u["role"] not in ("elder", "admin")]
         # 聚合每位用户的自定义配色与配色海报（供 member 管理）
