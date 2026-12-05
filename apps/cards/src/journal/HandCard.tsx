@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import { CardTile } from '../game/CardTile';
-import type { CardInstance } from '../game/core/types';
+import type { CardInstance, RunState } from '../game/core/types';
 
 export type DropTarget = { kind: 'enemy'; id: string } | { kind: 'stage' };
 
@@ -18,8 +18,8 @@ export function dropTargetAt(x: number, y: number): DropTarget | null {
 
 const DRAG_START = 10;
 
-export function HandCard({ card, disabled, onClick, onDrop, onHover }: {
-  card: CardInstance; disabled: boolean;
+export function HandCard({ card, run, disabled, onClick, onDrop, onHover }: {
+  card: CardInstance; run?: RunState; disabled: boolean;
   onClick: () => void; onDrop: (target: DropTarget | null) => void; onHover: (target: DropTarget | null) => void;
 }) {
   // 手牌区横向滚动会裁掉越界内容，拖动中的牌改为固定定位，并留一个占位保持手牌排布。
@@ -64,7 +64,7 @@ export function HandCard({ card, disabled, onClick, onDrop, onHover }: {
     <div className={`hand-card ${drag ? 'is-dragging' : ''}`} onPointerDown={pointerDown}
       onClickCapture={e => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); } }}
       style={drag ? { position: 'fixed', left: drag.left, top: drag.top, width: drag.width, transform: `rotate(${drag.tilt}deg)` } : undefined}>
-      <CardTile card={card} disabled={disabled} onClick={onClick} />
+      <CardTile run={run} card={card} disabled={disabled} onClick={onClick} />
     </div>
   </>;
 }

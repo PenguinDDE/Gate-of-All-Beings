@@ -108,6 +108,12 @@ const cards = catalogue.cards.filter(c => c.mode === 'slay').map(c => {
     school: c.school ?? undefined, element: c.element ?? undefined, source: '重生之门', ...base,
   };
   if (c.upgrade) { const u = convert(c.upgrade); card.upgrade = { name: c.upgrade.name, ...u }; }
+  // Cards follows the current ability classification without rewriting standalone Slay's historical source.
+  if (c.sourceId === '傀儡术') {
+    card.school='zaowu'; card.glyph='造';
+    card.text=card.text.replace('心灵系·傀儡','造物系·傀儡');
+    if(card.upgrade) card.upgrade.text=card.upgrade.text.replace('心灵系·傀儡','造物系·傀儡');
+  }
   return card;
 });
 

@@ -67,3 +67,7 @@ wuxing-game/
 - API：`/api/state`、`/api/start`、`/api/action`（统一入口 `/app/modules/juling/api/*` 代理）。
 
 Batch 6：通过 `IRIDESCENTLY_STORAGE_ROOT` / `IRIDESCENTLY_ENVIRONMENT` 选择外置存储。旧 `save.json` 保留并幂等导入 SQLite。容器挂载 `/storage`，就绪标记必须绑定容器内的路径；不能直接复用 Windows 路径标记。
+
+### 聚灵界面
+
+开局、天时、五行读数、化形、内视和结算使用响应式布局，桌面双栏、窄屏单栏。公开版用文字五行和六系徽记占位，不分发 PSD、团队插画或图标衍生品。持续聚灵在切出模块时停止。本次 UI 不修改聚灵引擎或存档格式。

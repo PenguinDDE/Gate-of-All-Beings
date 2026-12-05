@@ -5,6 +5,7 @@ import { identityById } from '@lxh/shared-data/identities.js';
 import { cardText } from './cardText';
 import { ecologyCard } from './ecologyCards';
 import {applyBalance, type CardOverrides} from './cardBalance';
+import {refineTrialCard,SIX_SCHOOL_CARDS} from './sixSchool';
 import type { EcoIndividual } from '@lxh/shared-types/models';
 import type { Card, Character, HeroId } from './types';
 export const HEROES: Record<HeroId, Character> = {
@@ -55,18 +56,22 @@ const ecoCards: Card[] = [
 export const REBIRTH_CARDS = rebirthData.cards as unknown as Card[];
 const allCards=[...cards,...inherited,...ecoCards,...REBIRTH_CARDS];
 export const BASE_CARDS = Object.fromEntries(allCards.map(c => [c.id,structuredClone(c)])) as Record<string, Card>;
+export function baseCardById(id: string): Card | undefined {
+  if (Object.hasOwn(BASE_CARDS,id)) return BASE_CARDS[id];
+  if (Object.hasOwn(SIX_SCHOOL_CARDS,id)) return SIX_SCHOOL_CARDS[id];
+}
 let overrides:CardOverrides={};
-export const CARDS = Object.fromEntries(allCards.map(c => [c.id,c])) as Record<string, Card>;
+export const CARDS = {...Object.fromEntries(allCards.map(c => [c.id,c])), ...SIX_SCHOOL_CARDS} as Record<string, Card>;
 export function setCardOverrides(next:CardOverrides) {
   overrides=structuredClone(next);
-  for(const [id,card] of Object.entries(BASE_CARDS))CARDS[id]=applyBalance(card,overrides[id]);
+  for(const [id,card] of Object.entries({...BASE_CARDS,...SIX_SCHOOL_CARDS}))CARDS[id]=id.startsWith('six-')?refineTrialCard(applyBalance(card,overrides[id])):applyBalance(card,overrides[id]);
 }
 export function registerEcoCards(individuals: EcoIndividual[] = []) {
   for(const id of Object.keys(CARDS))if(id.startsWith('eco-card-'))delete CARDS[id];
   for(const i of individuals)CARDS[i.id]=applyBalance(ecologyCard(i),overrides[i.id]);
 }
 export const pool = (hero: HeroId, unlocked: string[] = []) => Object.values(CARDS).filter(c => {
-  if(c.id.startsWith('rebirth:'))return false;
+  if(c.id.startsWith('rebirth:')||c.id.startsWith('six-'))return false;
   if(c.id.startsWith('eco-'))return unlocked.includes(c.id);
   if(c.id.startsWith('legacy-'))return !c.school || (c.school==='yuling'?c.element===HEROES[hero].element:HEROES[hero].abilitySystems.includes(c.school));
   return (c.owner===hero||c.owner==='all') && c.id!=='seal' && c.id!=='guard';

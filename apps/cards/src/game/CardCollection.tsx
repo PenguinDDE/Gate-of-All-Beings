@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {BASE_CARDS,CARDS,HEROES} from './core/content';
+import {baseCardById,CARDS,HEROES} from './core/content';
 import {balanceOf,applyBalance,validateBalance,EFFECT_FIELDS,type CardBalance} from './core/cardBalance';
 import {ecologyCard} from './core/ecologyCards';
 import {cardText} from './core/cardText';
+import {refineTrialCard} from './core/sixSchool';
 import type {Card} from './core/types';
 import type {EcoIndividual} from '@lxh/shared-types/models';
 import type {CardBalanceService} from './useCardBalance';
@@ -12,7 +13,7 @@ import './card-admin.css';
 export function CardCollection({service,individuals,renderCard}:{service:CardBalanceService;individuals:EcoIndividual[];renderCard:(card:Card,open:()=>void)=>ReactNode}){
   const [showConfig,setShowConfig]=useState(false);
   const [search,setSearch]=useState(''),[owner,setOwner]=useState('全部'),[selected,setSelected]=useState<string|null>(null),[notice,setNotice]=useState('');
-  const cards=Object.values(CARDS).filter(c=>!c.id.startsWith('rebirth:')&&(owner==='全部'||(c.owner==='all'?'通用':HEROES[c.owner].name)===owner)&&`${c.name} ${c.id} ${c.text}`.toLowerCase().includes(search.toLowerCase()));
+  const cards=Object.values(CARDS).filter(c=>!c.id.startsWith('rebirth:')&&(owner==='全部'||(c.owner==='all'?'通用':HEROES[c.owner].name)===owner)&&`${c.name} ${c.id} ${c.text} ${c.source??''}`.toLowerCase().includes(search.toLowerCase()));
   const card=selected?CARDS[selected]:undefined,individual=individuals.find(i=>i.id===selected);
   return <section className="card-library"><div className="section-heading"><div><span className="eyebrow">SPIRIT CARD COLLECTION</span><h1>灵卡图鉴</h1><p className="subtle">收录 {Object.keys(CARDS).length} 张灵卡 · 点击卡牌查看效果、调整数值。</p></div><button className="secondary" onClick={()=>void service.reload()} disabled={service.busy}>重新加载配置</button></div>
     <button type="button" className="collection-config-toggle" aria-controls="collection-balance-status"
@@ -22,22 +23,23 @@ export function CardCollection({service,individuals,renderCard}:{service:CardBal
     <div className="card-search"><label>搜索灵卡<input type="search" placeholder="名称、效果或编号" value={search} onChange={e=>setSearch(e.target.value)}/></label><label>适用同行者<select value={owner} onChange={e=>setOwner(e.target.value)}>{['全部','罗小黑','无限','风息','通用'].map(x=><option key={x}>{x}</option>)}</select></label><span>显示 {cards.length} 张</span></div>
     <div className="collection-grid">{cards.map(c=><div key={c.id} className="collection-entry">{renderCard(c,()=>{setSelected(c.id);setNotice('');})}{service.snapshot?.overrides[c.id]&&<span className="adjusted-badge">已调整</span>}</div>)}</div>
     {!cards.length&&<p>没有找到匹配的灵卡，试试其他名称或筛选。</p>}
-    {card&&<CardEditor key={card.id} card={card} base={BASE_CARDS[card.id]||(individual?ecologyCard(individual):card)} individual={individual} service={service} onClose={()=>setSelected(null)} onSaved={message=>setNotice(message)}/>}
+    {card&&<CardEditor key={card.id} card={card} base={baseCardById(card.id)||(individual?ecologyCard(individual):card)} individual={individual} service={service} onClose={()=>setSelected(null)} onSaved={message=>setNotice(message)}/>}
   </section>;
 }
 function CardEditor({card,base,individual,service,onClose,onSaved}:{card:Card;base:Card;individual?:EcoIndividual;service:CardBalanceService;onClose:()=>void;onSaved:(message:string)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),[draft,setDraft]=useState<CardBalance>(()=>balanceOf(card)),[saving,setSaving]=useState(false),[error,setError]=useState(''),[showAll,setShowAll]=useState(false);
   const editable=!!service.snapshot?.editable&&!service.error;
   useEffect(()=>{dialog.current?.showModal();const element=dialog.current;return()=>element?.close();},[]);
-  let validation='',preview=card;try{preview=applyBalance(base,validateBalance(draft));}catch(e){validation=(e as Error).message;}
-  const fields=EFFECT_FIELDS.filter(f=>showAll||Object.hasOwn(draft.effect,f.key)||Object.hasOwn(base.effect,f.key));
-  async function submit(reset=false){setSaving(true);setError('');try{await service.save(card.id,reset?null:draft,individual);onSaved(reset?`${card.name}已恢复默认并保存。`:`${card.name}数值已保存，后续出牌使用新配置。`);onClose();}catch(e){setError((e as Error).message);}finally{setSaving(false);}}
+  const trial=card.id.startsWith('six-');
+  let validation='',preview=card;try{preview=applyBalance(base,validateBalance(draft,base));if(trial)preview=refineTrialCard(preview);}catch(e){validation=(e as Error).message;}
+  const fields=EFFECT_FIELDS.filter(f=>(!f.sixSchoolOnly||(trial&&(f.key==='recall'?card.school==='kongjian':f.key==='reserveEnergy'?card.school==='shengling':!!card.element)))&&(showAll||Object.hasOwn(draft.effect,f.key)||Object.hasOwn(base.effect,f.key)));
+  async function submit(reset=false){setSaving(true);setError('');try{await service.save(card.id,reset?null:draft,individual);onSaved(reset?`${card.name}已恢复默认并保存。`:`${card.name}数值已保存，${trial?'新试炼使用新配置':'后续出牌使用新配置'}。`);onClose();}catch(e){setError((e as Error).message);}finally{setSaving(false);}}
   return <dialog ref={dialog} className="game-modal card-editor" onCancel={e=>{e.preventDefault();if(!saving)onClose();}}><div className="modal-head"><div><small>灵卡数值管理</small><h2>{card.name}</h2></div><button aria-label="关闭数值管理" disabled={saving} onClick={onClose}>×</button></div>
     <p className="subtle">{card.source||'基础灵术'} · {card.id}</p>
-    <div className="card-preview" aria-label="效果预览"><span>灵力消耗 <b>{Number.isFinite(draft.cost)?draft.cost:'—'}</b></span><p>{validation?'请先修正下方数值。':cardText(preview)}</p></div>
-    <p className="admin-scope">保存后更新这张卡的基础配置，影响本页后续出牌；已造成的伤害、已获得的状态不回算。其他页面需重新加载。精进加成保持原规则。</p>
+    <div className="card-preview" aria-label="效果预览"><span>灵力消耗 <b>{Number.isFinite(draft.cost)?draft.cost:'—'}</b></span><p>{validation?'请先修正下方数值。':cardText(preview)}</p>{trial && !validation && preview.upgrade && <p>专属精进：{preview.upgrade.name} · 费用 {preview.upgrade.cost} · {preview.upgrade.text}</p>}</div>
+    <p className="admin-scope">{trial?'数值从下一次六系试炼起生效。':'保存后更新这张卡的基础配置，影响本页后续出牌；已造成的伤害、已获得的状态不回算。'}其他页面需重新加载。精进加成保持原规则。</p>
     <form onSubmit={e=>{e.preventDefault();void submit();}}><fieldset disabled={!editable||saving}><legend>使用规则</legend><div className="admin-fields">
-      <label>灵力消耗<input aria-label="灵力消耗" type="number" min="0" max="10" step="1" required value={Number.isFinite(draft.cost)?draft.cost:''} onChange={e=>setDraft({...draft,cost:e.target.valueAsNumber})}/><small>0–10；每回合默认恢复 3 灵力。</small></label>
+      <label>灵力消耗<input aria-label="灵力消耗" type="number" min="0" max="10" step="1" required value={Number.isFinite(draft.cost)?draft.cost:''} onChange={e=>setDraft({...draft,cost:e.target.valueAsNumber})}/><small>0–10；{trial?'基础回合灵力为 3，蓄灵可跨到下一回合。':'每回合默认恢复 3 灵力。'}</small></label>
       <label>作用目标<select value={draft.target} onChange={e=>setDraft({...draft,target:e.target.value as CardBalance['target']})}><option value="single">单个敌人</option><option value="all">全部敌人</option></select><small>只扩展敌方效果，自身增益仍结算一次。</small></label>
       <label>出牌条件<select value={draft.condition} onChange={e=>setDraft({...draft,condition:e.target.value as CardBalance['condition']})}><option value="none">无额外条件</option><option value="belowHalf">生命低于一半</option><option value="attacksOnly">手牌全为攻击牌</option></select></label>
       <label className="admin-checkbox"><span><input type="checkbox" checked={draft.exhaust} onChange={e=>setDraft({...draft,exhaust:e.target.checked})}/>使用后消耗</span><small>本场战斗不再抽到，下场恢复。</small></label>

@@ -44,6 +44,17 @@
 - 身份资料：账号使用 `(kind, uid)` 隔离。Gate Identity 保存于会馆 `users.db.account_profiles.gate_identity_json`；OC 仍在会馆 `characters.json` 每条记录的 `data` 中。导入 OC 是经用户确认的一次字段复制，不保持同步，种族名称为自由文本。账户头像、OC 头像和 Gate 头像彼此独立；API / 资源细节见 `apps/huiguan/README.md` 的“账户、OC 与众生之门形象”。
 - 测试：`npm test`、`npm run check:game`。
 
+## 六系试炼与共创
+
+从「众生牌录 → 打开六系试炼」进入七层独立试玩。御灵是基础，选择本命五行后可另修大系；看房间环境与敌方意图，再决定留灵力、精进旧牌还是换法宝。本局不会占用会馆日程、改动共同旅途或上报排行榜，刷新不续档。
+
+- [共创与数值工作簿（Excel 公开版）](docs/cocreation/众生牌录_共创与数值方案_v4_公开版.xlsx)：239 个牌池条目，另有玩法介绍、六系构筑、五行相生相克矩阵、实装环境和系统数值。蓝色为建议栏，保留基线列供对照；工作簿不会自动写回游戏。
+- [规则、构筑及模拟结果](docs/six-school-roguelike.md)：v1–v4 的实现和验证范围。相克关系与环境加成分开；v4 试炼未实装按敌人元素计算相克伤害。
+- 公开构建与工作簿使用文字占位，不包含团队原画或衍生图；有图内测版须通过组内授权渠道传递。
+- 本地验证：`npm run check:game`、`npm test`、`npm run test:backend`、`npm run balance:six-school -- --runs 100`（从 `apps/cards` 运行）。
+
 ## 卡牌数值管理
+
+六系肉鸽试炼的系别、调研、数值后台与模拟命令见[六系试炼策划](docs/six-school-roguelike.md)。
 
 在本机打开 `#collection` 图鉴后，可编辑费用、效果、目标、出牌条件和使用后消耗；数值配置由本地 Vite API 保存，并与浏览器旅途存档分开。完整操作、效果范围、权限、备份与恢复说明见[卡牌数值后台与功能手册](docs/card-balance-admin.md)。

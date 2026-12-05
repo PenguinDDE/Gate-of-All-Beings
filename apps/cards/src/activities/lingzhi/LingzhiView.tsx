@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ArrowRight, BookOpen, Flame, Gem, Heart, Moon, Orbit, Shield, Sparkles, Sprout, Swords, Undo2 } from 'lucide-react';
 import { Forest } from '../../game/Forest';
 import { Portrait } from '../../game/CardTile';
+import { CardFace, cardElementFromTags } from '../../game/CardArtwork';
 import { Modal } from '../../journal/ExpeditionView';
 import { availableNodes, canPlay, LINGZHI, LINGZHI_CARDS, LINGZHI_CHARACTERS, lingzhiFloors, lingzhiIntentText, OPEN_CHARACTERS } from './engine';
 import { LINGZHI_REWARD, type LingzhiSession } from './adapter';
@@ -17,10 +18,13 @@ const nodeIcons = { start: Sparkles, battle: Swords, elite: Flame, rest: Moon, e
 /** 灵术卡面：与 CardTile 相同的结构与样式类，数据来自灵质修行卡池。 */
 export function LingzhiCardTile({ card, onClick, disabled = false, label, small = false }: { card: string; onClick?: () => void; disabled?: boolean; label?: string; small?: boolean }) {
   const c = LINGZHI_CARDS[card];
-  return <button className={`spirit-card ${small ? 'small' : ''} card-all`} onClick={onClick} disabled={disabled} aria-label={label ?? `${c.name}，${c.desc}`}>
-    <span className="card-top"><b>{c.energy}</b><span>{c.type === 'attack' ? '攻击' : c.type === 'skill' ? '技能' : c.type}{c.tags?.length ? ' · ' + c.tags.join(' ') : ''}</span></span>
-    <div className="card-art"><span>{c.name.slice(0, 1)}</span><i /><i /></div><strong>{c.name}</strong><p>{c.desc}</p>
-    <span className="card-foot">{c.exhaust ? '消耗 · 本场仅用一次' : '灵质修行'}</span>{label && <em>{label}</em>}</button>;
+  const element = cardElementFromTags(c.tags);
+  const kind = [c.type === 'attack' ? '攻击' : c.type === 'skill' ? '技能' : c.type, ...(c.tags ?? [])].join(' · ');
+  return <button type="button" data-element={element} className={`spirit-card ${small ? 'small' : ''} card-all`}
+    onClick={onClick} disabled={disabled} aria-label={`${c.name}，${kind}，费用 ${c.energy}，${c.desc}${label ? `，${label}` : ''}`}>
+    <CardFace glyph={c.name.slice(0, 1)} cost={c.energy} element={element} kind={kind} name={c.name}
+      description={c.desc} source={c.exhaust ? '消耗 · 本场仅用一次' : '灵质修行'} actionLabel={label} />
+  </button>;
 }
 
 export function LingzhiSetup({ busy, onCancel, onStart }: { busy: boolean; onCancel: () => void; onStart: (l: LingzhiLoadout) => void }) {
