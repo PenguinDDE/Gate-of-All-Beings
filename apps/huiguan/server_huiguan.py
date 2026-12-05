@@ -556,7 +556,8 @@ def init_user_db():
                     pass
         # 登录 IP：本次与上一次。馆长/管理员审核需要知道账号从哪登录，留档即可，不做地理库解析。
         for tbl in ("local_users", "users"):
-            for col in ("last_ip", "prev_ip"):
+            # last_login 也补：早期测试库只建了 uid/username/role/created_at，清理 IP 时会用到它。
+            for col in ("last_ip", "prev_ip", "last_login"):
                 try:
                     conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
                 except Exception:
@@ -3366,12 +3367,12 @@ class Handler(BaseStaticHandler):
         kind, uid = ("local", owner.split(":", 1)[1]) if owner.startswith("local:") else ("usso", owner)
         with DB_LOCK:
             conn = db()
-            row = conn.execute("""SELECT 1 FROM fan_characters
-                                  WHERE user_kind=? AND user_uid=? AND code=?
-                                    AND is_public=1 AND review_status='approved' LIMIT 1""",
-                               (kind, uid, code)).fetchone()
+            # 公开投稿是按 code 分享的：同一 code 只要有一个公开条目，展示页就按公开处理。
+            public = conn.execute(
+                "SELECT 1 FROM fan_characters WHERE code=? AND is_public=1 LIMIT 1", (code,)).fetchone()
             conn.close()
-        return bool(row)
+        # 公开投稿（含待审核）沿用人设页原有行为；只有从未公开的登记设定才需要作者或管理员身份。
+        return bool(public)
 
     def _send_character_document(self, record, *, private=False):
         html = get_record_html(record)

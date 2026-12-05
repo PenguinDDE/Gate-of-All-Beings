@@ -212,6 +212,10 @@ class API(unittest.TestCase):
         for client, story in ((self.a, '甲的故事'), (self.b, '乙的故事')):
             body = sheet('shared-public', '同号角色', story); body.update(version=0)
             self.assertEqual(client.call('/api/save-character', body)[0], 200)
+        with app.DB_LOCK:
+            conn = app.db()
+            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local','1','同号角色','shared-public',1,'approved')")
+            conn.commit(); conn.close()
         pages = []
         for _ in range(2):
             with urllib.request.urlopen(self.base + '/api/get-character?code=shared-public') as response:

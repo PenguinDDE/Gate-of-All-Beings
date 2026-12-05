@@ -184,7 +184,7 @@ class MemberAuditTest(unittest.TestCase):
         db = next(Path(self.root.name).rglob("users.db"))
         conn = sqlite3.connect(str(db))
         conn.execute("""INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status)
-                        VALUES ('local','3','AA03','AA03',1,'approved')""")
+                        VALUES ('local','3','AA03','AA03',1,'pending')""")
         conn.commit(); conn.close()
         status, body = self.raw(Client(self.base), path)
         self.assertEqual(status, 200, body)

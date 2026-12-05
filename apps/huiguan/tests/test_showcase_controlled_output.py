@@ -124,6 +124,12 @@ class PublicShowcase(unittest.TestCase):
         body = {'code': 'm7-public', 'version': 0, 'html': html,
                 'data': {'code': 'm7-public', 'name': '展示', 'colorPrimary': '#123456', 'colorAccent': '#abcdef'}}
         self.assertEqual(self.client.call('/api/save-character', body)[0], 200)
+        with app.DB_LOCK:
+            conn = app.db()
+            uid = conn.execute("SELECT uid FROM local_users WHERE username='showcase_owner'").fetchone()[0]
+            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local',?,?,?,1,'pending')",
+                         (uid, 'm7-public', 'm7-public'))
+            conn.commit(); conn.close()
         with urllib.request.urlopen(self.base + '/api/get-character?code=m7-public') as response:
             page = response.read().decode()
             self.assertEqual(response.headers['Content-Security-Policy'], 'sandbox allow-popups')
