@@ -3,6 +3,7 @@
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -22,14 +23,16 @@ sys.path.insert(0, str(__import__("pathlib").Path(sys.argv[1]).parents[1] / "ser
 from storage_paths import initialize_storage; initialize_storage(); import server_huiguan as s
 s.init_user_db()
 conn = s.db()
-for uid, username, role in ((1, "admin_one", "admin"), (2, "elder_one", "elder"), (3, "plain_one", "executor")):
+for uid, username, role, status in ((1, "admin_one", "admin", "active"), (2, "elder_one", "elder", "active"),
+                                    (3, "plain_one", "executor", "active"), (4, "banned_admin", "admin", "banned")):
     conn.execute("INSERT INTO local_users (uid, username, pass_hash, nickname, role, status, created_at, last_login) VALUES (?,?,?,?,?,?,?,?)",
-                 (uid, username, s.hash_password("test-password-123"), username, role, "active", s.now_iso(), s.now_iso()))
+                 (uid, username, s.hash_password("test-password-123"), username, role, status, s.now_iso(), s.now_iso()))
 conn.execute("INSERT INTO users (user_id, nickname, first_login, last_login) VALUES ('7','站长','2026-01-01','2026-01-01')")
 conn.commit(); conn.close()
 with s.character_store().transaction(write=True) as session:
     for ident, code, secret in ((("local","1"),"AA01","admin"), (("local","2"),"AA02","elder"),
-                                (("local","3"),"AA03","plain"), (("usso","7"),"AA07","env-admin")):
+                                (("local","3"),"AA03","plain"), (("usso","7"),"AA07","env-admin"),
+                                (("local","4"),"AA04","banned-admin")):
         session.save({"kind": ident[0], "uid": ident[1]},
                      {"code": code, "data": {"name": code, "coc": {"secret": secret}}})
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), s.Handler).serve_forever()
@@ -115,6 +118,21 @@ class MemberAuditTest(unittest.TestCase):
         # USSO 7 is an admin through ADMIN_USSO_IDS, not through user_flags.
         self.assertEqual(self.read(elder, "usso", "7", "AA07")[0], 403)
 
+    def test_elder_cannot_read_banned_admin_persona(self):
+        # 封禁不能让管理员的人设对长老重新可见。
+        elder = self.login("elder_one")
+        self.assertEqual(self.read(elder, "local", "4", "AA04")[0], 403)
+        admin = self.login("admin_one")
+        status, result = self.read(admin, "local", "4", "AA04")
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["data"]["coc"]["secret"], "banned-admin")
+        status, result = elder.call("/api/member/characters")
+        self.assertNotIn("local:4", [r["owner"] for r in result["characters"]])
+
+    def test_owner_uid_must_be_ascii_digits(self):
+        elder = self.login("elder_one")
+        self.assertEqual(self.read(elder, "local", "%C2%B2", "AA03")[0], 400)
+
     def test_admin_reads_every_persona(self):
         admin = self.login("admin_one")
         for kind, uid, code in (("local", "1", "AA01"), ("local", "2", "AA02"),
@@ -130,7 +148,7 @@ class MemberAuditTest(unittest.TestCase):
         admin = self.login("admin_one")
         status, result = admin.call("/api/member/characters")
         self.assertEqual(status, 200, result)
-        self.assertEqual({r["owner"] for r in result["characters"]}, {"local:1", "local:2", "local:3", "7"})
+        self.assertEqual({r["owner"] for r in result["characters"]}, {"local:1", "local:2", "local:3", "7", "local:4"})
 
     def test_login_ip_is_recorded_and_shown(self):
         plain = self.login("plain_one")
@@ -155,6 +173,28 @@ class MemberAuditTest(unittest.TestCase):
         status, _ = elder.call("/api/member/user/update",
                                {"kind": "local", "uid": "999", "set": {"edit_role": "scribe"}})
         self.assertEqual(status, 404)
+        # 1 == True 在 Python 里成立，非布尔值必须直接拒绝，不能绕过上面的任命守卫。
+        status, _ = elder.call("/api/member/user/update",
+                               {"kind": "local", "uid": "3", "set": {"is_fan_reviewer": 1}})
+        self.assertEqual(status, 400)
+
+    def test_admin_update_of_unknown_usso_is_404(self):
+        admin = self.login("admin_one")
+        status, _ = admin.call("/api/member/user/update",
+                               {"kind": "usso", "uid": "999999", "set": {"role": "executor"}})
+        self.assertEqual(status, 404)
+
+    def test_prev_ip_is_the_previous_login_ip(self):
+        plain = self.login("plain_one")
+        db = next(Path(self.root.name).rglob("users.db"))
+        conn = sqlite3.connect(str(db))
+        conn.execute("UPDATE local_users SET last_ip='10.0.0.1', prev_ip='10.0.0.2' WHERE username='plain_one'")
+        conn.commit(); conn.close()
+        plain.call("/api/auth", {"username": "plain_one", "password": PASSWORD})
+        admin = self.login("admin_one")
+        status, result = admin.call("/api/member/users")
+        me = next(u for u in result["users"] if u["name"] == "plain_one")
+        self.assertEqual((me["last_ip"], me["prev_ip"]), ("127.0.0.1", "10.0.0.1"))
 
 
 if __name__ == "__main__":

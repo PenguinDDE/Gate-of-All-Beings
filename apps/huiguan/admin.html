@@ -256,15 +256,6 @@ async function adminPost(url, payload) {
   }
 }
 
-async function setStatus(kind, uid, status) {
-  const verb = status === 'banned' ? '封禁' : '解封';
-  if (!confirm(`确定要${verb}该用户吗？`)) return;
-  if (await adminPost('/api/admin/user/update', { kind, uid, set: { status } })) loadUsers();
-}
-async function setRole(kind, uid, role) {
-  if (await adminPost('/api/admin/user/update', { kind, uid, set: { role } })) { loadUsers(); }
-}
-
 async function loadRequests() {
   const box = document.getElementById('reqBox');
   if (!box) return;
