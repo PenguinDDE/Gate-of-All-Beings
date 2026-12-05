@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit",
     "test": "node --import tsx --test src/game/core/*.test.ts src/gate/*.test.ts src/onboarding/*.test.ts src/world/*.test.ts src/activities/*/*.test.ts",
     "test:backend": "node --import tsx --test server/*.test.ts",
+    "balance:six-school": "node --import tsx scripts/simulate-six-school.ts",
     "check:game": "tsc --project tsconfig.game.json --noEmit",
     "build:modules": "node scripts/build-modules.mjs",
     "predev": "npm run build:modules"

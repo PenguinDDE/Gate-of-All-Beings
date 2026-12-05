@@ -1518,12 +1518,12 @@
    "name": "傀儡术",
    "owner": "all",
    "type": "攻击",
-   "glyph": "心",
+   "glyph": "造",
    "target": "single",
-   "school": "xinling",
+   "school": "zaowu",
    "source": "重生之门",
    "cost": 1,
-   "text": "以丝线牵制敌人，造成 5 点伤害并施加 2 层虚弱。（心灵系·傀儡）",
+   "text": "以丝线牵制敌人，造成 5 点伤害并施加 2 层虚弱。（造物系·傀儡）",
    "effect": {
     "damage": 5,
     "weak": 2
@@ -1531,7 +1531,7 @@
    "upgrade": {
     "name": "傀儡术+",
     "cost": 1,
-    "text": "以丝线牵制敌人，造成 7 点伤害并施加 3 层虚弱。（心灵系·傀儡）",
+    "text": "以丝线牵制敌人，造成 7 点伤害并施加 3 层虚弱。（造物系·傀儡）",
     "effect": {
      "damage": 7,
      "weak": 3

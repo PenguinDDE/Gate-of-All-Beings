@@ -1,0 +1,24 @@
+.trial-setup { max-width: 950px; margin-inline: auto; padding: 20px 0; }
+.trial-setup > h1 { margin-block: .25em; }
+.trial-setup fieldset { min-width: 0; border: 0; margin: 20px 0; padding: 0; }
+.trial-setup legend { margin-block-end: 8px; font-weight: 700; }
+.trial-schools { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 10px; }
+.trial-schools label { display: grid; grid-template-columns: auto 1fr; gap: 4px 9px; align-items: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.trial-schools label.is-selected { border-color: var(--jade); background: #e8eddd; }
+.trial-schools label span { grid-column: 2; line-height: 1.65; }
+.trial-elements { display: flex; flex-wrap: wrap; gap: 8px; }
+.trial-elements label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.trial-secondary select { max-width: 100%; padding: 6px; }
+.trial-setup .offer-cards { justify-content: flex-start; margin: 8px 0; }
+.trial-error { position: sticky; bottom: 6px; padding: 8px; color: #722c23; background: #fff4dd; }
+
+.trial-stat { width: 6ch; max-width: 100%; }
+
+.trial-field { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin:12px 0; background:var(--panel); }
+.trial-field div { display:grid; gap:1px; flex:1 1 240px; }
+.trial-field span, .map-node small { font-size:.82rem; line-height:1.45; }
+.map-node small { position:absolute; left:50%; top:69px; transform:translateX(-50%); display:flex; align-items:center; gap:3px; white-space:nowrap; color:var(--ink); background:var(--panel); padding:0 3px; border-radius:3px; font-size:.7rem; }
+.map-node small img { width:12px; height:12px; }
+.trial-gear-offer { margin:8px auto 16px; }
+
+.map-node.boss small { top:76px; }
