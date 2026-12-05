@@ -71,6 +71,7 @@ select.ctl{font-family:inherit;font-size:12px;padding:3px 6px;border:1px solid v
     <select id="fReview" onchange="state.fReview=this.value;render()"><option value="">审核·全部</option><option value="yes">是审核员</option><option value="no">非审核员</option></select>
     <select id="fStatus" onchange="state.fStatus=this.value;render()"><option value="">状态·全部</option><option value="active">正常</option><option value="banned">已封禁</option></select>
     <select id="sortBy" onchange="state.sortBy=this.value;render()"><option value="login">按最近登录</option><option value="sheets">按人设表数量</option><option value="name">按昵称</option></select>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="fUnsent" onchange="state.unsent=this.checked;render()"> 只看未送审</label>
     <span class="stat" id="stat"></span>
   </div>
   <div id="content"><div class="state-box">加载中…</div></div>
@@ -85,7 +86,7 @@ select.ctl{font-family:inherit;font-size:12px;padding:3px 6px;border:1px solid v
 <script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script>
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-let myScope='', state={q:'',fRole:'',fEdit:'',fReview:'',fStatus:'',sortBy:'login'};
+let myScope='', state={q:'',fRole:'',fEdit:'',fReview:'',fStatus:'',sortBy:'login',unsent:false};
 let users=[], charMap={}, expanded=new Set(), loadedChars=false;
 const roleName={executor:'执行者',elder:'长老',admin:'管理员'};
 async function init(){
@@ -115,6 +116,7 @@ async function loadUsers(){
   render();
 }
 function sheetCount(u){ const key=u.kind==='local'?'local:'+u.uid:String(u.uid); return (charMap[key]||[]).length; }
+function unsentCount(u){ const key=u.kind==='local'?'local:'+u.uid:String(u.uid); return (charMap[key]||[]).filter(c=>!c.submitted).length; }
 function filtered(){
   let list=users.slice();
   if(state.q){const q=state.q.toLowerCase(); list=list.filter(u=>(u.nickname||u.name||'').toLowerCase().includes(q));}
@@ -122,6 +124,7 @@ function filtered(){
   if(state.fEdit) list=list.filter(u=>(u.edit_role==='scribe')===(state.fEdit==='scribe'));
   if(state.fReview) list=list.filter(u=>!!u.is_fan_reviewer===(state.fReview==='yes'));
   if(state.fStatus) list=list.filter(u=>u.status===state.fStatus);
+  if(state.unsent) list=list.filter(u=>unsentCount(u)>0);
   if(state.sortBy==='sheets') list.sort((a,b)=>sheetCount(b)-sheetCount(a));
   else if(state.sortBy==='name') list.sort((a,b)=>(a.nickname||a.name||'').localeCompare(b.nickname||b.name||'','zh'));
   else list.sort((a,b)=>(b.last_login||'').localeCompare(a.last_login||''));
@@ -132,7 +135,10 @@ function render(){
   const list=filtered();
   const locals=users.filter(u=>u.kind==='local').length;
   const withChars=users.filter(u=>sheetCount(u)>0).length;
-  document.getElementById('stat').textContent=`共 ${users.length} 位用户（站内 ${locals} · USSO ${users.length-locals}）· 有设表 ${withChars} · 显示 ${list.length}`;
+  const unsent=Object.values(charMap).reduce((n,s)=>n+s.filter(c=>!c.submitted).length,0);
+  document.getElementById('stat').textContent=`共 ${users.length} 位用户（站内 ${locals} · USSO ${users.length-locals}）· 有设表 ${withChars} · 未送审 ${unsent} · 显示 ${list.length}`;
+  // 只看未送审时自动展开，省得逐个点开找那张表。
+  if(state.unsent) list.forEach(u=>{const key=u.kind==='local'?'local:'+u.uid:String(u.uid); if(unsentCount(u)) expanded.add(key);});
   if(!list.length){box.innerHTML='<div class="state-box">没有匹配的成员。</div>';return;}
   const sheetTh=myScope?'<th>人设表</th>':'';
   box.innerHTML='<table><thead><tr><th>来源</th><th>昵称</th><th>角色</th><th>编辑</th><th>同人审核</th><th>状态</th><th>最近登录</th><th>登录 IP</th>'+sheetTh+'<th>身份</th><th>操作</th></tr></thead><tbody>'+'</tbody></table>';
@@ -160,7 +166,7 @@ function render(){
       const schemes=u.schemes||[], posters=u.posters||[];
       const schemeHtml=schemes.length?schemes.map(c=>`<span class="scheme-chip"><span class="scheme-dot" style="background:${escAttr(c.primary_color)}"></span><span class="scheme-dot" style="background:${escAttr(c.accent_color)}"></span>${esc(c.primary_name||'主色')}×${esc(c.accent_name||'辅色')} <span class="dim">${esc((c.name||'').slice(0,10))}</span> <span class="dim">${esc((c.created_at||'').slice(0,10))}</span></span>`).join(''):'<span class="dim">暂无自定义配色</span>';
       const posterHtml=posters.length?posters.map(p=>`<span class="poster-chip">${p.img_ref?`<img loading="lazy" decoding="async" src="${escAttr(p.img_ref)}" alt="">`:''}<span class="p-info"><span class="p-title">${esc(p.title)}</span><span class="p-sub">${p.char_name?'关联：'+esc(p.char_name):'未关联人设'} · ${p.is_public?'已共享画廊':'私有'} · ${esc((p.updated_at||'').slice(0,10))}</span></span><button class="del-sheet" data-id="${escAttr(p.id)}" data-title="${escAttr(p.title)}" data-member-action="delete-poster" title="删除该海报">✕</button></span>`).join(''):'<span class="dim">暂无配色海报</span>';
-      const sheetRow=(isOpen&&myScope)?`<tr class="sheet-row"><td colspan="11">${sheets.length?sheets.map(s=>`<span class="sheet-chip">${s.has_show?'':'<span class="tag">未公开</span> '}◈ <a href="/show.html?code=${encodeURIComponent(s.code)}" target="_blank" style="color:inherit;text-decoration:none">${esc(s.name)}</a>${myScope==='all'?`<button class="del-sheet" data-key="${escAttr(key)}" data-code="${escAttr(s.code)}" data-name="${escAttr(s.name)}" data-version="${escAttr(s.version)}" data-member-action="delete-sheet" title="删除该设表">✕</button>`:''}<button class="del-sheet" data-key="${escAttr(key)}" data-code="${escAttr(s.code)}" data-name="${escAttr(s.name)}" data-member-action="audit-sheet" title="查看完整人设（含未公开细表）">审</button></span>`).join(''):'<span class="dim">暂无人设表</span>'}<div class="mgr-block"><div class="mgr-title">自定义配色（与 /haibao 互通）</div>${schemeHtml}</div><div class="mgr-block"><div class="mgr-title">配色海报（${posters.length}）</div>${posterHtml}</div></td></tr>`:'';
+      const sheetRow=(isOpen&&myScope)?`<tr class="sheet-row"><td colspan="11">${sheets.length?sheets.map(s=>`<span class="sheet-chip">${s.has_show?'':'<span class="tag">未公开</span> '}${s.submitted?'':'<span class="tag">仅登记</span> '}◈ <a href="/show.html?code=${encodeURIComponent(s.code)}" target="_blank" style="color:inherit;text-decoration:none">${esc(s.name)}</a>${myScope==='all'?`<button class="del-sheet" data-key="${escAttr(key)}" data-code="${escAttr(s.code)}" data-name="${escAttr(s.name)}" data-version="${escAttr(s.version)}" data-member-action="delete-sheet" title="删除该设表">✕</button>`:''}<button class="del-sheet" data-key="${escAttr(key)}" data-code="${escAttr(s.code)}" data-name="${escAttr(s.name)}" data-member-action="audit-sheet" title="查看完整人设（含未公开细表）">审</button></span>`).join(''):'<span class="dim">暂无人设表</span>'}<div class="mgr-block"><div class="mgr-title">自定义配色（与 /haibao 互通）</div>${schemeHtml}</div><div class="mgr-block"><div class="mgr-title">配色海报（${posters.length}）</div>${posterHtml}</div></td></tr>`:'';
       return `<tr><td class="dim">${u.kind==='local'?'站内':'USSO'}</td><td>${esc(u.nickname||u.name)}</td><td>${roleSel}</td><td>${scribeSel}</td><td>${reviewSel}</td><td>${u.status==='banned'?'<span class="tag banned">已封禁</span>':'<span class="dim">正常</span>'}</td><td class="dim">${esc((u.last_login||'').replace('T',' ').substring(0,16))}</td><td class="dim">${esc(u.last_ip||'—')}<br><span title="上一次登录">${esc(u.prev_ip||'—')}</span></td>${sheetTd}<td><span class="tag ${u.role==='admin'?'admin':u.role==='elder'?'elder':''}">${roleName[u.role]||'执行者'}</span> ${u.edit_role==='scribe'?'<span class="tag scribe">编辑</span>':''} ${u.is_fan_reviewer?'<span class="tag scribe">审核</span>':''}</td><td>${statusBtn} ${resetBtn}</td></tr>${sheetRow}`;
     };
   let __i=0;

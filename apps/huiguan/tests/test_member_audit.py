@@ -150,6 +150,19 @@ class MemberAuditTest(unittest.TestCase):
         self.assertEqual(status, 200, result)
         self.assertEqual({r["owner"] for r in result["characters"]}, {"local:1", "local:2", "local:3", "7", "local:4"})
 
+    def test_unsubmitted_personas_are_listed_and_auditable(self):
+        admin = self.login("admin_one")
+        status, result = admin.call("/api/member/characters")
+        rows = {r["code"]: r for r in result["characters"]}
+        self.assertFalse(rows["AA03"]["submitted"])  # 只登记、没送审
+        self.assertEqual(self.read(admin, "local", "3", "AA03")[0], 200)
+        db = next(Path(self.root.name).rglob("users.db"))
+        conn = sqlite3.connect(str(db))
+        conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code) VALUES ('local','3','AA03','AA03')")
+        conn.commit(); conn.close()
+        status, result = admin.call("/api/member/characters")
+        self.assertTrue({r["code"]: r for r in result["characters"]}["AA03"]["submitted"])
+
     def test_login_ip_is_recorded_and_shown(self):
         plain = self.login("plain_one")
         plain.call("/api/auth", {"username": "plain_one", "password": PASSWORD})

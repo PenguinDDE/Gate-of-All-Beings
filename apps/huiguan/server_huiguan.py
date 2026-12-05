@@ -5626,14 +5626,23 @@ class Handler(BaseStaticHandler):
         if not scope:
             self._json(403, {"error": "需要长老或管理员权限"}); return
         rows = get_admin_characters()
-        if scope == "lower":
-            with DB_LOCK:
-                conn = db()
+        # 送审 = 在同人画廊留下过 fan_characters 记录；没送审的只登记过，也要能被审核。
+        with DB_LOCK:
+            conn = db()
+            submitted = {(r["user_kind"], str(r["user_uid"]), r["code"])
+                         for r in conn.execute("SELECT user_kind, user_uid, code FROM fan_characters WHERE code!=''")}
+            blocked = set()
+            if scope == "lower":
                 blocked = {"local:" + str(r["uid"]) for r in conn.execute(
                     "SELECT uid FROM local_users WHERE role IN ('admin','elder')")}
                 blocked |= {str(r["uid"]) for r in conn.execute(
                     "SELECT uid FROM user_flags WHERE kind='usso' AND role IN ('admin','elder')")}
-                conn.close()
+            conn.close()
+        for row in rows:
+            owner = row["owner"]
+            kind, uid = ("local", owner.split(":", 1)[1]) if owner.startswith("local:") else ("usso", owner)
+            row["submitted"] = (kind, uid, row["code"]) in submitted
+        if scope == "lower":
             blocked |= ADMIN_USSO_IDS
             rows = [r for r in rows if r["owner"] not in blocked]
         self._json(200, {"scope": scope, "characters": rows})
