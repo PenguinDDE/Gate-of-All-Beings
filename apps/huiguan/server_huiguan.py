@@ -3327,13 +3327,19 @@ class Handler(BaseStaticHandler):
             if record is None or not self._send_character_document(record, private=True):
                 self._json(404, {"error": "oc_not_found"})
             return
-        # Public links predate owner-scoped codes and keep their existing lookup order.
-        for record in character_store().public_records(code):
-            if record.get("code") == code and self._send_character_document(record):
+        # Public links predate owner-scoped codes and keep their existing lookup order,
+        # but a sheet nobody approved is no longer readable by anyone holding the link.
+        ident = self._require_ident_optional()
+        for owner, record in character_store().public_records_with_owner(code):
+            if record.get("code") != code:
+                continue
+            if not self._show_page_visible(owner, code, ident):
+                continue
+            if self._send_character_document(record):
                 return
         conn = db()
         try:
-            published = published_document(conn, code, self._require_ident_optional())
+            published = published_document(conn, code, ident)
         finally:
             conn.close()
         if published:
@@ -3345,6 +3351,22 @@ class Handler(BaseStaticHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _show_page_visible(self, owner, code, ident):
+        """展示页只有作者本人、长老/管理员或审核通过的同人条目能打开。"""
+        if ident and owner == oc_store.owner_key({"kind": ident["kind"], "uid": ident["uid"]}):
+            return True
+        if ident and (ident.get("is_admin") or ident.get("role") == "elder"):
+            return True
+        kind, uid = ("local", owner.split(":", 1)[1]) if owner.startswith("local:") else ("usso", owner)
+        with DB_LOCK:
+            conn = db()
+            row = conn.execute("""SELECT 1 FROM fan_characters
+                                  WHERE user_kind=? AND user_uid=? AND code=?
+                                    AND is_public=1 AND review_status='approved' LIMIT 1""",
+                               (kind, uid, code)).fetchone()
+            conn.close()
+        return bool(row)
 
     def _send_character_document(self, record, *, private=False):
         html = get_record_html(record)

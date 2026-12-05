@@ -263,6 +263,22 @@ class Store:
             return [record for records in session.data.values() for record in records
                     if record.get("code") == code and (record.get("html") or record.get("html_ref"))]
 
+    def public_records_with_owner(self, code):
+        """public_records() plus the owner key, so callers can decide who may read it."""
+        with self.transaction() as session:
+            if self.backend == "sqlite":
+                rows = session.conn.execute("""SELECT r.* FROM oc_records r JOIN oc_owners o
+                    ON o.owner_kind=r.owner_kind AND o.owner_uid=r.owner_uid
+                    WHERE r.code=? ORDER BY o.position, o.owner_kind, o.owner_uid, r.position, r.id""", (code,))
+                found = []
+                for row in rows:
+                    record = session.record(row)
+                    if record.get("html") or record.get("html_ref"):
+                        found.append((owner_key({"kind": row["owner_kind"], "uid": row["owner_uid"]}), record))
+                return found
+            return [(key, record) for key, records in session.data.items() for record in records
+                    if record.get("code") == code and (record.get("html") or record.get("html_ref"))]
+
     def admin_rows(self):
         with self.transaction() as session:
             if self.backend == "sqlite":

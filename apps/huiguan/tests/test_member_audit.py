@@ -32,9 +32,11 @@ conn.commit(); conn.close()
 with s.character_store().transaction(write=True) as session:
     for ident, code, secret in ((("local","1"),"AA01","admin"), (("local","2"),"AA02","elder"),
                                 (("local","3"),"AA03","plain"), (("usso","7"),"AA07","env-admin"),
-                                (("local","4"),"AA04","banned-admin")):
+                                (("local","4"),"AA04","banned-admin"),
+                                (("local","3"),"AA05","never-submitted")):
         session.save({"kind": ident[0], "uid": ident[1]},
-                     {"code": code, "data": {"name": code, "coc": {"secret": secret}}})
+                     {"code": code, "data": {"name": code, "coc": {"secret": secret}},
+                      **({"html": "<div>SECRET-SHOWCASE</div>"} if code == "AA03" else {})})
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), s.Handler).serve_forever()
 '''
 
@@ -95,6 +97,16 @@ class MemberAuditTest(unittest.TestCase):
         cls.proc.wait(10)
         cls.root.cleanup()
 
+    def raw(self, client, path):
+        headers = {"Cookie": "session=" + client.session} if client.session else {}
+        request = urllib.request.Request(self.base + path, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status, response.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, error.read().decode("utf-8", "replace")
+
     def login(self, username):
         client = Client(self.base)
         status, result = client.call("/api/auth", {"username": username, "password": PASSWORD})
@@ -144,7 +156,7 @@ class MemberAuditTest(unittest.TestCase):
         elder = self.login("elder_one")
         status, result = elder.call("/api/member/characters")
         self.assertEqual(status, 200, result)
-        self.assertEqual([r["owner"] for r in result["characters"]], ["local:3"])
+        self.assertEqual({r["owner"] for r in result["characters"]}, {"local:3"})
         admin = self.login("admin_one")
         status, result = admin.call("/api/member/characters")
         self.assertEqual(status, 200, result)
@@ -154,14 +166,31 @@ class MemberAuditTest(unittest.TestCase):
         admin = self.login("admin_one")
         status, result = admin.call("/api/member/characters")
         rows = {r["code"]: r for r in result["characters"]}
-        self.assertFalse(rows["AA03"]["submitted"])  # 只登记、没送审
-        self.assertEqual(self.read(admin, "local", "3", "AA03")[0], 200)
+        self.assertFalse(rows["AA05"]["submitted"])  # 只登记、没送审
+        self.assertEqual(self.read(admin, "local", "3", "AA05")[0], 200)
         db = next(Path(self.root.name).rglob("users.db"))
         conn = sqlite3.connect(str(db))
-        conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code) VALUES ('local','3','AA03','AA03')")
+        conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code) VALUES ('local','3','AA05','AA05')")
         conn.commit(); conn.close()
         status, result = admin.call("/api/member/characters")
-        self.assertTrue({r["code"]: r for r in result["characters"]}["AA03"]["submitted"])
+        self.assertTrue({r["code"]: r for r in result["characters"]}["AA05"]["submitted"])
+
+    def test_unapproved_show_page_is_not_public(self):
+        path = "/api/get-character?code=AA03"
+        status, body = self.raw(Client(self.base), path)
+        self.assertEqual(status, 404, body)
+        owner = self.login("plain_one")
+        status, body = self.raw(owner, path)
+        self.assertEqual(status, 200, body)
+        self.assertIn("SECRET-SHOWCASE", body)
+        self.assertEqual(self.raw(self.login("admin_one"), path)[0], 200)
+        db = next(Path(self.root.name).rglob("users.db"))
+        conn = sqlite3.connect(str(db))
+        conn.execute("""INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status)
+                        VALUES ('local','3','AA03','AA03',1,'approved')""")
+        conn.commit(); conn.close()
+        status, body = self.raw(Client(self.base), path)
+        self.assertEqual(status, 200, body)
 
     def test_login_ip_is_recorded_and_shown(self):
         plain = self.login("plain_one")
