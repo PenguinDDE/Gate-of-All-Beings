@@ -59,7 +59,7 @@ export async function login(username, password, turnstile = '') {
 }
 
 /** 检查当前会话（cookie 是否仍有效），有效则同步用户信息 */
-export async function restoreSession() {
+export async function restoreSession({allowCached = true} = {}) {
   const cached = currentUser();
   try {
     const data = await api('/api/user');
@@ -81,7 +81,9 @@ export async function restoreSession() {
   } catch {
     /* 网络失败时退回本地缓存 */
   }
-  return cached;
+  if (allowCached) return cached;
+  persistUser(null);
+  return null;
 }
 
 /** 退出登录 */

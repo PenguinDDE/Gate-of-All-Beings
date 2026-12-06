@@ -6,15 +6,15 @@ const REUSE_MS = 10000;
 let sharedAt = 0;
 
 function requestSsoUser() {
-  return fetch('/api/sso-user', { credentials: 'same-origin' })
+  return fetch('/api/sso-user', { credentials: 'same-origin', signal: AbortSignal.timeout(5000) })
     .then((r) => (r.ok ? r.json() : null))
     .catch(() => null);
 }
 
 // 复用页面里已发出或刚完成的请求；fresh 时（例如窗口重新获得焦点）重新请求并替换共享结果。
-export function loadSsoUser({ fresh = false } = {}) {
+export function loadSsoUser({ fresh = false, force = false } = {}) {
   if (typeof window === 'undefined') return requestSsoUser();
-  if (!window[SHARED_KEY] || (fresh && Date.now() - sharedAt > REUSE_MS)) {
+  if (force || !window[SHARED_KEY] || (fresh && Date.now() - sharedAt > REUSE_MS)) {
     window[SHARED_KEY] = requestSsoUser();
     sharedAt = Date.now();
   } else if (!sharedAt) {
@@ -31,7 +31,7 @@ let cached = null;
 export function getSession() {
   return cached;
 }
-export async function refreshSession() {
-  cached = await fetchSession({ fresh: cached !== null });
+export async function refreshSession({force = false} = {}) {
+  cached = await fetchSession({ fresh: cached !== null, force });
   return cached;
 }

@@ -130,7 +130,7 @@ async function changeAccount(change) {
     await slot?.pendingCloud;
     if (engine.disposed) return;
     const user = await change();
-    await enterSlot(user);
+    if (user !== undefined) await enterSlot(user);
   } finally {
     switchingAccount = false;
     if (!engine.disposed) loop.start();
@@ -151,10 +151,42 @@ const ready = (async () => {
 
 // 暴露调试句柄（控制台可用）
 const disposeBridge=mountHubBridge({getState:()=>state,dispatch,isReady:()=>bootReady});
-const onPageHide = e => { if (!e.persisted) dispose(); };
-function dispose() { if(engine.disposed)return;window.removeEventListener("pagehide", onPageHide);if(window.__lingjing?.engine===engine)delete window.__lingjing;loop.stop();if(bootReady&&!switchingAccount&&slot?.writable)saveGame(state, slot);disposeBridge();ui.dispose();engine.dispose(); }
+function checkpointLocally() {
+  if (bootReady && !switchingAccount && slot?.writable) saveGame(state, slot, {localOnly: true});
+}
+const onPageHide = event => {
+  if (!event.persisted) {
+    dispose();
+    return;
+  }
+  checkpointLocally();
+  loop.stop();
+};
+const onPageShow = async event => {
+  if (!event.persisted || !bootReady || switchingAccount || engine.disposed) return;
+  const app = document.getElementById('app');
+  app.inert = true;
+  await changeAccount(async () => {
+    const user = await restoreSession({allowCached: false});
+    if (!sameOwner(slot?.user, user)) return user;
+    return undefined;
+  });
+  if (!engine.disposed) app.inert = false;
+};
+function dispose() {
+  if (engine.disposed) return;
+  window.removeEventListener('pagehide', onPageHide);
+  window.removeEventListener('pageshow', onPageShow);
+  if (window.__lingjing?.engine === engine) delete window.__lingjing;
+  loop.stop();
+  checkpointLocally();
+  disposeBridge();
+  ui.dispose();
+  engine.dispose();
+}
 // 供统一壳无 iframe 挂载时卸载
 window.__iridescentlyDispose = dispose;
 window.addEventListener('pagehide', onPageHide);
+window.addEventListener('pageshow', onPageShow);
 if (import.meta.hot) import.meta.hot.dispose(dispose);
 window.__lingjing = { state: () => state, dispatch, loop, events, engine, ui, ready, dispose };
