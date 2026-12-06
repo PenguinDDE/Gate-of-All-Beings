@@ -278,7 +278,9 @@ jobs:
         if: steps.scope.outputs.lab == 'true'
         env:
           GODOT: ${{ runner.temp }}/Godot_v4.7.2-stable_linux.x86_64
-        run: python tools/checks/lab-godot-client.py
+        run: |
+          python tools/domains/generate-domain-config.py --check
+          python tools/checks/lab-godot-client.py
       - name: LAB gateway server tests
         if: steps.scope.outputs.lab == 'true'
         # LAB pins its own server stack (pillow 11, fastapi, websockets), so it gets a separate venv

@@ -3,6 +3,9 @@ $ErrorActionPreference = 'Stop'
 # SharedArrayBuffer, so no COOP/COEP requirement; works through the plain Cloudflare Tunnel).
 $Lab = Split-Path -Parent $PSScriptRoot
 $Client = Join-Path $Lab 'client'
+$Generator = Join-Path $Lab '../../tools/domains/generate-domain-config.py'
+python -B -X utf8 $Generator
+if ($LASTEXITCODE -ne 0) { throw "Site domain generation failed (exit $LASTEXITCODE)" }
 $Out = Join-Path $Lab 'build\web'
 $Godot = if ($env:LAB_GODOT) { $env:LAB_GODOT } else { Join-Path (Split-Path -Parent $Lab) 'Godot\Godot_v4.7.2-stable_win64.exe' }
 if (!(Test-Path $Godot)) { throw "Godot 4.7.2 not found at $Godot (set LAB_GODOT)" }

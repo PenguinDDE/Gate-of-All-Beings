@@ -28,6 +28,9 @@ $ErrorActionPreference = 'Stop'
 
 $Lab = Split-Path -Parent $PSScriptRoot
 $Client = Join-Path $Lab 'client'
+$Generator = Join-Path $Lab '../../tools/domains/generate-domain-config.py'
+python -B -X utf8 $Generator
+if ($LASTEXITCODE -ne 0) { throw "Site domain generation failed (exit $LASTEXITCODE)" }
 $Preset = Join-Path $Client 'export_presets.cfg'
 $Backup = "$Preset.build-backup"
 

@@ -44,6 +44,10 @@
 
 `scripts\lab.ps1 build`（即 `scripts/build-web.ps1`）：调用 Godot 4.7.2 无头导出 Web 版（单线程，Compatibility 渲染器），复制 `lab-bridge.js`，预压缩成 br 和 gz，写入带文件哈希的 `build-info.json`。网关启动时读取客户端版本号，所以重新构建后要重启一次网关。
 
+Web 和 Android 构建先读取 `packages/site-domains/domains.json`，生成 Godot 使用的域名配置。修改域名表时运行 `python tools/domains/generate-domain-config.py`，将生成文件一同提交。CI 检查生成结果与域名表一致。
+
+Web 连接当前页面的同源网关。原生开发可在 Godot 用户参数中显式指定 `-- --lab-url=ws://127.0.0.1:18300/ws`，用临时网关的测试码进场。显式使用本机网关时，客户端不会恢复生产账号的常驻登录。
+
 ## 测试
 
 - 服务端集成测试：`server\.venv\Scripts\python.exe -m pytest -q server\tests`。会起一个真实网关进程，使用临时目录，不碰线上 LAB 数据。

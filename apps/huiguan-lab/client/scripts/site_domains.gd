@@ -2,3 +2,6 @@
 const LAB_DIRECT_HOST := "pc-lab.iridescently.cn"
 const LAB_DIRECT_ORIGIN := "https://" + LAB_DIRECT_HOST
 const LAB_DIRECT_WS := "wss://" + LAB_DIRECT_HOST + "/ws"
+const LAB_LOCAL_WS := "ws://127.0.0.1:18300/ws"
+const HALL_APPROVAL_ORIGINS := ["https://huiguan.iridescently.xyz", "https://huiguan.iridescently.cn"]
+const GAME_ORIGINS := {"main": "https://iridescently.cn", "zszm": "https://zszm.iridescently.cn"}

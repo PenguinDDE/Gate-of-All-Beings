@@ -4,6 +4,7 @@ extends Control
 signal shoot_requested
 signal closed
 
+const SiteDomains = preload("res://scripts/site_domains.gd")
 const DATA := "res://data/web_games.json"
 const ROUTES := "res://data/web_game_routes.json"
 const PAPER := Color("f9ecd3")
@@ -109,14 +110,13 @@ func _button(text: String, action: Callable) -> Button:
 static func website_url(route: Variant) -> String:
 	if not route is Dictionary:
 		return ""
-	var host := str(route.get("host", ""))
+	var origin := str(SiteDomains.GAME_ORIGINS.get(str(route.get("service", "")), ""))
 	var path := str(route.get("path", ""))
-	var host_pattern := RegEx.create_from_string("^[a-z0-9.-]+$")
-	if host.is_empty() or not host_pattern.search(host) or not path.begins_with("/") or path.begins_with("//"):
+	if origin.is_empty() or not path.begins_with("/") or path.begins_with("//"):
 		return ""
 	if path.contains("?") or path.contains("\\") or path.contains("\n") or path.contains("\r"):
 		return ""
-	return "https://" + host + path
+	return origin + path
 
 
 func _open_web(url: String) -> void:
