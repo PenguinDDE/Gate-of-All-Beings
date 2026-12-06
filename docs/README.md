@@ -22,8 +22,20 @@
 - [assets](assets.md)
 - [asset-registry](asset-registry.md)
 
-## 开发、测试与操作手册
+### 安全规则
 
+- [security/access-control-matrix](security/access-control-matrix.md)
+- [security/attack-surface](security/attack-surface.md)
+- [security/content-exposure-map](security/content-exposure-map.md)
+- [security/csp-migration-plan](security/csp-migration-plan.md)
+- [security/incident-response](security/incident-response.md)
+- [security/listener-baseline](security/listener-baseline.md)
+- [security/logging-baseline](security/logging-baseline.md)
+- [security/scraping-baseline](security/scraping-baseline.md)
+- [security/security-baseline](security/security-baseline.md)
+- [security/security-question-migration](security/security-question-migration.md)
+
+## 开发、测试与操作手册
 
 ### development
 
@@ -69,6 +81,11 @@
 - [production/writing](production/writing.md)
 - [卡牌数值后台与功能手册](../apps/cards/docs/card-balance-admin.md)：图鉴卡牌数值编辑、权限、API、备份和恢复。
 
+### 西木会馆
+
+- [管理员审核与登录 IP 留存](../apps/huiguan/README.md#会馆登录-ip-留存)
+- [人设保存格式与旧记录兼容](../apps/huiguan/账号系统说明.md)
+
 ## 设计与创作参考
 
 图像证据见[设计参考](design-reference/)、[设计系统审计素材](design-system-v2-audit-assets/)、[首页验收素材](homepage-acceptance-assets/)和[界面历史](ui-history/)。大图的原路径和取用方式见[文档资产归档](archive/docs-assets-20261206.md)。
@@ -98,13 +115,27 @@
 
 - [项目鸣谢/感谢各位](项目鸣谢/感谢各位.md)
 
+### 设计审计与方案
+
+- [design-system-v2-audit-and-architecture-proposal](design-system-v2-audit-and-architecture-proposal.md)
+
 ## 历史记录与阶段性验收
 
 这些报告、截图和交接保留写作当时的状态。核对版本、部署和服务状态时，以实际代码、运行状态和现行手册为准。
 
+### 跨模块报告与交接
+
 - [SESSION_HANDOFF](SESSION_HANDOFF.md)
 - [access-and-bandwidth-20261019](access-and-bandwidth-20261019.md)
 - [account-character-save-boundaries-20261020](account-character-save-boundaries-20261020.md)
+- [domain-readiness](domain-readiness.md)
+- [multiplayer-readiness-20261020](multiplayer-readiness-20261020.md)
+- [release-architecture-v2](release-architecture-v2.md)
+- [zszm-flow-integration](zszm-flow-integration.md)
+- [zszm-identity-and-save-map](zszm-identity-and-save-map.md)
+- [zszm-journal-loop-check](zszm-journal-loop-check.md)
+- [zszm-loading-audit](zszm-loading-audit.md)
+- [zszm-startup-performance-spec](zszm-startup-performance-spec.md)
 
 ### ai-handoff
 
@@ -139,17 +170,9 @@
 - [changelog/hk-drift-20261108-release-parity](changelog/hk-drift-20261108-release-parity.md)
 - [changelog/hk-drift-20261113](changelog/hk-drift-20261113.md)
 
-### 跨模块报告与交接
-
-- [design-system-v2-audit-and-architecture-proposal](design-system-v2-audit-and-architecture-proposal.md)
-
 ### design
 
 - [design/2026-11-25-redesign/PROGRESS](design/2026-11-25-redesign/PROGRESS.md)
-
-### 跨模块报告与交接
-
-- [domain-readiness](domain-readiness.md)
 
 ### maintenance
 
@@ -158,17 +181,9 @@
 - [maintenance/repository-cleanup-2026-10-10](maintenance/repository-cleanup-2026-10-10.md)
 - [maintenance/system-audit-and-release-2026-10-14](maintenance/system-audit-and-release-2026-10-14.md)
 
-### 跨模块报告与交接
-
-- [multiplayer-readiness-20261020](multiplayer-readiness-20261020.md)
-
 ### performance
 
 - [performance/cards-entry-92](performance/cards-entry-92.md)
-
-### 跨模块报告与交接
-
-- [release-architecture-v2](release-architecture-v2.md)
 
 ### security
 
@@ -186,32 +201,14 @@
 - [security/STAGE1_REMEDIATION_REPORT](security/STAGE1_REMEDIATION_REPORT.md)
 - [security/WEB_CHECK_OUTSIDE_IN_REPORT](security/WEB_CHECK_OUTSIDE_IN_REPORT.md)
 - [security/ZSZM-RECOVERY-20261024](security/ZSZM-RECOVERY-20261024.md)
-- [security/access-control-matrix](security/access-control-matrix.md)
-- [security/attack-surface](security/attack-surface.md)
-- [security/content-exposure-map](security/content-exposure-map.md)
-- [security/csp-migration-plan](security/csp-migration-plan.md)
 - [security/csp-observation-20261016](security/csp-observation-20261016.md)
 - [security/csp-observation-stage1.6](security/csp-observation-stage1.6.md)
-- [security/incident-response](security/incident-response.md)
-- [security/listener-baseline](security/listener-baseline.md)
-- [security/logging-baseline](security/logging-baseline.md)
 - [security/operations-security](security/operations-security.md)
-- [security/scraping-baseline](security/scraping-baseline.md)
-- [security/security-baseline](security/security-baseline.md)
-- [security/security-question-migration](security/security-question-migration.md)
 
 ### ui-history
 
 - [ui-history/2026-10-14-after/README.md](ui-history/2026-10-14-after/README.md)
 - [ui-history/2026-10-14-before/README.md](ui-history/2026-10-14-before/README.md)
-
-### 跨模块报告与交接
-
-- [zszm-flow-integration](zszm-flow-integration.md)
-- [zszm-identity-and-save-map](zszm-identity-and-save-map.md)
-- [zszm-journal-loop-check](zszm-journal-loop-check.md)
-- [zszm-loading-audit](zszm-loading-audit.md)
-- [zszm-startup-performance-spec](zszm-startup-performance-spec.md)
 
 ### 工作区外的研究资料
 
