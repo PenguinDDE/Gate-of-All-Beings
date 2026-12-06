@@ -125,8 +125,23 @@ async function openCase(browser, base) {
     browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE});
     const slay = await openCase(browser, base);
     const {page} = slay;
+    // Shift the wall clock for the daily blessing but keep it ticking for GSAP.
+    await slay.context.addInitScript(() => {
+      const RealDate = Date;
+      const offset = new RealDate(2026, 0, 1, 12).getTime() - RealDate.now();
+      const now = () => RealDate.now() + offset;
+      Date = new Proxy(RealDate, {
+        apply: () => new RealDate(now()).toString(),
+        get: (target, key, receiver) => key === 'now' ? now : Reflect.get(target,key,receiver),
+        construct: (target, args, newTarget) => Reflect.construct(target,args.length ? args : [now()],newTarget),
+      });
+      let seed = 286;
+      Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+    });
     await slay.enter('slay');
     const splash = page.locator('#SlayTheWeb .Splash');
+    await splash.locator('.Splash-elementItem').filter({hasText:'锋锐金系'}).click();
+    await splash.locator('.Splash-guildItem').filter({hasText:'苍南总馆'}).click();
     await splash.getByRole('button',{name:'开始',exact:true}).click();
     await page.locator('#Map[open] slay-map-node[can-visit="true"]').first().click();
     const run = () => page.evaluate(() => {
@@ -160,12 +175,14 @@ async function openCase(browser, base) {
     for (let i = 0; i < 40 && !(await defeat.isVisible()); i++) {
       const before = await run();
       await slayEndTurn.click();
-      await page.waitForFunction(savedAt => {
+      await page.waitForFunction(turn => {
         const entries = JSON.parse(localStorage.getItem('iridescently.save.v1') || '{}');
         const current = JSON.parse(entries['m:slay:lxz-rebirth-run-v1'] || 'null');
-        return !current || current.savedAt !== savedAt;
-      },before.savedAt);
+        return !current || current.state.turn > turn;
+      },before.state.turn);
     }
+    const unfinished = await run();
+    assert.equal(unfinished,null,`Slay did not settle in 40 turns (last turn ${unfinished?.state.turn}, HP ${unfinished?.state.player.currentHealth})`);
     await defeat.waitFor();
     await slayCheckpoint(null);
     assert.equal(await run(),null,'Slay must not offer to continue an already-settled run');

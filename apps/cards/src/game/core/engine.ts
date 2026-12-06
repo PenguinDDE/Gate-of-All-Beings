@@ -2,13 +2,31 @@ import { CARDS, HEROES, pool, rebirthPool, SEEKER } from './content';
 import { decay, pickRoom, REBIRTH_SKILLS, REBIRTH_STARTERS, spawnEnemies, syncIntent } from './rebirth';
 import { choicesFor, createShop, isRegionBossFloor, nodeTypeFor, pickEvent, pickSpace, roomKindFor } from './rebirthRooms';
 import { BASE_PLAYER, BOSS_LOOT, battleGold, branchById, cardElementName, dailyFor, difficultyById, elementCardBonus, GUILDS, guildById, monsterVsPlayerBonus, passiveTotal, pickBossTreasure, playerVsMonsterBonus, resonanceCardBonus, resonanceMonsterBonus, scaleHp, weatherCardBonus, weatherForFloor, weatherMonsterBonus, type SeekerBonus } from './rebirthBonus';
-import type { Action, AdventureRun, Battle, Card, WoundCarry, CardInstance, Enemy, HeroId, NodeKind, RebirthElement, RebirthStart, RunState, TimelineAnchor } from './types';
+import { applyBalance, validateBalance, type CardOverrides } from './cardBalance';
+import { projectTrialAttributes, refineTrialCard, trialCombo, trialStarter, SCHOOL_DECKS, schoolStarter, SIX_BASICS, SIX_NEUTRAL_REWARDS, SIX_SCHOOLS, SIX_SCHOOL_RULES, TRIAL_ARTIFACTS, TRIAL_HEALING, trialEnvironmentEffect, trialIntents, YULING_ELEMENTS, YULING_STARTER_PAIR } from './sixSchool';
+import type { Action, AdventureRun, Battle, Card, WoundCarry, CardInstance, Enemy, HeroId, NodeKind, RebirthElement, RebirthStart, RunState, SixSchoolRun, TimelineAnchor, TrialArtifactId } from './types';
 function random(s: RunState) { s.rng = (Math.imul(s.rng,1664525)+1013904223)>>>0; return s.rng/4294967296; }
 function shuffle<T>(s: RunState, a: T[]) { for(let i=a.length-1;i>0;i--){const j=Math.floor(random(s)*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
 function instance(s: RunState, card: string): CardInstance { return {uid:`c${s.nextId++}`,card,upgraded:false}; }
 function note(s: RunState, text: string) { s.messages=[...s.messages.slice(-11),text]; }
 function draw(s: RunState, count: number) { const b=s.battle!; for(let i=0;i<count && b.hand.length<10;i++){ if(!b.draw.length) b.draw=shuffle(s,b.discard.splice(0)); const c=b.draw.pop(); if(c)b.hand.push(c); } }
-function offers(s: RunState) { const ids=s.mode==='rebirth'?rebirthPool().map(c=>c.id):pool(s.hero as HeroId,s.ecoCards).map(c=>c.id); return shuffle(s,ids).slice(0,3); }
+function offers(s: RunState) {
+  if (s.sixSchool) {
+    const { primary, secondary, element } = s.sixSchool;
+    const combo=trialCombo(primary,secondary);
+    const elite=isTrialEliteReward(s);
+    const main = shuffle(s, [...SCHOOL_DECKS[primary]]);
+    const first = main.find(card => card.element !== element) ?? main[0];
+    const second = elite && combo && !s.deck.some(c=>c.card===combo.id)
+      ? combo : secondary ? shuffle(s, [...SCHOOL_DECKS[secondary]])[0] : main.find(card => card !== first)!;
+    const third = primary!=='yuling' && (s.floor%2===0 || !secondary)
+      ? shuffle(s,SCHOOL_DECKS.yuling.filter(c=>c.element===element || c.element===YULING_STARTER_PAIR[element]))[0]
+      : shuffle(s,[...SIX_NEUTRAL_REWARDS])[0];
+    return [first.id, second.id, third.id];
+  }
+  const ids=s.mode==='rebirth'?rebirthPool().map(c=>c.id):pool(s.hero as HeroId,s.ecoCards).map(c=>c.id);
+  return shuffle(s,ids).slice(0,3);
+}
 /** 十层三路地图；末层守门者，第一层遭遇，第九层休憩。choices 决定中间各层的房间类型。 */
 function buildMap(s: RunState, choices: NodeKind[]) {
   for(let f=0;f<10;f++)for(let l=0;l<3;l++){
@@ -29,11 +47,86 @@ export function createRun(hero: HeroId, seed: number, sealed=false, ecoCards: st
   } else {s.deck=HEROES[hero].starter.map(c=>instance(s,c)); if(sealed)s.deck.push(instance(s,'seal'));}
   return s;
 }
+type SixSchoolStart = Pick<SixSchoolRun['sixSchool'], 'primary' | 'secondary'> & { element?: SixSchoolRun['sixSchool']['element']; healing?:boolean; attributes?:Parameters<typeof projectTrialAttributes>[0] };
+
+/** 独立试炼。调用端传入数值后台的 revision/overrides，开局后绑定该版本。 */
+export function createSixSchoolRun(
+  start: SixSchoolStart, seed: number,
+  balance: { revision: number; overrides: CardOverrides } = { revision: 0, overrides: {} },
+): SixSchoolRun {
+  const { primary, secondary } = start;
+  if (!SIX_SCHOOLS.includes(primary) || (secondary !== undefined && (!SIX_SCHOOLS.includes(secondary) || secondary === primary))) {
+    throw new Error('请选择不同的主系和副系。');
+  }
+  if (secondary === 'yuling') throw new Error('御灵是基础能力，不占额外系名额。');
+  if (start.element !== undefined && !YULING_ELEMENTS.includes(start.element)) throw new Error('请选择有效的御灵元素。');
+  const healing=start.healing === true;
+  if (healing && (primary!=='shengling'||secondary)) throw new Error('治愈是生灵分支，不能与其他额外大系同选。');
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('种子须为无符号 32 位整数。');
+  if (!Number.isSafeInteger(balance.revision) || balance.revision < 0) throw new Error('数值版本无效。');
+  const element = start.element ?? 'jin';
+  const [strike, guard] = SIX_BASICS.map(card => card.id);
+  const featured=trialStarter(primary,element,secondary,healing);
+  const starter = [strike,strike,strike,guard,guard,guard,...featured.map(c=>c.id)];
+  if(!secondary) starter.push(strike);
+  const combo=trialCombo(primary,secondary);
+  const pool = [...new Set([...SIX_BASICS, ...SIX_NEUTRAL_REWARDS, ...SCHOOL_DECKS.yuling, ...SCHOOL_DECKS[primary],
+    ...(secondary ? SCHOOL_DECKS[secondary] : []), ...(combo ? [combo] : []), ...(healing ? [TRIAL_HEALING] : [])])];
+  const cards = Object.fromEntries(pool.map(card => [
+    card.id,
+    refineTrialCard(applyBalance(card, Object.hasOwn(balance.overrides, card.id) ? validateBalance(balance.overrides[card.id], card) : undefined)),
+  ]));
+  const { gold, map, version } = SIX_SCHOOL_RULES;
+  const {hp,openingEnergy}=projectTrialAttributes(start.attributes);
+  const s: SixSchoolRun = {
+    version: 1, seed, rng: seed, hero: 'seeker', phase: 'map', hp, maxHp: hp, gold,
+    floor: -1, lane: 1, nodes: [],
+    visited: [], deck: [], relics: [], battle: null, offers: [], removed: false, log: [],
+    messages: ['六系试炼开始了。'], nextId: 1,
+    sixSchool: { rulesVersion: version, balanceRevision: balance.revision, primary, secondary, element, healing, openingEnergy, cards },
+  };
+  s.nodes = map.flatMap((row, floor) => shuffle(s,[...row]).map((kind, index) => {
+    const lane = row.length === 1 ? 1 : index;
+    return { id: `${floor}-${lane}`, floor, lane, kind, environment:YULING_ELEMENTS[(floor+lane+s.seed%5)%5] };
+  }));
+  s.deck = starter.map(id => instance(s, id));
+  return s;
+}
+export function isTrialEliteReward(s: RunState) {
+  return Boolean(s.sixSchool && s.phase==='reward' && s.nodes.some(n=>n.id===s.visited.at(-1)&&n.kind==='elite'));
+}
+export function trialRefinementTargets(s: RunState) {
+  return isTrialEliteReward(s) ? s.deck.filter(c=>!c.upgraded&&runCard(c.card,s).upgrade) : [];
+}
 export function availableNodes(s: RunState) { return s.nodes.filter(n=>n.floor===s.floor+1 && (s.floor<0 || n.kind==='boss' || Math.abs(n.lane-s.lane)<=1)); }
+export function trialArtifactOffer(s:RunState): TrialArtifactId | undefined {
+  if(!s.sixSchool || (s.phase==='shop'?s.sixSchool.shopArtifactBought:!isTrialEliteReward(s))) return;
+  const ids=Object.keys(TRIAL_ARTIFACTS) as TrialArtifactId[];
+  const index=(s.seed+s.floor*2)%ids.length;
+  return ids[index]===s.sixSchool.artifact?ids[(index+1)%ids.length]:ids[index];
+}
+
+export function trialEnvironment(s:RunState) {
+  return s.sixSchool?s.nodes.find(n=>n.id===s.visited.at(-1))?.environment:undefined;
+}
+
+export function battleCardEffect(c:CardInstance,s:RunState) {
+  const base=effectOf(c,s), environment=trialEnvironment(s), card=runCard(c.card,s);
+  if (!environment || !s.battle || s.battle.environmentUsed || card.element!==environment || card.school!=='yuling') return base;
+  const bonus=trialEnvironmentEffect(environment,base);
+  for(const key of Object.keys(bonus) as (keyof typeof bonus)[]) base[key]=(base[key]??0)+(bonus[key]??0);
+  return base;
+}
+
+export function nextTrialSpirit(b:Battle) {
+  const {recovery,carry,cap}=SIX_SCHOOL_RULES.spirit;
+  return Math.min(cap,recovery+(b.turn%2===0?1:0)+Math.min(carry,b.energy)+(b.reservedEnergy??0));
+}
 /** 精进后的定义：有显式升级（轮回卡）时以它为准。 */
-export function upgradeOf(c: CardInstance) { return c.upgraded ? CARDS[c.card].upgrade : undefined; }
-export function costOf(c: CardInstance) { return upgradeOf(c)?.cost ?? CARDS[c.card].cost; }
-export function effectOf(c: CardInstance) { const up=upgradeOf(c); if(up)return {...up.effect}; const e={...CARDS[c.card].effect}; if(c.upgraded) { if(e.damage)e.damage+=3; if(e.block)e.block+=3; if(e.heal)e.heal+=2; if(e.summon)e.summon+=1; if(e.domain)e.domain+=1; if(e.strength)e.strength+=1; if(e.draw)e.draw+=1; if(e.energy)e.energy+=1; } return e; }
+export function runCard(id: string, s?: RunState) { return s?.sixSchool ? s.sixSchool.cards[id] : CARDS[id]; }
+export function upgradeOf(c: CardInstance, s?: RunState) { return c.upgraded ? runCard(c.card,s).upgrade : undefined; }
+export function costOf(c: CardInstance, s?: RunState) { return upgradeOf(c,s)?.cost ?? runCard(c.card,s).cost; }
+export function effectOf(c: CardInstance, s?: RunState) { const up=upgradeOf(c,s); if(up)return {...up.effect}; const e={...runCard(c.card,s).effect}; if(c.upgraded) { if(e.damage)e.damage+=3; if(e.block)e.block+=3; if(e.heal)e.heal+=2; if(e.summon)e.summon+=1; if(e.domain)e.domain+=1; if(e.strength)e.strength+=1; if(e.draw)e.draw+=1; if(e.energy)e.energy+=1; } return e; }
 export function enemyDamage(e: Enemy) { const d=e.damage+(e.strength??0); return e.weak>0?Math.floor(d*.75):d; }
 /** 敌人下一步意图的可读描述。 */
 export function intentText(e: Enemy): string[] {
@@ -48,10 +141,16 @@ function hit(e: Enemy, damage: number) { damage=Math.floor(damage*((e.vulnerable
 function victory(s: RunState) {
   if(!s.battle!.enemies.every(e=>e.hp<=0))return false;
   const kind=s.nodes.find(n=>n.id===s.visited.at(-1))!.kind;
-  if(s.mode==='rebirth')rebirthSpoils(s,kind); else s.gold+=kind==='elite'?45:25;
+  if(s.mode==='rebirth')rebirthSpoils(s,kind);
+  else if(s.sixSchool) s.gold+=kind==='elite'?SIX_SCHOOL_RULES.economy.eliteGold:SIX_SCHOOL_RULES.economy.battleGold;
+  else s.gold+=kind==='elite'?45:25;
   if(s.hero==='fengxi')s.hp=Math.min(s.maxHp,s.hp+4);
-  if(kind==='elite' && s.mode!=='rebirth' && !s.relics.includes('青玉护符'))s.relics.push('青玉护符');
-  s.phase=kind==='boss'?'victory':'reward'; s.offers=offers(s); note(s,kind==='boss'?(s.mode==='rebirth'?'守门者倒下了，重生之门为你敞开。':'试炼完成。带着这段记忆，回到会馆吧。'):'战斗胜利，选择一张牌继续旅程。'); return true;
+  if(s.sixSchool&&kind==='elite') {
+    s.hp=Math.min(s.maxHp,s.hp+SIX_SCHOOL_RULES.economy.eliteRecovery);
+    note(s,'击败精英，休整后选择新牌、精进或法宝。');
+  }
+  if(kind==='elite' && s.mode!=='rebirth' && !s.sixSchool && !s.relics.includes('青玉护符'))s.relics.push('青玉护符');
+  s.phase=kind==='boss'?'victory':'reward'; s.offers=s.sixSchool&&kind==='boss'?[]:offers(s); note(s,kind==='boss'?(s.mode==='rebirth'?'守门者倒下了，重生之门为你敞开。':'试炼完成。带着这段记忆，回到会馆吧。'):'战斗胜利，选择一张牌继续旅程。'); return true;
 }
 function beginBattle(s: RunState, kind: NodeKind, fallback?: 'event'|'space') {
   if(s.mode==='rebirth'){
@@ -60,11 +159,32 @@ function beginBattle(s: RunState, kind: NodeKind, fallback?: 'event'|'space') {
     s.phase='battle';draw(s,5);for(const e of enemies)if(e.quote)note(s,`${e.name}：“${e.quote}”`);note(s,'你的回合。先看敌方意图，再决定攻守。');return;
   }
   const boss=kind==='boss',elite=kind==='elite';
-  const hp=boss?115:elite?52+s.floor*3:23+s.floor*3;
-  const make=(id:string,name:string,h:number):Enemy=>({id,name,hp:h,maxHp:h,block:0,weak:0,poison:0,intent:'attack',damage:boss?15:elite?11:6+Math.floor(s.floor/2)});
-  const enemies=[make('e1',boss?'界门守卫':elite?'古树灵卫':['迷途石灵','躁动木灵','山间游灵'][Math.floor(random(s)*3)],hp)];
-  if(!boss&&!elite&&s.floor>=3)enemies.push(make('e2','随行灵体',18+s.floor));
+  const profile=s.sixSchool?SIX_SCHOOL_RULES.encounters[boss?'boss':elite?'elite':'battle']:null;
+  const hp=profile?profile.hp+s.floor*profile.hpPerFloor:boss?115:elite?52+s.floor*3:23+s.floor*3;
+  const damage=profile?profile.damage+Math.floor(s.floor/2)*profile.damagePerTwoFloors:boss?15:elite?11:6+Math.floor(s.floor/2);
+  const make=(id:string,name:string,h:number,d:number):Enemy=>({id,name,hp:h,maxHp:h,block:0,weak:0,poison:0,intent:'attack',damage:d});
+  const enemies=[make('e1',boss?'界门守卫':elite?'古树灵卫':['迷途石灵','躁动木灵','山间游灵'][Math.floor(random(s)*3)],hp,damage)];
+  const companion=SIX_SCHOOL_RULES.companion;
+  if(!boss&&!elite&&s.floor>=(s.sixSchool?companion.firstFloor:3))enemies.push(make('e2','随行灵体',s.sixSchool?companion.hp:18+s.floor,s.sixSchool?companion.damage:damage));
+  if(s.sixSchool) {
+    Object.assign(enemies[0],{intents:trialIntents(kind,s.floor,damage), next:0});
+    if(enemies[1]) Object.assign(enemies[1],{intents:[{block:4},{damage:companion.damage},{damage:companion.damage}], next:0});
+    enemies.forEach(syncIntent);
+  }
   s.battle={turn:1,energy:3,block:s.relics.includes('青玉护符')?5:0,strength:s.hero==='wuxian'?1:0,summon:0,domain:0,hand:[],draw:shuffle(s,structuredClone(s.deck)),discard:[],exhaust:[],enemies};
+  if(s.sixSchool) {
+    // Put one signature card and its partner at the top for a readable opening hand.
+    const {primary,element,healing}=s.sixSchool;
+    const opening = trialStarter(primary,element,undefined,healing).slice(0,primary==='yuling'?1:3).map(c=>c.id);
+    if(primary==='yuling') opening.push(schoolStarter('yuling',element)[1].id);
+    s.battle.energy=SIX_SCHOOL_RULES.spirit.opening+s.sixSchool.openingEnergy;
+    const deck=s.battle.draw;
+    const reserved=opening.flatMap(id=>{
+      const idx=deck.findIndex(c=>c.card===id);
+      return idx<0?[]:deck.splice(idx,1);
+    });
+    deck.push(...reserved);
+  }
   s.phase='battle'; draw(s,s.hero==='xiaohei'?6:5); note(s,'你的回合。先看敌方意图，再决定攻守。');
 }
 export function reduceRun<T extends RunState>(previous: T, action: Action, timeline?: TimelineAnchor): T {
@@ -81,21 +201,25 @@ export function reduceRun<T extends RunState>(previous: T, action: Action, timel
     }
     if(['battle','elite','boss','guardian'].includes(node!.kind))beginBattle(s,node!.kind);
     else if(s.mode==='rebirth')enterRebirthRoom(s,node!.kind);
-    else {s.phase=node!.kind as 'rest'|'event'|'shop';s.battle=null;if(s.phase==='shop')s.offers=offers(s);}
+    else {s.phase=node!.kind as 'rest'|'event'|'shop';s.battle=null;if(s.phase==='shop'){if(s.sixSchool)delete s.sixSchool.shopArtifactBought;s.offers=offers(s);}}
   } else if(action.type==='play') {
     require(s.phase==='battle'&&b); const idx=b!.hand.findIndex(c=>c.uid===action.uid); require(idx>=0,'这张牌已经不在手中。');
-    const c=b!.hand[idx], card=CARDS[c.card], cost=costOf(c); require(b!.energy>=cost,'灵力不足。');
+    const c=b!.hand[idx], card=runCard(c.card,s), cost=costOf(c,s); require(b!.energy>=cost,'灵力不足。');
     require(canPlayCard(s,c), '这张牌的出牌条件尚未满足。');
-    const target=b!.enemies.find(e=>e.id===action.target && e.hp>0); const e=effectOf(c);
-    const offensive=!!(e.damage||e.weak||e.poison||e.vulnerable||e.damageFromBlock||e.damageFromDebuffs||e.reduceAttack||e.loseHpFromWeak||e.loseHpFromVulnerable||e.reduceTargetRegen||e.reduceTargetStrength);
-    require(!offensive||card.target==='all'||target,'请选择仍在场的敌人。');
-    const targets=card.target==='all'?b!.enemies.filter(e=>e.hp>0):target?[target]:[];
+    const target=b!.enemies.find(e=>e.id===action.target && e.hp>0); const e=battleCardEffect(c,s);
+    const chain=s.sixSchool&&card.element&&b!.lastElement&&card.element!==b!.lastElement?(e.elementChain??0):0;
+    require(!needsCardTarget(c,s)||target,'请选择仍在场的敌人。');
+    if(s.sixSchool&&card.school==='yuling'&&card.element&&card.element===trialEnvironment(s)&&!b!.environmentUsed){
+      b!.environmentUsed=true;
+    }
+    const targets=card.target==='all'?b!.enemies.filter(e=>e.hp>0):card.target!=='self'&&target?[target]:[];
     const lowHealth=s.hp<s.maxHp/2, hpPct=s.hp/s.maxHp*100;
     const rebirth=s.mode==='rebirth'?seekerBonus(s):null, atk=rebirth?cardBonus(s,rebirth,card,'atkBonus'):0;
     b!.energy-=cost; b!.hand.splice(idx,1);
+    if(s.sixSchool&&card.element)b!.lastElement=card.element;
     s.hp-=e.healthCost??0;
     for(const enemy of targets){
-      const damage=(e.damage??0)+(e.damageFromBlock?b!.block:0)+(e.damageFromDebuffs?((enemy.weak??0)+(enemy.vulnerable??0))*e.damageFromDebuffs:0);
+      const damage=(e.damage??0)+(e.damageFromBlock?b!.block:0)+(e.damageFromDebuffs?((enemy.weak??0)+(enemy.vulnerable??0))*e.damageFromDebuffs:0)+chain;
       if(rebirth){
         // 原重生之门：攻击牌（或有伤害的牌）= 基础伤害 + 被动加成 + 本命/天时/灵机共鸣 + 单体五行克制，再结算虚弱；按格挡值的伤害单独结算。
         if(card.type==='攻击'?e.damage!==undefined:(e.damage??0)>0){let dealt=(e.damage??0)+atk+(card.target!=='all'?playerVsMonsterBonus(rebirth.element,enemy.element):0)+b!.strength;if(b!.weak)dealt=Math.floor(dealt*.75);hit(enemy,dealt);}
@@ -106,18 +230,23 @@ export function reduceRun<T extends RunState>(previous: T, action: Action, timel
       if(e.clearTargetDebuffs){enemy.weak=0;enemy.vulnerable=0;}
       enemy.weak+=e.weak??0;enemy.poison+=e.poison??0;
       enemy.vulnerable=(enemy.vulnerable??0)+(e.vulnerable??0);
-      enemy.damage=Math.max(0,enemy.damage-(e.reduceAttack??0));
+      if(s.sixSchool && enemy.intents && e.reduceAttack){
+        for(const intent of enemy.intents) if(intent.damage !== undefined) intent.damage=Math.max(1,intent.damage-e.reduceAttack);
+        syncIntent(enemy);
+      } else enemy.damage=Math.max(0,enemy.damage-(e.reduceAttack??0));
       if(e.reduceTargetRegen)enemy.regen=Math.max(0,(enemy.regen??0)-e.reduceTargetRegen);
       if(e.reduceTargetStrength)enemy.strength=Math.max(0,(enemy.strength??0)-e.reduceTargetStrength);
     }
-    b!.block+=(e.block??0)+(rebirth&&e.block?cardBonus(s,rebirth,card,'defBonus'):0);b!.energy+=e.energy??0;b!.strength+=e.strength??0;b!.summon+=e.summon??0;b!.domain+=e.domain??0;b!.regen=(b!.regen??0)+(e.regen??0);
+    if(s.sixSchool&&e.reserveEnergy)b!.reservedEnergy=Math.min(SIX_SCHOOL_RULES.spirit.reserve,(b!.reservedEnergy??0)+e.reserveEnergy);
+    b!.block+=(e.block??0)+(rebirth&&e.block?cardBonus(s,rebirth,card,'defBonus'):0);b!.energy+=e.energy??0;if(s.sixSchool)b!.energy=Math.min(b!.energy,SIX_SCHOOL_RULES.spirit.cap);b!.strength+=e.strength??0;b!.summon+=e.summon??0;b!.domain+=e.domain??0;b!.regen=(b!.regen??0)+(e.regen??0);
     if(e.regenFromAllDamage)b!.regen=(b!.regen??0)+b!.enemies.filter(x=>x.hp>0).length*(e.damage??0);
     if(e.clearSelfDebuffs){b!.weak=0;b!.vulnerable=0;}
     if(e.selfDamage){let d=e.selfDamage;if(b!.vulnerable)d=Math.floor(d*1.5);const loss=Math.max(0,d-b!.block);b!.block=Math.max(0,b!.block-d);s.hp=Math.max(0,s.hp-loss);}
     s.hp=Math.min(s.maxHp,s.hp+(e.heal??0));
+    if(s.sixSchool&&e.recall&&b!.discard.length)b!.draw.push(b!.discard.pop()!);
     const drawCount=(e.draw??0)+(lowHealth?(e.drawBelowHalf??0):0)+(e.drawBelow&&hpPct<(e.drawBelowPct??50)?e.drawBelow:0);
     if(drawCount)draw(s,drawCount); (card.exhaust?b!.exhaust:b!.discard).push(c);
-    note(s,`${upgradeOf(c)?.name??card.name}${c.upgraded&&!upgradeOf(c)?' · 精进':''}${e.damage&&(target||card.target==='all')?` → ${card.target==='all'?'全体敌人':target!.name}`:''}`);
+    note(s,`${upgradeOf(c,s)?.name??card.name}${c.upgraded&&!upgradeOf(c,s)?' · 精进':''}${e.damage&&(target||card.target==='all')?` → ${card.target==='all'?'全体敌人':target!.name}`:''}`);
     if(s.hp<=0){s.phase='defeat';note(s,s.mode==='rebirth'?'魂灵散去，这一世的修行到此为止。':'旅途暂告一段落，回馆休整后再出发。');} else victory(s);
   } else if(action.type==='end') {
     require(s.phase==='battle'&&b);
@@ -127,27 +256,60 @@ export function reduceRun<T extends RunState>(previous: T, action: Action, timel
     if(!victory(s)) {
       for(const e of b!.enemies.filter(e=>e.hp>0)) {
         e.block=0;
+        const intent=s.sixSchool?e.intents?.[e.next??0]:undefined;
         if(e.intent==='attack'){const d=enemyDamage(e);const loss=Math.max(0,d-b!.block);b!.block=Math.max(0,b!.block-d);s.hp=Math.max(0,s.hp-loss);note(s,`${e.name}攻击，你受到 ${loss} 点伤害。`);}
-        else {e.block=8;note(s,`${e.name}获得 8 点格挡。`);}
-        e.weak=Math.max(0,e.weak-1);e.vulnerable=Math.max(0,(e.vulnerable??0)-1);e.intent=b!.turn%3===1?'guard':'attack';
+        else {e.block=intent?.block??8;note(s,`${e.name}获得 ${e.block} 点格挡。`);}
+        if(intent?.strength){e.strength=(e.strength??0)+intent.strength;note(s,`${e.name}蓄势，力量 +${intent.strength}。`);}
+        e.weak=Math.max(0,e.weak-1);e.vulnerable=Math.max(0,(e.vulnerable??0)-1);if(s.sixSchool&&e.intents){e.next=((e.next??0)+1)%e.intents.length;syncIntent(e);}
+        else e.intent=b!.turn%3===1?'guard':'attack';
       }
       if(s.hp<=0){s.phase='defeat';note(s,'旅途暂告一段落，回馆休整后再出发。');}
-      else {s.hp=Math.min(s.maxHp,s.hp+(b!.regen??0));b!.regen=Math.max(0,(b!.regen??0)-1);b!.discard.push(...b!.hand.splice(0)); b!.turn++;b!.energy=3;b!.block=b!.domain;draw(s,5);}
+      else {const nextEnergy=s.sixSchool?nextTrialSpirit(b!):3;s.hp=Math.min(s.maxHp,s.hp+(b!.regen??0));b!.regen=Math.max(0,(b!.regen??0)-1);b!.discard.push(...b!.hand.splice(0)); b!.turn++;b!.energy=nextEnergy;b!.block=b!.domain;if(s.sixSchool){delete b!.environmentUsed;delete b!.reservedEnergy;delete b!.lastElement;}draw(s,5);}
     }
     }
+  } else if(action.type==='equip-trial-artifact') {
+    require(s.sixSchool&&trialArtifactOffer(s)===action.id,'这里没有这件法宝。');
+    if(s.phase==='shop') {
+      require(s.gold>=SIX_SCHOOL_RULES.economy.artifact,'灵石不足。');
+      s.gold-=SIX_SCHOOL_RULES.economy.artifact;
+      s.sixSchool!.shopArtifactBought=true;
+    } else {s.phase='map';s.battle=null;s.offers=[];}
+    s.sixSchool!.artifact=action.id;
+    note(s,`装备「${TRIAL_ARTIFACTS[action.id].name}」。`);
+  } else if(action.type==='use-trial-artifact') {
+    const id=s.sixSchool?.artifact;
+    require(id&&s.phase==='battle'&&b&&!b.artifactUsed,'本场没有可发动的法宝。');
+    const effect=TRIAL_ARTIFACTS[id!].effect;
+    b!.artifactUsed=true;
+    b!.energy=Math.min(SIX_SCHOOL_RULES.spirit.cap,b!.energy+(effect.energy??0));
+    b!.block+=effect.block??0;
+    s.hp=Math.min(s.maxHp,s.hp+(effect.heal??0));
+    if(effect.draw)draw(s,effect.draw);
+    note(s,`发动法宝「${TRIAL_ARTIFACTS[id!].name}」。`);
   } else if(action.type==='reward') {
-    require(s.phase==='reward');require(action.card===null||s.offers.includes(action.card));if(action.card)s.deck.push(instance(s,action.card));s.phase='map';s.battle=null;s.offers=[];
+    require(s.phase==='reward');require(action.card===null||s.offers.includes(action.card));if(action.card)s.deck.push({...instance(s,action.card),upgraded:isTrialEliteReward(s)});s.phase='map';s.battle=null;s.offers=[];
+  } else if(action.type==='refine') {
+    const card=trialRefinementTargets(s).find(c=>c.uid===action.uid);
+    require(card,'只能用精英奖励精进牌组中未精进的专属技能。');
+    card!.upgraded=true;
+    note(s,`精进「${upgradeOf(card!,s)!.name}」。`);
+    s.phase='map';s.battle=null;s.offers=[];
   } else if(action.type==='rest') {
     require(s.phase==='rest');if(action.choice==='heal')s.hp=Math.min(s.maxHp,s.hp+(s.mode==='rebirth'?Math.floor(s.maxHp*.3):Math.ceil(s.maxHp*.3)));
     else if(action.choice==='remove'){require(s.mode==='rebirth','这里不能移除卡牌。');const i=s.deck.findIndex(c=>c.uid===action.uid);require(i>=0,'请选择要移除的卡牌。');s.deck.splice(i,1);}
     else {const c=s.deck.find(c=>c.uid===action.uid&&!c.upgraded);require(c,'请选择尚未精进的卡牌。');c!.upgraded=true;}
     s.phase='map';
   } else if(action.type==='event') {
-    require(s.phase==='event');if(action.choice==='help'){require(s.hp>7,'生命不足，无法帮助灵体。');s.hp-=7;s.gold+=35;s.deck.push(instance(s,'tea'));}s.phase='map';
+    require(s.phase==='event');
+    if(action.choice==='help'){
+      require(s.hp>7,'生命不足，无法帮助灵体。');s.hp-=7;s.gold+=35;
+      s.deck.push(instance(s,s.sixSchool?'six-neutral-aid':'tea'));
+    }
+    s.phase='map';
   } else if(action.type==='buy') {
-    require(s.phase==='shop'&&s.offers.includes(action.card));require(s.gold>=45,'灵石不足。');s.gold-=45;s.deck.push(instance(s,action.card));s.offers=s.offers.filter(c=>c!==action.card);
+    require(s.phase==='shop'&&s.offers.includes(action.card));const price=s.sixSchool?SIX_SCHOOL_RULES.economy.card:45;require(s.gold>=price,'灵石不足。');s.gold-=price;s.deck.push(instance(s,action.card));s.offers=s.offers.filter(c=>c!==action.card);
   } else if(action.type==='remove') {
-    require(s.phase==='shop'&&!s.removed&&s.gold>=35&&s.deck.length>5);const index=s.deck.findIndex(c=>c.uid===action.uid);require(index>=0);s.deck.splice(index,1);s.gold-=35;s.removed=true;
+    const price=s.sixSchool?SIX_SCHOOL_RULES.economy.remove:35;require(s.phase==='shop'&&!s.removed&&s.gold>=price&&s.deck.length>5);const index=s.deck.findIndex(c=>c.uid===action.uid);require(index>=0);s.deck.splice(index,1);s.gold-=price;s.removed=true;
   } else if(action.type==='leave') {require(s.phase==='shop');s.phase='map';s.room=null;
   } else if(action.type==='buy-item') {require(s.mode==='rebirth');buyRoomItem(s,action.id);
   } else if(action.type==='choose') {require(s.mode==='rebirth'&&s.phase==='event');applyRoomChoice(s,action.side);}
@@ -155,14 +317,20 @@ export function reduceRun<T extends RunState>(previous: T, action: Action, timel
 }
 export function replay(hero: HeroId, seed: number, actions: Action[], timeline?: TimelineAnchor, sealed=false, ecoCards: string[] = []) { return actions.reduce((s,a)=>reduceRun(s,a,timeline),createRun(hero,seed,sealed,ecoCards)); }
 
+export function needsCardTarget(c: CardInstance, s: RunState): boolean {
+  const card=runCard(c.card,s), e=battleCardEffect(c,s);
+  const chain=s.sixSchool&&card.element&&s.battle?.lastElement&&card.element!==s.battle.lastElement&&e.elementChain;
+  return card.target!=='all'&&card.target!=='self'&&!!(e.damage||e.weak||e.poison||e.vulnerable||e.damageFromBlock||e.damageFromDebuffs||e.reduceAttack||e.loseHpFromWeak||e.loseHpFromVulnerable||e.reduceTargetRegen||e.reduceTargetStrength||chain);
+}
+
 export function canPlayCard(s: RunState,c: CardInstance): boolean {
-  const card=CARDS[c.card]; const b=s.battle;
-  if(s.phase!=='battle'||!b||!card||costOf(c)>b.energy)return false;
-  const up=upgradeOf(c), condition=up?up.condition:card.condition, pct=up?up.conditionPct:card.conditionPct;
+  const card=runCard(c.card,s); const b=s.battle;
+  if(s.phase!=='battle'||!b||!card||costOf(c,s)>b.energy)return false;
+  const up=upgradeOf(c,s), condition=up?up.condition:card.condition, pct=up?up.conditionPct:card.conditionPct;
   if(condition==='belowPct' && !(s.hp/s.maxHp*100<(pct??50)))return false;
-  if(s.hp <= (card.effect.healthCost??0))return false;
+  if(s.hp <= (effectOf(c,s).healthCost??0))return false;
   if(condition==='belowHalf' && s.hp>=s.maxHp/2)return false;
-  if(condition==='attacksOnly' && b.hand.some(x=>CARDS[x.card].type!=='攻击'))return false;
+  if(condition==='attacksOnly' && b.hand.some(x=>runCard(x.card,s).type!=='攻击'))return false;
   return true;
 }
 

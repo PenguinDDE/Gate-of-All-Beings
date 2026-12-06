@@ -20,6 +20,7 @@ import { onWorldLedgerChange, openWorld, saveWorld, type WorldStore } from '../w
 import type { ActivityResult, ActivitySession, Assignment, Change, ExpeditionLoadout, JournalEntry, PlaceId, RebirthLoadout, ResourceKey, WorldSnapshot } from '../world/types';
 import { ExpeditionView } from './ExpeditionView';
 import './journal.css';
+import { SixSchoolTrial } from './SixSchoolTrial';
 import { LoadError } from '../components/LoadBoundary';
 import { lingzhiResult, startLingzhi, type LingzhiSession } from '../activities/lingzhi/adapter';
 import { reportActivity } from '../world/progressReport';
@@ -50,7 +51,7 @@ const tone = (c: Change) => c.kind === 'resource' ? (c.amount < 0 ? 'loss' : 'ga
 export function JournalApp({ onOpenCollection }: { onOpenCollection?: () => void }) {
   const balance = useCardBalance();
   const [store, setStore] = useState<WorldStore | null>(null);
-  const [screen, setScreen] = useState<'home' | 'setup' | 'rebirth' | 'lingzhi'>('home');
+  const [screen, setScreen] = useState<'home' | 'setup' | 'rebirth' | 'lingzhi' | 'six-school'>('home');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -159,7 +160,8 @@ export function JournalApp({ onOpenCollection }: { onOpenCollection?: () => void
   }
 
   if (activity?.activity === 'lingzhi') return <><LingzhiView session={activity as LingzhiSession} busy={busy} onAction={actLingzhi} onReturn={() => void commit(lingzhiResult(activity as LingzhiSession, true)).then(() => window.scrollTo({ top: 0, behavior: 'smooth' }))} />{toast}</>;
-  if (activity && (activity.activity === 'expedition' || activity.activity === 'rebirth-gate')) return <><ExpeditionView session={activity as ActivitySession<RunState, unknown>} busy={busy} onAction={act} onReturn={returnEarly} onError={setError} />{toast}</>;
+  if (activity && (activity.activity === 'expedition' || activity.activity === 'rebirth-gate')) return <><ExpeditionView run={activity.state as RunState} busy={busy} onAction={act} onReturn={returnEarly} onError={setError} />{toast}</>;
+  if (screen === 'six-school') return <SixSchoolTrial balance={balance} onExit={() => setScreen('home')} />;
   if (screen === 'rebirth') return <><RebirthSetup busy={busy} day={world.day} dailyKey={rebirthDailyKey(world)} onCancel={() => setScreen('home')} onStart={beginRebirth} />{toast}</>;
   if (screen === 'lingzhi') return <><LingzhiSetup busy={busy} onCancel={() => setScreen('home')} onStart={beginLingzhi} />{toast}</>;
   if (screen === 'setup') return <><ExpeditionSetup store={store} busy={busy} onCancel={() => setScreen('home')} onStart={begin} balanceError={balance.error} />{toast}</>;
@@ -179,6 +181,10 @@ export function JournalApp({ onOpenCollection }: { onOpenCollection?: () => void
 
     {unseen.length > 0 && <ReturnPanel entries={unseen} summary={summary} store={store} onDone={() => void persist(markSeen)} onOpenCollection={onOpenCollection} />}
 
+    <section className="hall-actions journal-actions">
+      <div><strong>六系试炼</strong><p>独立的七层牌组肉鸽试玩，不占用今天，也不修改共同旅途。</p></div>
+      <button className="secondary" disabled={busy} onClick={() => setScreen('six-school')}>打开六系试炼</button>
+    </section>
     <div className="hall-actions journal-actions">
       <div><strong>{morning ? '今天去哪里走走？' : '天色晚了，回会馆歇下吧。'}</strong>
         <p>{morning ? (canGo.ok ? '出行会占用今天。也可以去重生之门，或者留在会馆照看园圃。' : canGo.reason) : `过一夜会结算每个人的安排：种植草药 +${RULES.gardenHerbs}、修习默契 +${RULES.practiceBond}、休息灵质 +${RULES.restSpirit}；重伤者休养 ${RULES.healNights} 夜可痊愈。`}</p></div>

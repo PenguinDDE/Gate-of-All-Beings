@@ -1043,13 +1043,13 @@
     "owner": "all",
     "cost": 1,
     "type": "攻击",
-    "glyph": "心",
+    "glyph": "造",
     "effect": {
       "damage": 5,
       "weak": 2
     },
     "target": "single",
-    "school": "xinling",
+    "school": "zaowu",
     "exhaust": false,
     "source": "旧版灵术改编",
     "originalName": "傀儡术"

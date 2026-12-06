@@ -94,7 +94,7 @@ python tools/runtime/local-runtime.py status  # 或 stop
 | 路径 | 内容 |
 | --- | --- |
 | [`apps/huiguan-lab`](apps/huiguan-lab/README.md) | Godot 联机 LAB V2：2D／3D 视图、OC、聊天、「虹之间」；独立本机联机世界，不进 Release |
-| [`apps/cards`](apps/cards/README.md) | 众生之门主前端：3D 门景开场、门庭、卡牌历练；入口 zszm.iridescently.cn |
+| [`apps/cards`](apps/cards/README.md) | 众生之门主前端：3D 门景开场、门庭、卡牌历练、[六系试炼与共创工作簿](apps/cards/README.md#六系试炼与共创)；入口 zszm.iridescently.cn |
 | [`apps/management`](apps/management/README.md) | 灵境会馆经营（Vite + React，embed 挂载） |
 | [`apps/ecology`](apps/ecology/README.md) | 生态模拟（Vite，embed 挂载，卸载时停 RAF） |
 | [`apps/juling`](apps/juling/README.md) | 聚灵：文字修仙游戏（静态拷贝 + 内联 IIFE，API 上游独立运行） |

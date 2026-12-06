@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 import json
+import logging
 import http.client
 import os
 import sys
@@ -60,8 +61,32 @@ def run():
    assert ok('/api/fan/review/queue','admin')[1]['characters'][0]['name']=='Synthetic'
    status,_,taken=call(submit,'admin',{'name':'Synthetic'})
    assert status==400 and taken['code']=='oc_name_taken' and taken['field']=='name'
+   problem(submit, {'name':'Boundary Test','story':'字'*8001}, 'fan_field_too_long','story')
+   problem(submit, {'name':'Boundary Test','is_public':'false'}, 'invalid_fan_field','is_public')
+   ok(submit,'owner',{'name':'Boundary Test','story':'字'*8000,'is_public':False})
+   problem(submit, {'name':'Boundary Test'}, 'fan_submission_exists','name',409)
+   s.FAN_DIRECT_DRAFT_LIMIT = 2
+   ok(submit,'owner',{'name':'Second independent draft'})
+   problem(submit, {'name':'Third independent draft'}, 'fan_draft_limit',None,409)
+   ok(submit,'admin',{'name':'Separate owner draft'})
+   s.FAN_DIRECT_DRAFT_LIMIT = 80
+   s.OC_SAVE_LIMITS = ((20,60),(120,3600))
+   owner_key='oc-save:local:'+ids['owner']
+   with s.RATE_LOCK:
+    s.RATE.pop(owner_key,None)
+   from concurrent.futures import ThreadPoolExecutor
+   with ThreadPoolExecutor(max_workers=8) as pool:
+    responses = list(pool.map(lambda i: call(submit,'owner',{'name':f'Rate fixture {i}'}), range(25)))
+   assert sum(status==200 for status,_,_ in responses)==20, responses
+   assert sum(status==429 and body['code']=='oc_save_rate_limited' for status,_,body in responses)==5, responses
+   with s.RATE_LOCK:
+    import time
+    s.RATE[owner_key]=[time.time()-90]*119
+   assert not s.oc_save_throttled({'kind':'local','uid':ids['owner']},'test')
+   assert s.oc_save_throttled({'kind':'local','uid':ids['owner']},'test')
    srv.shutdown()
-  print('PASS actionable Hall save/submit/partial publish with unchanged quota and review rules')
+  logging.shutdown()
+  print('PASS actionable Hall save/submit/partial publish with bounded direct submissions and unchanged review rules')
 
 
 if __name__ == "__main__":

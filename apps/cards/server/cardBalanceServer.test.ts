@@ -8,10 +8,12 @@ import {request as httpRequest,createServer} from 'node:http';
 import {createCardBalanceApi,CardBalanceStore} from './cardBalanceServer';
 import {BASE_CARDS} from '../src/game/core/content';
 import {balanceOf,validateBalance} from '../src/game/core/cardBalance';
+import {SIX_SCHOOL_CARDS} from '../src/game/core/sixSchool';
 
 test('every shipped card has a valid editable numeric definition',()=>{
   // 重生之门卡（rebirth:）不在数值编辑器范围内：图鉴不列出，后台的编号校验也不接受它们。
   for(const card of Object.values(BASE_CARDS).filter(c=>!c.id.startsWith('rebirth:')))assert.doesNotThrow(()=>validateBalance(balanceOf(card)),card.id);
+  for(const card of Object.values(SIX_SCHOOL_CARDS))assert.doesNotThrow(()=>validateBalance(balanceOf(card),card),card.id);
 });
 test('saved configuration survives backend recreation, backs up and resets a single card',async()=>{
   const directory=await mkdtemp(path.join(os.tmpdir(),'zszm-balance-'));
@@ -70,5 +72,13 @@ test('HTTP writes require local host, matching origin, token, bounded values and
     assert.equal((await put(headers,JSON.stringify({revision:0,value:{...balanceOf(BASE_CARDS.claw),effect:{damage:1000}}}))).status,400);
     assert.equal((await put(headers)).status,200);assert.equal((await put(headers)).status,409);
     const saved=await (await fetch(base)).json();assert.equal(saved.overrides.claw.effect.damage,18);assert.deepEqual(saved.backup,await new CardBalanceStore(directory).read());
+    const space=SIX_SCHOOL_CARDS['six-kongjian-fold'];
+    const putTrial=(id:string,value:unknown)=>fetch(base+`/cards/${id}`,{method:'PUT',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({revision:1,value})});
+    assert.equal((await putTrial(space.id,{...balanceOf(space),exhaust:false})).status,400);
+    assert.equal((await putTrial('claw',balanceOf(space))).status,400);
+    assert.equal((await putTrial(space.id,balanceOf(space))).status,200);
+    const trial=await (await fetch(base)).json();
+    assert.equal(trial.revision,2);
+    assert.deepEqual(trial.overrides[space.id],balanceOf(space));
   }finally{server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await rm(directory,{recursive:true,force:true});}
 });

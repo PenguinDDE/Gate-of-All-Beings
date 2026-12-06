@@ -3,7 +3,8 @@ import {mkdir,readFile,writeFile,rename,rmdir} from 'node:fs/promises';
 import path from 'node:path';
 import {randomBytes,randomUUID} from 'node:crypto';
 import type {Plugin} from 'vite';
-import {BASE_CARDS} from '../src/game/core/content';
+import {baseCardById} from '../src/game/core/content';
+import {SIX_SCHOOL_CARDS} from '../src/game/core/sixSchool';
 import {validateBalance,type CardOverrides} from '../src/game/core/cardBalance';
 import {validateEcoIndividual} from '@lxh/shared-types/exchange';
 import type {EcoIndividual} from '@lxh/shared-types/models';
@@ -16,7 +17,7 @@ const fail=(status:number,message:string)=>Object.assign(new Error(message),{sta
 const validId=(id:string)=>/^[a-zA-Z0-9][a-zA-Z0-9-]{0,159}$/.test(id);
 function validateFile(value:BalanceFile):BalanceFile {
   if(!value||value.schemaVersion!==1||!Number.isSafeInteger(value.revision)||value.revision<0||!value.overrides||Array.isArray(value.overrides)||!value.individuals||Array.isArray(value.individuals))throw new Error('配置格式错误');
-  if(Object.keys(value.individuals).length>512||Object.keys(value.overrides).length>610)throw new Error('配置数量超过限制');
+  if(Object.keys(value.individuals).length>512||Object.keys(value.overrides).length>610+Object.keys(SIX_SCHOOL_CARDS).length)throw new Error('配置数量超过限制');
   const result=empty();result.revision=value.revision;result.updatedAt=value.updatedAt;
   for(const [id,data] of Object.entries(value.individuals)){
     const individual=validateEcoIndividual(data);
@@ -24,8 +25,9 @@ function validateFile(value:BalanceFile):BalanceFile {
     result.individuals[id]=individual;
   }
   for(const [id,balance] of Object.entries(value.overrides)){
-    if(!validId(id)||(!Object.hasOwn(BASE_CARDS,id)&&!Object.hasOwn(result.individuals,id)))throw new Error('卡牌编号无效');
-    result.overrides[id]=validateBalance(balance);
+    const card=baseCardById(id);
+    if(!validId(id)||(!card&&!Object.hasOwn(result.individuals,id)))throw new Error('卡牌编号无效');
+    result.overrides[id]=validateBalance(balance,card);
   }
   return result;
 }
@@ -46,14 +48,15 @@ export class CardBalanceStore {
       const current=await this.read();
       if(!Number.isSafeInteger(revision)||revision!==current.revision)throw fail(409,'配置已在其他页面更新，请重新加载后再修改。');
       const next=structuredClone(current);
-      if(!Object.hasOwn(BASE_CARDS,id)){
+      const card=baseCardById(id);
+      if(!card){
         const data=validateEcoIndividual(individual??current.individuals[id]);
         if(data.id!==id)throw fail(400,'生态个体与卡牌编号不一致。');
         if(!Object.hasOwn(next.individuals,id)&&Object.keys(next.individuals).length>=512)throw fail(400,'后台最多保存 512 个生态个体。');
         next.individuals[id]=data;
       }
       if(value===null){delete next.overrides[id];delete next.individuals[id];}
-      else next.overrides[id]=validateBalance(value);
+      else next.overrides[id]=validateBalance(value,card);
       next.revision++;next.updatedAt=new Date().toISOString();
       const backups=path.join(this.directory,'backups');await mkdir(backups,{recursive:true});
       await writeFile(path.join(backups,`${current.revision}-${Date.now()}-${randomUUID()}.json`),JSON.stringify(current,null,2),'utf8');

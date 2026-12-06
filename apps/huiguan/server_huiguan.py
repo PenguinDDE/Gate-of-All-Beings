@@ -1106,6 +1106,11 @@ def login_failed(username, ip):
 # save flow persists (showcase HTML, data: images, editor image uploads). Both live in this
 # process's memory like the other rate limits, so a restart resets them.
 OC_SAVE_LIMITS = ((20, 60), (120, 3600))
+# Direct gallery drafts have no saved OC code. Linked OC publication has its own flow.
+FAN_DIRECT_DRAFT_LIMIT = 80
+FAN_DIRECT_TEXT_LIMITS = {"type": 50, "species": 120, "gender": 80, "faction": 120,
+                          "ability": 2000, "appearance": 4000, "story": 8000}
+
 OC_STORAGE_BUDGET = 256 * 1024 * 1024
 OC_STORAGE_WINDOW = 24 * 3600
 OC_STORAGE = {}
@@ -1134,12 +1139,17 @@ def security_event(event, ident, **fields):
 def oc_save_throttled(ident, endpoint):
     """Count one save attempt; True (and a security log line) when over a limit."""
     key = f"oc-save:{ident['kind']}:{ident['uid']}"
-    for max_n, window in OC_SAVE_LIMITS:
-        if rate_blocked(key, max_n, window):
-            security_event("oc_save_rate_limited", ident, endpoint=endpoint, limit=max_n, window=window)
-            return True
-    rate_add(key)
-    return False
+    now = time.time()
+    with RATE_LOCK:
+        _rate_cleanup(now)
+        history = [t for t in RATE.get(key, []) if now - t < max(window for _, window in OC_SAVE_LIMITS)]
+        blocked = next(((limit, window) for limit, window in OC_SAVE_LIMITS
+                        if sum(now - t < window for t in history) >= limit), None)
+        if blocked is None:
+            RATE[key] = [*history, now]
+            return False
+    security_event("oc_save_rate_limited", ident, endpoint=endpoint, limit=blocked[0], window=blocked[1])
+    return True
 
 
 def oc_storage_charge(ident, nbytes, endpoint):
@@ -6313,6 +6323,9 @@ class Handler(BaseStaticHandler):
         ident = self._require_ident()
         if not ident:
             return
+        if oc_save_throttled(ident, "fan-submit"):
+            self._oc_action_error(429, "oc_save_rate_limited", "提交太频繁，请稍等一会儿再试")
+            return
         body = self._read_json(oc_action=True)
         if body is None:
             return
@@ -6332,6 +6345,13 @@ class Handler(BaseStaticHandler):
             if body.get(field) is not None and not isinstance(body[field], str):
                 self._oc_action_error(400, "invalid_fan_field", "该项格式无效，请重新填写。", field)
                 return
+        for field, maximum in FAN_DIRECT_TEXT_LIMITS.items():
+            if len(body.get(field) or "") > maximum:
+                self._oc_action_error(400, "fan_field_too_long", f"该项最多 {maximum} 字，请缩短。", field)
+                return
+        if "is_public" in body and type(body["is_public"]) is not bool:
+            self._oc_action_error(400, "invalid_fan_field", "公开状态无效，请重新选择。", "is_public")
+            return
         try:
             image_data = _persist_preview_reference((body.get("image_data") or "").strip())
         except ValueError as error:
@@ -6344,10 +6364,24 @@ class Handler(BaseStaticHandler):
         # 审核人员自己的设表同样要经他人审核，不再提交即通过。
         review = "pending"
         with contextlib.closing(db()) as conn, conn:
+            # Serialize count / duplicate check / insert so simultaneous submissions cannot exceed the limit.
+            conn.execute("BEGIN IMMEDIATE")
             left = fan_reject_cooldown(conn, ident["kind"], ident["uid"], "", name)
             if left:
                 self._json(429, {"code": "fan_review_cooldown", "error": FAN_COOLDOWN_MESSAGE % left,
                                  "retry_after": left})
+                return
+            owner = (ident["kind"], ident["uid"])
+            existing = conn.execute(
+                """SELECT COUNT(*) AS total, MAX(CASE WHEN name=? THEN 1 ELSE 0 END) AS same_name
+                   FROM fan_characters WHERE user_kind=? AND user_uid=? AND COALESCE(code,'')=''""",
+                (name, *owner),
+            ).fetchone()
+            if existing["same_name"]:
+                self._oc_action_error(409, "fan_submission_exists", "你已有同名投稿，请打开原稿修改。", "name")
+                return
+            if existing["total"] >= FAN_DIRECT_DRAFT_LIMIT:
+                self._oc_action_error(409, "fan_draft_limit", "直接投稿数量已达上限，请编辑已有稿件。")
                 return
             conn.execute(
                 """INSERT INTO fan_characters
