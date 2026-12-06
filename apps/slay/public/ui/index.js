@@ -5,7 +5,7 @@ import WinScreen from './win-screen.js'
 import LoseScreen from './lose-screen.js'
 import LingzhiXiuxingActivity from './lingzhi-xiuxing.js'
 import {resetSessionUnlocks} from '../content/collection-progress.js'
-import {loadRun} from '../game/save-system.js'
+import {loadRun, loadSharedRun} from '../game/save-system.js'
 import {mountAccountBar} from './account-bar.js'
 import bgm from './bgm.js'
 import {disposeAnimations} from './animations.js'
@@ -31,6 +31,7 @@ class SlayTheWeb extends Component {
 			// The game mode to start in.
 			gameMode: GameModes.splash,
 		}
+		this.handleAbandon = this.handleAbandon.bind(this)
 		this.handleWin = this.handleWin.bind(this)
 		this.handleNewGame = this.handleNewGame.bind(this)
 		this.handleContinue = this.handleContinue.bind(this)
@@ -49,23 +50,19 @@ class SlayTheWeb extends Component {
 	}
 	handleContinue(element) {
 		// 优先恢复 localStorage 局内存档；无则回退 URL hash 分享存档；都没有则新开一局
-		const saved = loadRun()
+		const saved = loadRun() || loadSharedRun()
 		if (saved) {
 			this.setState({gameMode: GameModes.gameplay, element, branch: saved?.player?.branch, savedState: saved})
 			return
 		}
-		if (window.location.hash) {
-			try {
-				const hashState = JSON.parse(decodeURIComponent(window.location.hash.split('#')[1]))
-				if (hashState && hashState.player && hashState.dungeon) {
-					this.setState({gameMode: GameModes.gameplay, element, branch: hashState.player?.branch, savedState: hashState})
-					return
-				}
-			} catch (err) {
-				/* hash 存档损坏则按新局处理 */
-			}
-		}
 		this.handleNewGame(element)
+	}
+	handleAbandon() {
+		const url = new URL(window.location.href)
+		url.hash = ''
+		window.history.replaceState(null, '', url)
+		resetSessionUnlocks()
+		this.setState({gameMode: GameModes.splash, savedState: undefined})
 	}
 	handleWin(settlement) {
 		this.setState({gameMode: GameModes.win, lastSettlement: settlement})
@@ -81,7 +78,7 @@ class SlayTheWeb extends Component {
 				onLingzhiXiuxing=${this.handleLingzhiXiuxing}
 			/>`
 		if (gameMode === GameModes.gameplay)
-			return html` <${App} element=${element} branch=${branch} difficulty=${difficulty} guild=${guild} savedState=${savedState} onWin=${this.handleWin} onLoose=${this.handleLoose} /> `
+			return html` <${App} element=${element} branch=${branch} difficulty=${difficulty} guild=${guild} savedState=${savedState} onAbandon=${this.handleAbandon} onWin=${this.handleWin} onLoose=${this.handleLoose} /> `
 		if (gameMode === GameModes.win)
 			return html` <${WinScreen} settlement=${this.state.lastSettlement} onNewGame=${this.handleNewGame} /> `
 		if (gameMode === GameModes.loose)
