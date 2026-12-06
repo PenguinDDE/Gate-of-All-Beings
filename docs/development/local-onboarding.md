@@ -108,7 +108,7 @@ npm run release:seal
 
 `local-runtime.py` 只监听本机回环地址，不启动 Tunnel、不连接香港、不修改 DNS 或 Cloudflare。
 
-本地站点按 `*.localhost` Host 分发（`huiguan.localhost`、`zszm.localhost`、`oc.localhost` 等）。现代浏览器会把 `*.localhost` 解析到回环地址，因此不需要修改 hosts 文件，也不会访问线上域名。`local-runtime.py` 会设置 `IRIDESCENTLY_LOCAL_BASE=http://localhost:<portal 端口>`，让服务端生成的链接指向本地；单独运行某个服务时也可以手动设置该变量。
+本地站点按 `*.localhost` Host 分发（`huiguan.localhost`、`zszm.localhost`、`oc.localhost` 等）。现代浏览器会把 `*.localhost` 解析到回环地址，因此不需要修改 hosts 文件，也不会访问线上域名。`local-runtime.py` 会设置 `IRIDESCENTLY_LOCAL_BASE=http://localhost:<portal 端口>`，让服务端生成的链接指向本地；单独运行某个服务时也可以手动设置该变量。未设置该变量时，裸 `127.0.0.1`/`localhost` 请求仍会生成生产链接；本地访问应使用上表的 `*.localhost` 入口。
 
 ### 3.2 Cards 单模块开发
 
