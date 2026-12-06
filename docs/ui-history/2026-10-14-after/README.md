@@ -4,4 +4,6 @@
 
 旧 UI 仅截图，见 ../2026-10-14-before/。浏览器 viewport 临时覆盖在完成后恢复。
 
+`public-poster-export.png` 的原图见[文档资产归档](../../archive/docs-assets-20261206.md)。
+
 截图保存的是网页可视内容，工具栏/滚动条不在画面内，因此 PNG/JPEG 的实际高度或宽度可小于设置的 viewport；并非所有截图都恰好为 1440×900 或 390×844。Spirit-desktop 是公网 native WebGPU 灵体试验场实际渲染截图。
