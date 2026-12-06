@@ -1,6 +1,6 @@
 // Third party dependencies
 import {html, Component} from '../web_modules/htm/preact/standalone.module.js'
-import gsap from './animations.js'
+import gsap, {disposeAnimations} from './animations.js'
 // @ts-ignore
 import Flip from '../web_modules/gsap/Flip.js'
 
@@ -9,7 +9,7 @@ import createNewGame from '../game/new-game.js'
 import {locationForFloor} from '../game/dungeon.js'
 import {createCard, getCardRewards} from '../game/cards.js'
 import {getCurrRoom, isCurrRoomCompleted, isDungeonCompleted} from '../game/utils-state.js'
-import {saveRun, clearRun, beginRun, runIdentity} from '../game/save-system.js'
+import {saveRun, clearRun, beginRun, runIdentity, discardRun} from '../game/save-system.js'
 import {reportResult} from '/shared/shared-session/progress.js'
 import {realms} from '../content/cultivation.js'
 import {settleRun, awardSoul} from '../content/soul-legacy.js'
@@ -38,6 +38,7 @@ import CardChooser from './card-chooser.js'
 import CampfireRoom from './campfire.js'
 import ShopRoom from './shop.js'
 import Menu from './menu.js'
+import {flushSharedProgress} from '../game/shared-progress.js'
 import StartRoom from './start-room.js'
 import DungeonStats from './dungeon-stats.js'
 import enableDragDrop from './dragdrop.js'
@@ -50,7 +51,6 @@ import sfx from './sounds.js'
 // 场景背景音乐：随房间/战斗/结局切换东方音景（音量低，不干扰音效；stw.bgm.setMuted(true) 可静音）
 import bgm from './bgm.js'
 
-const load = () => JSON.parse(decodeURIComponent(window.location.hash.split('#')[1]))
 
 // 灵质天赋专属选项判定：branchChoice.branch 可为单 id 或 id 数组，匹配玩家八大系天赋即亮出专属选项
 const branchChoiceActive = (bc, playerBranch) =>
@@ -117,20 +117,13 @@ export default class App extends Component {
 		const game = createNewGame(this.props.element, this.props.branch, this.props.difficulty, this.props.guild)
 		this.game = game
 
-		// 优先恢复局内存档（localStorage，由 index.js handleContinue 传入）；
-		// 其次回退 URL hash 分享存档；都没有则从新局开始。
+		// 首页负责选择续档或分享存档。
 		const resumeState = this.props.savedState
 		if (resumeState && resumeState.player && resumeState.dungeon) {
 			this.game.state = resumeState
 			this.setState(resumeState, this.dealCards)
 		} else {
-			const savedGameState = window.location.hash && load()
-			if (savedGameState) {
-				this.game.state = savedGameState
-				this.setState(savedGameState, this.dealCards)
-			} else {
-				this.setState(game.state, this.dealCards)
-			}
+			this.setState(game.state, this.dealCards)
 		}
 
 		// 开局落盘一次自动存档（之后每次 update 都会刷新）
@@ -148,6 +141,7 @@ export default class App extends Component {
 		this.enableConsole()
 	}
 	componentWillUnmount() {
+		if (this.base) disposeAnimations(this.base)
 		this.disposeDragDrop?.()
 		if (this.collectionToastTimer) clearInterval(this.collectionToastTimer)
 		if (this.collectionToastHideTimer) clearTimeout(this.collectionToastHideTimer)
@@ -199,6 +193,7 @@ stw.dealCards()`)
 		}
 	}
 	update(callback) {
+		if (this.abandoning) return
 		this.game.dequeue()
 		this.setState(this.game.state, callback)
 		// 每次状态变更后自动落盘局内存档（中途退出可继续冒险）
@@ -207,6 +202,7 @@ stw.dealCards()`)
 		bgm.setScene(sceneForState(this.game.state), this.game.state.dungeon?.y)
 	}
 	undo() {
+		if (this.abandoning) return
 		this.game.undo()
 		this.setState(this.game.state, this.dealCards)
 		saveRun(this.game.state)
@@ -269,6 +265,7 @@ stw.dealCards()`)
 	}
 	// Animate the cards in and make sure any new cards are draggable.
 	dealCards() {
+		if (!this.base || this.abandoning) return
 		gsap.effects.dealCards('.Hand .Card')
 		sfx.startTurn()
 		this.disposeDragDrop?.()
@@ -280,7 +277,25 @@ stw.dealCards()`)
 		el.style.zIndex = this.overlayIndex
 		this.overlayIndex++
 	}
+	async abandon() {
+		if (this.abandoning === 'saving' || this.abandoning === 'done') return
+		this.abandoning = 'saving'
+		disposeAnimations(this.base)
+		this.setState({abandonStatus: 'saving'})
+		try {
+			discardRun(this.game.state)
+			await flushSharedProgress()
+		} catch (error) {
+			console.error('弃局存档未能保存', error)
+			this.abandoning = 'retry'
+			this.setState({abandonStatus: 'retry'})
+			return
+		}
+		this.abandoning = 'done'
+		this.props.onAbandon()
+	}
 	handleShortcuts(event) {
+		if (this.abandoning || this.base.querySelector('#SlayAbandon[open]')) return
 		const {key} = event
 		const keymap = {
 			e: () => this.endTurn(),
@@ -729,7 +744,7 @@ stw.dealCards()`)
 				<${OverlayWithButton} id="Menu" topleft>
 					<button onClick=${() => this.toggleOverlay('#Menu')}><u>Esc</u> 关闭</button>
 					<div class="Overlay-content">
-							<${Menu} gameState=${state} game=${this.game} onUndo=${() => this.undo()} onForgeGolem=${(id) => this.handleForgeGolem(id)} />
+							<${Menu} gameState=${state} game=${this.game} onUndo=${() => this.undo()} onForgeGolem=${(id) => this.handleForgeGolem(id)} abandonStatus=${state.abandonStatus} onAbandon=${() => this.abandon()} />
 					</div>
 				<//>
 

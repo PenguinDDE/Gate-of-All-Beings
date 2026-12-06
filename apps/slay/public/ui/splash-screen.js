@@ -6,7 +6,7 @@ import {abilityBranches} from '../content/ability-branches.js'
 import {guildBranches} from '../content/guild-branches.js'
 import {DIFFICULTIES} from '../content/difficulty.js'
 import {todayDaily, formatDailyPassive} from '../content/daily.js'
-import {hasRun} from '../game/save-system.js'
+import {hasRun, loadSharedRun} from '../game/save-system.js'
 import {readGame,onGameChange} from '/shared/shared-session/game.js'
 import {loadProgress, collectionSummary} from '../game/lingzhi-progress.js'
 import {computeLingzhiBonus, lingzhiBonusLine, getLingzhiSettlement, lingzhiSettlementLine} from '../content/lingzhi-bonus.js'
@@ -136,7 +136,7 @@ export default class SplashScreen extends Component {
 					<p class="Splash-elementHint">难度影响敌人血量与战利品倍率：${DIFFICULTIES.map((d) => `${d.name}（血量 x${d.hpMult}${d.bossHpMult !== 1 ? ` / Boss x${d.bossHpMult}` : ''}，奖励 x${d.rewardMult}${d.startingHealthBonus ? `，开局生命 +${d.startingHealthBonus}` : ''}）`).join('；')}</p>
 				</div>
 				<ul class="Options">
-					${location.hash || hasRun()
+					${hasRun() || loadSharedRun()
 						? html`
 							<li><button autofocus onClick=${props.onContinue}>继续游戏</button></li>
 							<li><button autofocus onClick=${startGame}>新游戏</a></li>

@@ -9,8 +9,13 @@ import {elementMasteryByElement} from '../content/element-mastery.js'
 import {formatDailyPassive} from '../content/daily.js'
 import {abilityBranchById, branchPassiveTotal} from '../content/ability-branches.js'
 
-const save = (state) => (window.location.hash = encodeURIComponent(JSON.stringify(state)))
-const abandonGame = () => (window.location = window.location.origin)
+import {runIdentity, serializeRun} from '../game/save-system.js'
+
+const save = (state) => {
+	const url = new URL(window.location.href)
+	url.hash = encodeURIComponent(serializeRun({...state, sharedRunId: runIdentity(state)}))
+	window.history.replaceState(window.history.state, '', url)
+}
 
 // —— 被动加成 → 中文文案（键与法宝/羁绊/本命被动对齐）——
 const PASSIVE_LABELS = {
@@ -180,7 +185,7 @@ function CultivationPanel({gameState, onBack}) {
 	`
 }
 
-export default function Menu({game, gameState, onUndo, onForgeGolem}) {
+export default function Menu({game, gameState, onUndo, onForgeGolem, abandonStatus, onAbandon}) {
 	const [showPanel, setShowPanel] = useState(false)
 	const [showAchievements, setShowAchievements] = useState(false)
 	const [showForge, setShowForge] = useState(false)
@@ -249,9 +254,20 @@ export default function Menu({game, gameState, onUndo, onForgeGolem}) {
 					</button>
 				</li>
 				<li>
-					<button onclick=${() => abandonGame()}>放弃游戏</button>
+					<button onclick=${() => document.getElementById('SlayAbandon').showModal()}>放弃本局</button>
 				</li>
 			</ul>
+
+			<dialog id="SlayAbandon" aria-labelledby="SlayAbandonTitle"
+				onCancel=${event => { if (abandonStatus) event.preventDefault() }}>
+				<h2 id="SlayAbandonTitle">放弃本局？</h2>
+				<p>本局进度将清除，无法继续。已有的图鉴、传承和修行记录会保留。</p>
+				${abandonStatus === 'retry' && html`<p role="alert">暂时无法保存弃局结果，请重试。</p>`}
+				${!abandonStatus && html`<button autofocus onclick=${event => event.currentTarget.closest('dialog').close()}>取消</button>`}
+				<button disabled=${abandonStatus === 'saving'} onclick=${onAbandon}>
+					${{saving: '正在保存', retry: '重试弃局'}[abandonStatus] || '确认放弃'}
+				</button>
+			</dialog>
 
 			<${History} future=${game.future.list} past=${game.past.list} />
 

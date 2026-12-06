@@ -9,6 +9,7 @@ let activeRunId
 export function beginRun(state) { activeRunId=state?.sharedRunId||crypto.randomUUID();return activeRunId }
 export function runIdentity(state) { return state?.sharedRunId||activeRunId||beginRun(state) }
 const SAVE_KEY = 'lxz-rebirth-run-v1'
+const DISCARDED_KEY = 'lxz-rebirth-discarded-runs-v1'
 const PROFILE_KEY = 'lxz-rebirth-profile-v1'
 
 // 可注入 storage（node 验证脚本注入内存 mock；浏览器默认使用全局 localStorage）
@@ -19,6 +20,27 @@ export function setStorage(s) {
 function getStorage() {
 	if (injectedStorage) return injectedStorage
 	return defaultStorage
+}
+
+function discardedRuns() {
+	return JSON.parse(getStorage().getItem(DISCARDED_KEY) || '[]')
+}
+
+export function discardRun(state) {
+	const id = runIdentity(state)
+	const discarded = discardedRuns()
+	if (!discarded.includes(id)) getStorage().setItem(DISCARDED_KEY, JSON.stringify([...discarded, id]))
+	getStorage().removeItem(SAVE_KEY)
+}
+
+export function loadSharedRun(hash = window.location.hash) {
+	if (!hash) return null
+	try {
+		const state = deserializeRun(decodeURIComponent(hash.slice(1)))
+		return isValidRunState(state) && !discardedRuns().includes(state.sharedRunId) ? state : null
+	} catch {
+		return null
+	}
 }
 
 // 快照合法性校验：必须包含可继续游玩的核心字段
@@ -81,6 +103,7 @@ export function saveRun(state) {
 	if (!storage) return false
 	if (!isValidRunState(state)) return false
 	try {
+		if (discardedRuns().includes(runIdentity(state))) return false
 		const node = state.dungeon?.graph?.[state.dungeon.y]?.[state.dungeon.x]
 		const payload = {
 			version: 1,
@@ -114,7 +137,7 @@ export function loadRun() {
 	try {
 		const payload = JSON.parse(raw)
 		if (!payload || !payload.state) return null
-		if (!isValidRunState(payload.state)) {
+		if (!isValidRunState(payload.state) || discardedRuns().includes(payload.state.sharedRunId)) {
 			clearRun()
 			return null
 		}

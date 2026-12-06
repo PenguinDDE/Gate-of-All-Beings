@@ -91,7 +91,7 @@ async function openCase(browser, base) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(error.stack));
   page.on('console', m => {if (m.type() === 'error' && !m.text().startsWith('Failed to load resource:')) console.error(m.text());});
   const homeReady = () => page.locator('#home').waitFor();
   const goHome = async () => {
@@ -195,6 +195,56 @@ async function openCase(browser, base) {
     assert.equal(slay.reports.length,1,'Slay must not repeat settlement on re-entry');
     assert.deepEqual(slay.errors, []);
     console.log('PASS real Slay: floor 1 checkpoint and local queue flushed; Continue preserved run; one defeat settlement survived re-entry');
+    const readSlay = () => page.evaluate(async () => {
+      const {readMode, readGame} = await import('/shared/shared-session/game.js');
+      const record = await readMode('slay');
+      const {['lxz-rebirth-run-v1']: active, ['lxz-rebirth-discarded-runs-v1']: discarded, ...crossRun} = record.snapshot.storage;
+      return {crossRun, resources:(await readGame()).resources};
+    });
+    await splash.locator('.Splash-elementItem').filter({hasText:'锋锐金系'}).click();
+    await splash.locator('.Splash-guildItem').filter({hasText:'苍南总馆'}).click();
+    await splash.getByRole('button',{name:'开始',exact:true}).click();
+    await page.locator('#Map[open] slay-map-node[can-visit="true"]').first().click();
+    await slayCheckpoint(1);
+    const beforeAbandon = await run();
+    const beforeProfile = await readSlay();
+    await page.locator('.App').focus();
+    await page.keyboard.press('Escape');
+    const menu = page.locator('#Menu[open]');
+    await menu.getByRole('button',{name:'保存',exact:true}).click();
+    const sharedUrl = page.url();
+    const abandon = menu.getByRole('button',{name:'放弃本局',exact:true});
+    const dialog = page.getByRole('dialog',{name:'放弃本局？',exact:true});
+    await abandon.click();
+    await page.keyboard.press('e');
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'hidden'});
+    assert.deepEqual(await run(),beforeAbandon);
+    await abandon.click();
+    await dialog.getByRole('button',{name:'取消',exact:true}).click();
+    assert.deepEqual(await run(),beforeAbandon);
+    await abandon.click();
+    await dialog.getByRole('button',{name:'确认放弃',exact:true}).evaluate(button => {
+      button.click();
+      button.click();
+    });
+    await splash.getByRole('button',{name:'开始',exact:true}).waitFor();
+    await slayCheckpoint(null);
+    assert.equal(await run(),null);
+    assert.deepEqual(await readSlay(),beforeProfile,'Discard must preserve cross-run data and grant no reward');
+    assert.equal(slay.reports.length,1,'Discard must not report a result');
+    assert.equal(await splash.getByRole('button',{name:'继续游戏',exact:true}).count(),0);
+    await slay.revisit('slay', async () => {
+      await splash.getByRole('button',{name:'开始',exact:true}).waitFor();
+      assert.equal(await run(),null);
+    });
+    await page.goto(sharedUrl);
+    await splash.getByRole('button',{name:'开始',exact:true}).waitFor();
+    assert.equal(await splash.getByRole('button',{name:'继续游戏',exact:true}).count(),0);
+    assert.deepEqual(await readSlay(),beforeProfile);
+    assert.equal(slay.reports.length,1);
+    assert.deepEqual(slay.errors, []);
+    console.log('PASS Slay abandon: Escape and Cancel preserved the run; double confirm removed it with no reward, statistic or report; no resume from history or share URL');
     await slay.context.close();
 
     const cards = await openCase(browser, base);

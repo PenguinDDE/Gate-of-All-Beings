@@ -73,14 +73,16 @@ export class SlayMap extends Component {
 
 		// Add references to our DOM elements on the graph. Why?
 		// no set state because we don't want to rerender
-		if (!this.didDrawPaths) {
-			this.didDrawPaths = true
-			const resizeObserver = new ResizeObserver(() => {
-				console.log('Drawing map')
-				this.drawPaths()
+		if (!this.resizeObserver) {
+			this.resizeObserver = new ResizeObserver(() => {
+				if (this.base) this.drawPaths()
 			})
-			resizeObserver.observe(this.base)
+			this.resizeObserver.observe(this.base)
 		}
+	}
+
+	componentWillUnmount() {
+		this.resizeObserver?.disconnect()
 	}
 
 	// Draws SVG lines between the DOM nodes from the dungeon's path.

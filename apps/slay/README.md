@@ -12,6 +12,13 @@ This is a browser-based card game and engine based on Slay The Spire, a fantasti
 
 After many runs in the Spire, I really got into the theory behind the game. Inspired by the STS modding community, I thought it'd be neat and a great learning experience to try and implement the core logic of the game in JavaScript for the web. And that is what _Slay the Web_ is: a kind of stable, UI agnostic game engine and an example UI for the web.
 
+## 主动弃局
+
+局中菜单的「放弃本局」需要再次确认。取消或按 Esc 后原样继续。
+确认后本局作废，清除自动续档，返回《重生之门》首页。用同一浏览器打开该局的分享链接也不会恢复对局。
+已有图鉴、传承、修行档案等跨局数据会保留。弃局不发奖、不记失败或排行榜统计，也不提交结算上报。
+存档确认完成前无法继续操作该局。保存失败时可重试。
+
 ## Documentation
 
 If you're interested in contributing to the game or merely curious how it works, see [the documentation](DOCUMENTATION.md).
