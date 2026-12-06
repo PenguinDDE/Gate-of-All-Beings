@@ -57,7 +57,7 @@
 
 `npm run test:huiguan-auth-next` 校验登录后的 `next` 回跳严格匹配 HTTPS 主站域名白名单。`npm run test:oauth-mock` 启动本机临时 SQLite 数据根目录和 loopback Mock Provider，并用 Playwright 覆盖登录、state 过期与重放、Cookie、重启后的 Session、退出、拒绝授权和 Token 错误；不访问真实 Provider、生产数据库或真实凭据。CI 在 PR 和候选分支推送时运行这些检查。真实 USSO 应用行为仍需独立测试应用验收；当前客户端未实现 PKCE，也未验证 ID Token nonce，因此 Mock 结果不代表这些协议能力已覆盖。
 
-本地未发布的首屏性能修正：head 精确预加载 intro / gate / homepage 脚本，先初始化门景再加载共享导航和内容；fallback 使用监听先于 load、幂等 ready 与 8 秒出口，未缩短模型动画时间轴。真实测量、延迟导航与视频 smoke 见 [加载审查](../../docs/zszm-loading-audit.md)。正式服务仍读取发布快照，源码通过不等于线上已生效。
+本地未发布的首屏性能修正：head 精确预加载 intro / gate / homepage 脚本，先初始化门景再加载共享导航和内容；fallback 使用监听先于 load、幂等 ready 与 8 秒出口，未缩短模型动画时间轴。真实测量、延迟导航与视频 smoke 见 [加载与性能](../../docs/zszm-performance.md)。正式服务仍读取发布快照，源码通过不等于线上已生效。
 
 共享会话签名使用 `HX_SSO_SECRET`。邮箱验证邮件使用 `ACCOUNT_EMAIL_SMTP_*`；两者都支持环境变量优先、本机 Git 忽略的 `server/.env.local` 作为回退配置，样例在 `services/platform/.env.example`。邮箱 SMTP 凭据应使用邮箱客户端授权码，不要复用邮箱网页登录密码。配置邮件后重启会馆服务；不要把真实密钥提交进 Git。
 
@@ -89,7 +89,7 @@
 
 `show.html?code=...` 复用原有 `/api/get-character`（`/api/huiguan/get-character` 为合法别名）。OC 优先读取原始展示 HTML；`poster-<id>` 属于 SQLite 海报实体，不能当成 OC 的 `char_code`。海报按自己的 ID、公开状态和完整所有者身份读取，图片保持原始上传引用。原始 OC 已不存在但公开画廊保留的资料可作为明确标注的公开快照显示，不创建或覆盖用户设表。实现位于 `services/platform/showcase_document.py`。
 
-读取失败须区分资料不存在与服务不可用，提供重试和节点选择，不能一律要求玩家重新生成、覆盖已有资料。本轮候选与线上状态见 [访问与带宽报告](../../docs/access-and-bandwidth-20261019.md)。
+读取失败须区分资料不存在与服务不可用，提供重试和节点选择，不能一律要求玩家重新生成、覆盖已有资料。本轮候选与线上状态见 [访问与带宽报告](../../docs/changelog/access-and-bandwidth-20261019.md)。
 # Images
 
 Artwork and material thumbnails marked with `data-original-image` share one interaction: hover a specific image to see an overlay on the image with “查看原图” and “不再提示”; the first opens that image's full source, while the second remembers the choice in this browser. Clicking the image itself also opens its original. The viewer handles dynamically inserted gallery cards and removes the thumbnail-only `t=1` parameter from the official image endpoints. Keep the marker on the image itself so the action remains tied to the asset under the pointer.

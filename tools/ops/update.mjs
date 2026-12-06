@@ -210,7 +210,7 @@ async function runCode() {
   report.branch = git("branch", "--show-current");
   report.previousCommit = git("rev-parse", "HEAD");
   const allowlist = new Set([
-    ".gitignore", "README.md", "docs/README.md", "docs/assets.md", "docs/update-system.md",
+    ".gitignore", "README.md", "docs/README.md", "docs/assets.md", "docs/release-workflow.md",
     "package.json", "package-lock.json", "tools/ops/run-ops.mjs",
   ]);
   const changed = filesChanged();

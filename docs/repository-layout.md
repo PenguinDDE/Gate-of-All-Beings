@@ -91,4 +91,4 @@ Git 切换分支时只移动受版本控制的文件。被忽略的本地文件�
 
 ## 历史文档
 
-`docs/ai-handoff`、`docs/security`、`docs/maintenance`、`docs/ui-history`、`docs/design-reference`、`docs/archive`、设计系统审计，以及带日期的报告、审计和交接（如 `*-20261019.md`、`release-architecture-v2.md`、`zszm-loading-audit.md`、`SESSION_HANDOFF.md`）记录当时的状态，保留原路径；按上表换算。
+历史文档集中在 `docs/changelog/`（带日期的生产审计、安全复查、AI 交接）和 `docs/archive/`（旧交接、发布架构 v2、文档资产清单）；`docs/ui-history`、`docs/design-reference` 只保留文字说明。2026-12 起旧 zszm 报告路径不再保留：流程、身份与存档合并为 `docs/zszm-current-state.md`，加载与启动性能合并为 `docs/zszm-performance.md`。上表的旧路径仍适用于香港线。

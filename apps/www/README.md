@@ -46,6 +46,6 @@ npm run release:seal # 与 site 候选一起封存为不可变 Release
 
 Connections 顶部项目足迹在 `connections.html` 的 `#project-history` 中追加节点；日期来自 `docs/项目鸣谢/感谢各位.md`，未补猜年份。每次有较大改动正式发布时，都在这里补一条日期和简短变更说明；同一发布周期内相关小提交合并为一条，随发布页面一同更新。特别感谢与可折叠的 13 位社区贡献者分别在 `#with-thanks`、`#community-thanks`，描述以用户确认版本为准。抖音与小红书分享链接归佳霖个人，在 `#contact`，不属于小黑窝社区。三张二维码为 `assets/wechat-personal-qr.png`、`assets/wechat-reward-qr.png`、`assets/wechat-group-qr.png`；旧群码已原路径替换，页面附版本参数刷新缓存，群码到期需要更换图片并更新有效期提示。二维码不裁切、不重绘，点击可查看原图。视觉样式仍在 `styles/connections.css`，未变更友站 / 常规鸣谢的管理接口。
 
-此前的首页验收基线截图（2026-10-04）保存在根目录 `docs/homepage-acceptance-assets/`：桌面见 [`desktop-1440.png`](../../docs/homepage-acceptance-assets/desktop-1440.png)，手机见 [`mobile-390.png`](../../docs/homepage-acceptance-assets/mobile-390.png)。
+此前的首页验收基线截图（2026-10-04）原图存于工作区 `archive/20261206-docs-assets/docs/homepage-acceptance-assets/`：桌面 `desktop-1440.png`，手机 `mobile-390.png`。原路径与校验见[文档资产归档](../../docs/archive/docs-assets-20261206.md)。
 
 发布边界：`build:site` 从审查后的 Git HEAD 冻结静态页面/Python源码，封存后由本机启动器或部署控制器重启服务。运行期 links.json/thanks.json 位于外部 data 根的 `homepage/config/`，管理员编辑不写入源码或 Release。Gallery 核心在 gallery-engine；实验/参考已迁往外部 Labs。

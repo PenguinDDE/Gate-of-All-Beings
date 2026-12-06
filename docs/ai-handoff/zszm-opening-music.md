@@ -14,7 +14,7 @@
 - `npm run check:game` 通过。
 - `npm run build` 通过，构建产物包含两份 MP3；Vite 报告部分 JS chunk 超过 500 kB，Card 的 gateEmbed chunk 585 kB。另有已有其他模块的动态/静态导入提示。
 - 本地可见浏览器确认菜单打开、选项单行、Escape 关闭并还焦、选择配乐、静音后恢复为上次曲目，以及刷新后曲目/静音记忆；约 391px 宽视口下菜单也能完整显示。
-- 真实账户跨设备行为、完整生产代理链路、真机低端设备帧率和配乐切换时机的人耳感受，需单独确认；本地浏览器测试记录见 `docs/zszm-flow-integration.md` 对应日期的验收段。
+- 真实账户跨设备行为、完整生产代理链路、真机低端设备帧率和配乐切换时机的人耳感受，需单独确认；本地浏览器测试记录见 `docs/zszm-current-state.md` 对应日期的验收段。
 - 本次只改本地工作源码与说明文件，没有提交、推送、构建候选或发布。
 - 根工作区有其他已存在的改动；仅处理本交接所列相关路径，不要清理或暂存整个工作区。
 
@@ -26,4 +26,4 @@
 - `server/app/src/cards/src/gate/GameShell.tsx`
 - `server/app/src/cards/src/gate/audio/`
 - `server/app/src/cards/README.md`
-- `docs/zszm-flow-integration.md`
+- `docs/zszm-current-state.md`
