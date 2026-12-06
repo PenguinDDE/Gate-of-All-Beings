@@ -83,9 +83,9 @@ def _local_url(service, path=""):
 
 
 def site_url(service, path="", host=None):
-    if host in DEVELOPMENT_HOSTS or (host is None and LOCAL_PORT):
+    if host in LOCAL_HOSTS or (host in DEVELOPMENT_HOSTS and LOCAL_PORT) or (host is None and LOCAL_PORT):
         return _local_url(service, path)
-    root = domain_root(host) if host else SITE_DOMAIN
+    root = SITE_DOMAIN if host in DEVELOPMENT_HOSTS else (domain_root(host) if host else SITE_DOMAIN)
     if not root:
         raise ValueError("cannot construct URLs from an unapproved host")
     prefix = CONFIG["services"][service]

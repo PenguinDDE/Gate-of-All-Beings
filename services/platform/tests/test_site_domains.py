@@ -546,6 +546,10 @@ console.log(JSON.stringify(out));"""
         self.assertEqual(result.stdout.split(), ["huiguan", "http://zszm.localhost:8080/#home", "http://zszm.localhost:8080/#home",
                                                  "http://zszm.localhost:8080/#home", "True", "True"])
         self.assertNotEqual(isolated_python("import site_domains", IRIDESCENTLY_LOCAL_BASE="https://localhost:8080").returncode, 0)
+        plain = isolated_python("import site_domains as d; print(d.site_url('huiguan', '/show.html', '127.0.0.1'))",
+                                IRIDESCENTLY_LOCAL_BASE="")
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertEqual(plain.stdout.strip(), "https://huiguan.iridescently.xyz/show.html")
 
     def test_browser_local_hosts_stay_on_localhost(self):
         script = r"""
