@@ -93,3 +93,7 @@
 # Images
 
 Artwork and material thumbnails marked with `data-original-image` share one interaction: hover a specific image to see an overlay on the image with “查看原图” and “不再提示”; the first opens that image's full source, while the second remembers the choice in this browser. Clicking the image itself also opens its original. The viewer handles dynamically inserted gallery cards and removes the thumbnail-only `t=1` parameter from the official image endpoints. Keep the marker on the image itself so the action remains tied to the asset under the pointer.
+
+## 会馆登录 IP 留存
+
+管理员可在成员后台查看本次和上次登录 IP。站内账户和统一登录账户都按每条记录的登录时间计算 180 天留存。服务启动时清理，运行期间每小时清理一次，管理员读取时也会立即清理。缺少原始登录时间的旧 IP 记录会清除。

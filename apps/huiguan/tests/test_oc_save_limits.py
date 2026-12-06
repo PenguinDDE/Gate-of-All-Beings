@@ -80,6 +80,12 @@ class SaveLimits(unittest.TestCase):
         self.assertEqual(record['data']['images'], [expected])
         html = sheet('normal-1', '角色normal-1', '内容')['html']
         self.assertEqual(record['html_ref'], hashlib.sha256(html.encode()).hexdigest() + '.html')
+        # 展示页只公开已投稿的设定；这里登记一条公开同人记录。
+        with app.DB_LOCK:
+            conn = app.db()
+            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local',?,'normal-1','normal-1',1,'approved')",
+                         (str(self.owner()['uid']),))
+            conn.commit(); conn.close()
         with contextlib.closing(__import__('urllib.request').request.urlopen(self.base + '/api/get-character?code=normal-1')) as page:
             self.assertIn('内容', page.read().decode())
 

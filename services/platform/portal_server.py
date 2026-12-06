@@ -380,6 +380,9 @@ if __name__ == "__main__":
         daemon_threads = True
         request_queue_size = 1024  # default backlog of 5 drops connections under a signup burst
 
+        def service_actions(self):
+            huiguan.maintain_login_ips()
+
         def get_request(self):
             # Idle keep-alive sockets (cloudflared holds many) otherwise pin one thread each forever.
             conn, addr = super().get_request()

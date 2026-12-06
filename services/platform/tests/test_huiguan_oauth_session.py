@@ -292,6 +292,9 @@ class FakeRequest:
         self.client_address = ("127.0.0.1", 40000)
         self.sent = []
 
+    def _client_ip(self):
+        return "127.0.0.1"
+
     def _oauth_callback(self):
         return app.Handler._oauth_callback(self)
 

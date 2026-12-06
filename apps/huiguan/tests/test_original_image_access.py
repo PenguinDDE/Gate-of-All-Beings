@@ -249,7 +249,11 @@ class OriginalImageAccessTest(unittest.TestCase):
             self.assertEqual((preview_status, preview_headers["Content-Type"]), (200, "image/webp"), who)
             self.assertNotEqual(preview_body, char_original)
         showcase = f'<html><body><img src="/assets/uploads/{upload_name}"></body></html>'
-        Path(huiguan.DATA_FILE).write_text(json.dumps({"local_7": [{"code": "showcase", "html": showcase, "data": {}}]}), encoding="utf-8")
+        Path(huiguan.DATA_FILE).write_text(json.dumps({"local:7": [{"code": "showcase", "html": showcase, "data": {}}]}), encoding="utf-8")
+        with huiguan.DB_LOCK:
+            conn = huiguan.db()
+            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local','7','showcase','showcase',1,'approved')")
+            conn.commit(); conn.close()
         status, _, html = self.get("/api/get-character?code=showcase")
         self.assertEqual(status, 200)
         self.assertNotIn("/assets/uploads/", html.decode("utf-8"))
