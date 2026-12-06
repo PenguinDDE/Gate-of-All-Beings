@@ -2359,6 +2359,10 @@ class Handler(BaseStaticHandler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        # The portal ingress already refuses a foreign Origin; this is the same gate for the standalone
+        # server. Any of our own roots is accepted because the management app posts here with credentials.
+        if not request_origin_allowed(self, any_root=True):
+            return self._json(403, {"error": "请求来源无效"})
         if self._lab_auth_route(path):
             return
         if path.startswith("/api/huiguan/"):
@@ -2537,10 +2541,12 @@ class Handler(BaseStaticHandler):
         self._json(200, {"schemes": schemes})
 
     def _api_color_schemes_save(self):
-        try:
-            body = json.loads((self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}").decode("utf-8"))
-        except Exception:
-            self._json(400, {"error": "JSON 解析失败"}); return
+        body = self._read_json(max_bytes=4096)
+        if body is None:
+            return
+        ip = self._client_ip()
+        if rate_blocked(f"color-scheme:{ip}", 20, 3600):
+            self._json(429, {"error": "保存太频繁啦，请稍后再试～"}); return
         primary_name = (body.get("primary_name") or "").strip()
         accent_name = (body.get("accent_name") or "").strip()
         primary = (body.get("primary") or "").strip().lower()
@@ -2566,6 +2572,7 @@ class Handler(BaseStaticHandler):
             conn.close()
         except Exception:
             self._json(500, {"error": "保存配色失败"}); return
+        rate_add(f"color-scheme:{ip}")
         self._json(200, {"ok": True, "id": rid, "name": name, "primary_name": primary_name, "accent_name": accent_name, "primary": primary, "accent": accent})
 
     def _api_color_schemes_delete(self):
@@ -2573,10 +2580,9 @@ class Handler(BaseStaticHandler):
         ident = self._require_ident()
         if not ident:
             return
-        try:
-            body = json.loads((self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}").decode("utf-8"))
-        except Exception:
-            self._json(400, {"error": "JSON 解析失败"}); return
+        body = self._read_json(max_bytes=4096)
+        if body is None:
+            return
         sid = body.get("id")
         if sid is None:
             self._json(400, {"error": "缺少 id"}); return
@@ -2823,12 +2829,8 @@ class Handler(BaseStaticHandler):
             self._json(409, {"error": "该用户名已被注册"})
             return
 
-        # 首个注册账号自动成为管理员（正常情况下站长 USSO 已是管理员）
-        conn = db()
-        n_local = conn.execute("SELECT COUNT(*) c FROM local_users").fetchone()["c"]
-        conn.close()
-        has_admin = bool(ADMIN_USSO_IDS) or n_local > 0
-        role = "executor" if has_admin else "admin"
+        # 默认执行者：ADMIN_USSO_IDS 固定含站长账号，站长走 USSO 登录，站内首个注册者没有理由当管理员。
+        role = "executor"
 
         pass_hash = hash_password(password)  # scrypt is slow: never hold DB_LOCK while hashing
         with DB_LOCK:
@@ -2940,6 +2942,8 @@ class Handler(BaseStaticHandler):
                            cookie=[self._session_cookie(session_id),
                                    self._sso_cookie(usso_email["user_id"], "usso", ident.get("name") or "")])
                 return
+            if usso_email:
+                login_failed(username, ip)  # one counter for every USSO password check, or this form is a free oracle
             if not get_local_user_by_name(username):
                 self._json(401, {"error": "用户名或密码错误"}); return
 
@@ -2963,9 +2967,6 @@ class Handler(BaseStaticHandler):
         # —— USSO 账号的密码登录（避免把它当成新用户名去注册）——
         usso = find_usso_password_login(username) if username else None
         if usso and verify_password(password, usso["pass_hash"]):
-            rkey = f"login:{username.lower()}|{ip}"
-            if rate_blocked(rkey, 8, 600):
-                self._json(429, {"error": "尝试次数过多，请 10 分钟后再试"}); return
             record_login("usso", usso["user_id"], ip)
             session_id = create_session("usso", usso["user_id"], request_root(self))
             ident = resolve_identity("usso", usso["user_id"])
@@ -2973,6 +2974,8 @@ class Handler(BaseStaticHandler):
                        cookie=[self._session_cookie(session_id),
                                self._sso_cookie(usso["user_id"], "usso", ident.get("name") or "")])
             return
+        if usso:
+            login_failed(username, ip)
 
         # 兜底：该标识属于既有 USSO 账号时，绝不新建站内账号
         # （旧客户端可能仍向 /api/auth 提交「昵称+密码」，此时应提示去登录而不是建号）
@@ -4716,10 +4719,13 @@ class Handler(BaseStaticHandler):
             conn = db()
             n = conn.execute("SELECT COUNT(*) c FROM official_fanart WHERE character_id=? AND user_kind=? AND user_uid=?",
                              (cid, ident["kind"], str(ident["uid"]))).fetchone()["c"]
+            conn.close()
             if n >= self.FANART_MAX_PER_USER_CHAR:
-                conn.close()
                 self._json(400, {"error": f"同一角色最多投稿 {self.FANART_MAX_PER_USER_CHAR} 张图"}); return
-            url = store_image(*image)
+        # Image work is slow; keep it out of DB_LOCK or every other write waits for it.
+        url = store_image(*image)
+        with DB_LOCK:
+            conn = db()
             cur = conn.execute("INSERT INTO official_fanart (character_id, user_kind, user_uid, user_name, image_url, caption, created_at) "
                                "VALUES (?,?,?,?,?,?,?)",
                                (cid, ident["kind"], str(ident["uid"]), ident.get("nickname") or ident.get("username") or "", url, caption, now_iso()))
@@ -5231,11 +5237,14 @@ class Handler(BaseStaticHandler):
         self._json(200, {"ok": True, "msg": "图片已添加", "image_id": new_id})
 
     def _api_official_sticker_upload(self):
-        body = self._read_image_form()
-        if body is None:
-            return
         ident = self._require_ident()
         if not ident:
+            return
+        ukey, ikey = f"sticker:u:{ident['kind']}:{ident['uid']}", f"sticker:ip:{self._client_ip()}"
+        if rate_blocked(ukey, 5, 86400) or rate_blocked(ikey, 10, 3600):
+            self._json(429, {"error": "上传有点频繁，请稍后再试～"}); return
+        body = self._read_image_form()
+        if body is None:
             return
         cid_raw = body.get("character_id")
         filename = (body.get("filename") or "").strip()
@@ -5281,7 +5290,7 @@ class Handler(BaseStaticHandler):
             self._json(500, {"error": "保存图片失败"}); return
         # 写入 character_images（image_type='sticker'）与 sticker_uploads 旁路表
         w = _worldview_connection()
-        w.execute("CREATE TABLE IF NOT EXISTS sticker_uploads (id INTEGER PRIMARY KEY AUTOINCREMENT, image_id INTEGER NOT NULL UNIQUE, kind TEXT NOT NULL, uid TEXT NOT NULL, nickname TEXT DEFAULT '', created_at TEXT DEFAULT (datetime('now','localtime')))")
+        ensure_sticker_table(w)
         cur = w.execute("INSERT INTO character_images (character_id, image_path, image_type, description, created_at) VALUES (?,?,?,?,datetime('now'))",
                         (cid, path, "sticker", desc[:200]))
         new_id = cur.lastrowid
@@ -5297,6 +5306,7 @@ class Handler(BaseStaticHandler):
             keys_to_del = [k for k in _WV_CACHE["data"] if isinstance(k, tuple) and len(k) > 0 and k[0] == "list"]
             for k in keys_to_del:
                 del _WV_CACHE["data"][k]
+        rate_add(ukey); rate_add(ikey)
         self._json(200, {"ok": True, "msg": "表情包已上传", "image_id": new_id})
 
     def _api_official_image_delete(self):
@@ -6056,6 +6066,8 @@ class Handler(BaseStaticHandler):
         ident = self._require_ident_optional()
         if not d["is_public"] and not (ident and ident["kind"] == d["user_kind"] and str(ident["uid"]) == str(d["user_uid"])):
             self._json(403, {"error": "该海报未公开"}); return
+        d.pop("user_kind", None)
+        d.pop("user_uid", None)  # a public poster must not hand out the owner's account id
         d["is_public"] = bool(d["is_public"])
         self._json(200, {"poster": d})
 

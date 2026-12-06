@@ -165,6 +165,19 @@ class OriginBoundary(unittest.TestCase):
                 self.assertEqual(site_domains.allowed_origin(origin, host, same_service=True), expected)
         self.assertTrue(site_domains.allowed_origin("https://oc.iridescently.cn", "www.iridescently.cn"))
 
+    def test_any_root_accepts_sibling_roots_but_never_a_foreign_origin(self):
+        # The shared-SSO applications post to each other with credentials, so the huiguan POST gate
+        # opts into every root of the domain map (see do_POST in apps/huiguan/server_huiguan.py).
+        def allowed(*headers, **kwargs):
+            request = Request([("Host", "huiguan.iridescently.xyz"), *headers])
+            return site_domains.request_origin_allowed(request, **kwargs)
+        self.assertFalse(allowed(("Origin", "https://zszm.iridescently.cn")))
+        self.assertTrue(allowed(("Origin", "https://zszm.iridescently.cn"), any_root=True))
+        self.assertFalse(allowed(("Origin", "https://evil.example"), any_root=True))
+        self.assertFalse(allowed(("Origin", "https://huiguan.iridescently.xyz.evil.example"), any_root=True))
+        self.assertFalse(allowed(("Origin", "http://zszm.iridescently.cn"), any_root=True))
+        self.assertTrue(allowed(any_root=True))  # a non-browser client sends no Origin
+
 
 class CookiesAndSessions(unittest.TestCase):
     def test_cookie_domain_is_the_request_root_and_never_a_shared_suffix(self):

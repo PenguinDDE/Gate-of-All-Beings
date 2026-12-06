@@ -193,7 +193,9 @@ def allowed_origin(origin, host=None, *, referer=False, same_service=False):
         return False
 
 
-def request_origin_allowed(handler, *, missing=True, same_service=False):
+def request_origin_allowed(handler, *, missing=True, same_service=False, any_root=False):
+    """any_root=True accepts an Origin from any root in the domain map: the shared-SSO applications call
+    each other with credentials across roots, so only a foreign Origin is refused there."""
     headers = handler.headers
     origins = headers.get_all("Origin", []) if hasattr(headers, "get_all") else [headers["Origin"]] if headers.get("Origin") else []
     if len(origins) > 1:
@@ -204,7 +206,8 @@ def request_origin_allowed(handler, *, missing=True, same_service=False):
         parsed = urlsplit(value)
         if parsed.scheme == "http" and parsed.netloc == headers.get("Host", "") and not parsed.username and not parsed.password:
             return not origins or (not parsed.path and not parsed.query and not parsed.fragment)
-    return allowed_origin(value, request_host(handler), referer=not origins, same_service=same_service) if value else missing
+    host = None if any_root else request_host(handler)
+    return allowed_origin(value, host, referer=not origins, same_service=same_service) if value else missing
 
 
 def cors_headers(handler, *, credentials=True):
