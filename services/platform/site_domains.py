@@ -22,7 +22,22 @@ ALLOWED_ROOTS = tuple(_configured)
 HOST_MAP = {f"{prefix}.{root}" if prefix else root: (service, root)
             for root in ALLOWED_ROOTS for service, prefix in CONFIG["services"].items()}
 PRODUCTION_HOSTS = frozenset(HOST_MAP)
-DEVELOPMENT_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+LOCAL_HOST_MAP = {f"{prefix}.localhost" if prefix else "localhost": service
+                  for service, prefix in CONFIG["services"].items()}
+LOCAL_HOSTS = frozenset(LOCAL_HOST_MAP)
+DEVELOPMENT_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"}) | LOCAL_HOSTS
+_LOCAL_BASE = os.environ.get("IRIDESCENTLY_LOCAL_BASE", "").strip().rstrip("/")
+if _LOCAL_BASE:
+    try:
+        _local_base = urlsplit(_LOCAL_BASE)
+        LOCAL_PORT = _local_base.port
+    except ValueError:
+        raise ValueError("IRIDESCENTLY_LOCAL_BASE must be http://localhost[:port]") from None
+    if _local_base.scheme != "http" or _local_base.hostname != "localhost" or _local_base.username or \
+            _local_base.password or _local_base.path or _local_base.query or _local_base.fragment:
+        raise ValueError("IRIDESCENTLY_LOCAL_BASE must be http://localhost[:port]")
+else:
+    LOCAL_PORT = None
 # PC preview host -> the application host it mirrors (pc.R -> R, pc-<prefix>.R -> <prefix>.R).
 PREVIEW_HOSTS = {preview: preview[3:] for preview in CONFIG["previewHosts"]}
 if any(host not in HOST_MAP for host in PREVIEW_HOSTS.values()):
@@ -56,14 +71,24 @@ def domain_root(host):
 
 
 def service_name(host):
-    return HOST_MAP.get(normalize_host(host), (None, None))[0]
+    normalized = normalize_host(host)
+    if normalized in LOCAL_HOST_MAP:
+        return LOCAL_HOST_MAP[normalized]
+    return HOST_MAP.get(normalized, (None, None))[0]
+
+
+def _local_url(service, path=""):
+    prefix = CONFIG["services"][service]
+    return f"http://{prefix + '.' if prefix else ''}localhost{':' + str(LOCAL_PORT) if LOCAL_PORT and LOCAL_PORT != 80 else ''}{path}"
 
 
 def site_url(service, path="", host=None):
-    prefix = CONFIG["services"][service]
-    root = domain_root(host) if host and host not in DEVELOPMENT_HOSTS else SITE_DOMAIN
+    if host in DEVELOPMENT_HOSTS or (host is None and LOCAL_PORT):
+        return _local_url(service, path)
+    root = domain_root(host) if host else SITE_DOMAIN
     if not root:
         raise ValueError("cannot construct URLs from an unapproved host")
+    prefix = CONFIG["services"][service]
     return "https://" + (prefix + "." if prefix else "") + root + path
 
 
@@ -77,10 +102,16 @@ def localize_url(value, host):
     except ValueError:
         return value
     target = HOST_MAP.get((parsed.hostname or "").lower())
+    service = target[0] if target else LOCAL_HOST_MAP.get((parsed.hostname or "").lower())
+    local = host in DEVELOPMENT_HOSTS
     root = domain_root(host) if host else None
-    if not target or not root or target[1] == root or port or parsed.username or parsed.password:
+    if not service or port or parsed.username or parsed.password:
         return value
-    return site_url(target[0], urlunsplit(("", "", parsed.path or "/", parsed.query, parsed.fragment)), host)
+    if local:
+        return site_url(service, urlunsplit(("", "", parsed.path or "/", parsed.query, parsed.fragment)), host)
+    if not target or target[1] == root:
+        return value
+    return site_url(service, urlunsplit(("", "", parsed.path or "/", parsed.query, parsed.fragment)), host)
 
 
 def request_host(handler):
@@ -125,6 +156,9 @@ _SAME_APPLICATION = {"main": "www"}
 
 def same_application(origin_host, host):
     """True when both hosts are on one root and served by the same application, not merely the same root."""
+    local_origin, local_service = LOCAL_HOST_MAP.get(origin_host), LOCAL_HOST_MAP.get(host)
+    if local_origin and local_service:
+        return _SAME_APPLICATION.get(local_origin, local_origin) == _SAME_APPLICATION.get(local_service, local_service)
     origin_service, origin_root = HOST_MAP.get(origin_host, (None, None))
     service, root = HOST_MAP.get(host, (None, None))
     return bool(origin_service and service) and origin_root == root and \
@@ -149,9 +183,12 @@ def allowed_origin(origin, host=None, *, referer=False, same_service=False):
                 return same_application(origin_host, host)
             return not host or domain_root(origin_host) == domain_root(host)
         environment = os.environ.get("IRIDESCENTLY_ENVIRONMENT", "production").lower()
-        local_origins = {f"http://{name}:{port}" for name in ("localhost", "127.0.0.1") for port in CONFIG["localPorts"]}
-        return environment in ("development", "test") and origin.split("/", 3)[:3] == ["http:", "", parsed.netloc] and \
-            ("http://" + parsed.netloc) in local_origins and (not host or host in DEVELOPMENT_HOSTS)
+        ports = set(CONFIG["localPorts"]) | ({LOCAL_PORT} if LOCAL_PORT else set())
+        local_origins = {f"http://{name}:{port}" for name in DEVELOPMENT_HOSTS | {"127.0.0.1"} for port in ports}
+        if environment not in ("development", "test") or origin.split("/", 3)[:3] != ["http:", "", parsed.netloc] or \
+                ("http://" + parsed.netloc) not in local_origins or (host and host not in DEVELOPMENT_HOSTS):
+            return False
+        return not same_service or not host or same_application(origin_host, host)
     except ValueError:
         return False
 

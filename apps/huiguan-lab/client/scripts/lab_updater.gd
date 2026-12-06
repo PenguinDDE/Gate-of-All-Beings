@@ -1,9 +1,7 @@
 extends CanvasLayer
 ## LAB Android channel. A manifest can only name a greater version, not a URL.
 const Installer = preload("res://scripts/lab_update_installer.gd")
-const ORIGIN := "https://pc-lab.iridescently.cn"
-const MANIFEST := ORIGIN + "/static/android-update-range.json"
-const APK_ROUTE := ORIGIN + "/api/updates/android/"
+const SiteDomains = preload("res://scripts/site_domains.gd")
 const DIR := "user://updates"
 const PART := DIR + "/huiguan-next.part"
 const PACKAGE := DIR + "/huiguan-next.apk"
@@ -60,7 +58,7 @@ func _check() -> void:
 		update = validate_manifest(JSON.parse_string(body.get_string_from_utf8()), installed)
 		if not update.is_empty():
 			_offer())
-	if req.request(MANIFEST) != OK:
+	if req.request(SiteDomains.LAB_DIRECT_ORIGIN + "/static/android-update-range.json") != OK:
 		req.queue_free()
 
 
@@ -79,7 +77,7 @@ func _download_headers() -> PackedStringArray:
 
 
 static func authenticated_headers(state: String, origin: String, cookie: String) -> PackedStringArray:
-	if state != "open" or origin != ORIGIN or not cookie.begins_with("zszm_lab_session="):
+	if state != "open" or origin != SiteDomains.LAB_DIRECT_ORIGIN or not cookie.begins_with("zszm_lab_session="):
 		return PackedStringArray()
 	var token := cookie.trim_prefix("zszm_lab_session=")
 	if token.is_empty() or token.contains("\r") or token.contains("\n") or token.contains(";"):
@@ -173,7 +171,7 @@ func _request_next() -> void:
 	transfer.accept_gzip = false
 	transfer.download_file = CHUNK
 	transfer.request_completed.connect(_download_piece)
-	if transfer.request(APK_ROUTE + str(update.version_code), headers) != OK:
+	if transfer.request(SiteDomains.LAB_DIRECT_ORIGIN + "/api/updates/android/" + str(update.version_code), headers) != OK:
 		_download_piece(FAILED, 0, PackedStringArray(), PackedByteArray())
 
 

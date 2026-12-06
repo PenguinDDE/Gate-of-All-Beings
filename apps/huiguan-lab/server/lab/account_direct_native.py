@@ -61,13 +61,13 @@ PAGE = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 ANDROID_PAGE = (PAGE.replace("Windows LAB Login", "Android LAB Login").replace("这台电脑", "这台手机")
                 .replace("浏览器会提示「已返回」，切回游戏即可。", "点「返回 LAB」回到游戏。"))
-ANDROID_FALLBACK = """<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+ANDROID_FALLBACK = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Return to LAB · 西木会馆</title><link rel="stylesheet" href="/static/lab.css">
 <body class="gate"><main class="card"><p class="eyebrow">众生之门 · 西木会馆</p>
 <h1>游戏没有自动打开</h1>
 <p class="lede">授权已经完成，但手机没有把链接交给 LAB。</p>
-<ol class="steps"><li>打开系统「设置 → 应用 → 西木会馆 LAB → 默认打开 / 打开支持的链接」，允许打开 pc-lab.iridescently.cn。</li>
+<ol class="steps"><li>打开系统「设置 → 应用 → 西木会馆 LAB → 默认打开 / 打开支持的链接」，允许打开 {LAB_DIRECT_HOST}。</li>
 <li>如果你是在微信、QQ 等应用内打开的，请改用系统浏览器（Chrome、Edge 或手机自带浏览器）。</li>
 <li>回到游戏，重新点「用西木会馆账户登录」。</li></ol>
 <p class="fine">错误码 A-LINK</p></main></body></html>"""

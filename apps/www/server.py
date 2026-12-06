@@ -25,7 +25,7 @@ STATIC_DIR = os.path.dirname(os.path.abspath(__file__))
 RUNTIME_DIR = STATIC_DIR
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "services", "platform"))
 import hx_sso
-from site_domains import (PRODUCTION_HOSTS, service_name, site_url, request_host,
+from site_domains import (PRODUCTION_HOSTS, LOCAL_HOSTS, service_name, site_url, request_host,
                           request_origin_allowed, localize_url)
 from base_static import BaseStaticHandler
 from host_policy import trusted_client_ip
@@ -51,14 +51,17 @@ _SITE_STATUS_CACHE = {"expires": 0, "sites": {}}
 
 
 def _probe_site(url):
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            "Range": "bytes=0-0",
-        },
-    )
+    parsed = urllib.parse.urlsplit(url)
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Range": "bytes=0-0",
+    }
+    # Python does not resolve *.localhost on every platform, so probe loopback with the Host header.
+    if parsed.hostname in LOCAL_HOSTS:
+        headers["Host"] = parsed.netloc
+        url = f"http://127.0.0.1:{parsed.port or 80}/"
+    request = urllib.request.Request(url, headers=headers)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(request, timeout=3) as response:

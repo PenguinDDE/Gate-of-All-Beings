@@ -11,7 +11,7 @@ signal admission_changed(snapshot: Dictionary, note: String)
 signal account_notice(text: String)
 
 const VERSION := "lab-client-2.2.2-minigames"
-const DIRECT_LAB := "https://pc-lab.iridescently.cn"
+const SiteDomains = preload("res://scripts/site_domains.gd")
 const BrowserLogin = preload("res://scripts/native_browser_login.gd")
 const AndroidBrowserLogin = preload("res://scripts/native_android_browser_login.gd")
 ## Device sign-in (常驻登录): issued by the Hall only for accounts with a verified email.
@@ -59,7 +59,7 @@ func _ready() -> void:
 		var scheme := "wss://" if str(loc.protocol) == "https:" else "ws://"
 		url = scheme + str(loc.host) + "/ws"
 	if url == "":
-		url = "ws://127.0.0.1:18300/ws" if OS.has_feature("editor") else "wss://pc-lab.iridescently.cn/ws"
+		url = "ws://127.0.0.1:18300/ws" if OS.has_feature("editor") else SiteDomains.LAB_DIRECT_WS
 
 
 func connect_to_server() -> void:
@@ -130,7 +130,7 @@ func _native_request(base: String, path: String, method: HTTPClient.Method, head
 
 func can_direct_native(base: String) -> bool:
 	var supported := OS.has_feature("windows") or (OS.has_feature("android") and OS.has_feature("lab_public_release"))
-	return supported and not OS.has_feature("web") and base.strip_edges().trim_suffix("/") == DIRECT_LAB
+	return supported and not OS.has_feature("web") and base.strip_edges().trim_suffix("/") == SiteDomains.LAB_DIRECT_ORIGIN
 
 
 func login_account_direct(base: String) -> void:
@@ -139,7 +139,7 @@ func login_account_direct(base: String) -> void:
 	_browser_flow += 1
 	var flow := _browser_flow
 	_set_state("direct_check")
-	var response := await _native_request(DIRECT_LAB, "/api/account/native/available", HTTPClient.METHOD_GET, PackedStringArray())
+	var response := await _native_request(SiteDomains.LAB_DIRECT_ORIGIN, "/api/account/native/available", HTTPClient.METHOD_GET, PackedStringArray())
 	if flow != _browser_flow or state != "direct_check":
 		return
 	var capability := _account_result(response)
@@ -152,7 +152,7 @@ func login_account_direct(base: String) -> void:
 		_set_state("login", "会馆账户登录暂未开放，请稍后再试。（错误码 A-OFF）")
 		return
 	_browser_login = AndroidBrowserLogin.new() if OS.has_feature("android") else BrowserLogin.new()
-	var browser_url: String = _browser_login.start(DIRECT_LAB)
+	var browser_url: String = _browser_login.start(SiteDomains.LAB_DIRECT_ORIGIN)
 	if browser_url.is_empty() or OS.shell_open(browser_url) != OK:
 		_browser_login.stop()
 		_set_state("login", "无法打开浏览器或接收授权，请重试。（错误码 A-BROWSER）")
@@ -188,7 +188,7 @@ func _redeem_direct_native(request: Dictionary) -> void:
 			await get_tree().create_timer(1.5 * attempt).timeout
 			if flow != _browser_flow or state != "direct_redeeming":
 				return
-		var reply := await _native_request(DIRECT_LAB, "/api/account/native/redeem", HTTPClient.METHOD_POST,
+		var reply := await _native_request(SiteDomains.LAB_DIRECT_ORIGIN, "/api/account/native/redeem", HTTPClient.METHOD_POST,
 				PackedStringArray(["Content-Type: application/json"]), JSON.stringify(request), 20.0)
 		if flow != _browser_flow or state != "direct_redeeming":
 			return
@@ -230,7 +230,7 @@ func _session_cookie(headers: PackedStringArray) -> String:
 
 func _enter_with(pair: String) -> void:
 	cookie = pair
-	url = "wss://pc-lab.iridescently.cn/ws"
+	url = SiteDomains.LAB_DIRECT_WS
 	_hall_native = true
 	_retries = 0
 	connect_to_server()
@@ -238,7 +238,7 @@ func _enter_with(pair: String) -> void:
 
 # ------------------------------------------------------------------ device sign-in (常驻登录)
 func has_device_sign_in() -> bool:
-	return can_direct_native(DIRECT_LAB) and not _device_token().is_empty()
+	return can_direct_native(SiteDomains.LAB_DIRECT_ORIGIN) and not _device_token().is_empty()
 
 
 func _device_token() -> String:
@@ -252,7 +252,7 @@ func _device_token() -> String:
 func _store_device_token(token: String) -> void:
 	var file := FileAccess.open(DEVICE_FILE, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"token": token, "lab": DIRECT_LAB}))
+		file.store_string(JSON.stringify({"token": token, "lab": SiteDomains.LAB_DIRECT_ORIGIN}))
 		file.close()
 
 
@@ -285,7 +285,7 @@ func resume_device() -> void:
 			await get_tree().create_timer(2.0 * attempt).timeout
 			if flow != _browser_flow or state != "resuming":
 				return
-		reply = await _native_request(DIRECT_LAB, "/api/account/native/resume", HTTPClient.METHOD_POST,
+		reply = await _native_request(SiteDomains.LAB_DIRECT_ORIGIN, "/api/account/native/resume", HTTPClient.METHOD_POST,
 				PackedStringArray(["Content-Type: application/json"]), JSON.stringify({"device_token": token}), 20.0)
 		if flow != _browser_flow or state != "resuming":
 			return
@@ -552,7 +552,7 @@ func logout_native() -> void:
 	close()
 	cookie = ""
 	if not device.is_empty():
-		_native_request(DIRECT_LAB, "/api/account/native/forget", HTTPClient.METHOD_POST,
+		_native_request(SiteDomains.LAB_DIRECT_ORIGIN, "/api/account/native/forget", HTTPClient.METHOD_POST,
 				PackedStringArray(["Content-Type: application/json"]), JSON.stringify({"device_token": device}))
 	_set_state("logging_out")
 	var reply := await _native_request(base, "/api/logout", HTTPClient.METHOD_POST,

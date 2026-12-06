@@ -7,10 +7,32 @@
   const hosts = new Map(config.roots.flatMap(root => Object.entries(config.services)
     .map(([service, prefix]) => [prefix ? `${prefix}.${root}` : root, { service, root }])));
   const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+  const localServices = new Map(Object.entries(config.services)
+    .map(([service, prefix]) => [prefix ? `${prefix}.localhost` : 'localhost', { service, root: 'localhost' }]));
+  const local = host => localHosts.has(String(host).toLowerCase()) || localServices.has(String(host).toLowerCase());
+  const lookup = host => hosts.get(String(host).toLowerCase()) ?? localServices.get(String(host).toLowerCase()) ??
+    (localHosts.has(String(host).toLowerCase()) ? { service: null, root: 'localhost' } : undefined);
   const currentHost = () => typeof location === 'object' ? location.hostname : '';
-  const rootFor = host => hosts.get(String(host).toLowerCase())?.root ?? null;
+  const rootFor = host => lookup(host)?.root ?? null;
+  function localBase(host) {
+    if (typeof location === 'object' && location.hostname === host) return location.origin;
+    const configured = typeof process === 'object' ? process.env.IRIDESCENTLY_LOCAL_BASE : '';
+    if (configured) {
+      try {
+        const parsed = new URL(configured);
+        if (parsed.protocol === 'http:' && parsed.hostname === 'localhost' && !parsed.username && !parsed.password &&
+          !parsed.search && !parsed.hash && (parsed.pathname === '/' || parsed.pathname === '')) return parsed.origin;
+      } catch {}
+    }
+    return 'http://localhost';
+  }
   function url(service, path = '', host = currentHost()) {
     if (!(service in config.services) || !/^([/#?]|$)/.test(path)) throw new Error('Unknown service or invalid site path');
+    if (local(host)) {
+      const origin = new URL(localBase(host));
+      origin.hostname = config.services[service] ? `${config.services[service]}.localhost` : 'localhost';
+      return origin.origin + path;
+    }
     const domain = rootFor(host) || (typeof process === 'object' ? process.env.SITE_DOMAIN : null) || config.defaultRoot;
     if (!config.roots.includes(domain)) throw new Error('SITE_DOMAIN must be an approved root');
     const prefix = config.services[service];
@@ -34,9 +56,11 @@
     if (typeof raw !== 'string' || !/^https?:\/\//i.test(raw)) return raw;
     try {
       const parsed = new URL(raw);
-      const target = hosts.get(parsed.hostname.toLowerCase());
+      const target = lookup(parsed.hostname);
       const root = rootFor(host);
-      if (!target || !root || target.root === root || parsed.port || parsed.username || parsed.password) return raw;
+      if (!target || !root || parsed.port || parsed.username || parsed.password) return raw;
+      if (local(host)) return url(target.service, parsed.pathname + parsed.search + parsed.hash, host);
+      if (target.root === root || target.root === 'localhost') return raw;
       return url(target.service, parsed.pathname + parsed.search + parsed.hash, host);
     } catch { return raw; }
   }
@@ -55,9 +79,9 @@
     const host = parsed.hostname;
     const publicHost = hosts.has(host) && (authority.toLowerCase() === host || authority.toLowerCase() === `${host}:443` || authority.toLowerCase() === `${host}:80`);
     const environment = typeof process === 'object' ? process.env.IRIDESCENTLY_ENVIRONMENT : 'production';
-    const local = !forwarded && loopback && localHosts.has(host) && ['development', 'test'].includes(environment);
-    if (!publicHost && !local) return null;
-    return { host, origin: parsed.origin, root: rootFor(host), local };
+    const isLocal = !forwarded && loopback && local(host) && ['development', 'test'].includes(environment);
+    if (!publicHost && !isLocal) return null;
+    return { host, origin: parsed.origin, root: rootFor(host), local: isLocal };
   }
   function sameOrigin(request) {
     const context = requestContext(request);
@@ -73,5 +97,5 @@
     else applyLinks();
   }
   return { config, rootFor, url, localizeUrl, safeReturn, requestContext, sameOrigin,
-    allowedHosts: [...hosts.keys(), ...config.previewHosts], service: host => hosts.get(host)?.service };
+    allowedHosts: [...hosts.keys(), ...localServices.keys(), ...config.previewHosts], service: host => lookup(host)?.service };
 });

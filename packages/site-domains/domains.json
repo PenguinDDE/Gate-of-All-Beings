@@ -11,7 +11,7 @@
     "huiguan": {"path": "/cb", "callbackRoots": ["iridescently.xyz"]},
     "zszm": {"path": "/api/callback", "callbackRoots": ["iridescently.xyz"]}
   },
-  "labDirect": {"host": "pc-lab.iridescently.cn", "callbackPath": "/account/direct/callback"},
+  "labDirect": {"host": "pc-lab.iridescently.cn", "callbackPath": "/account/direct/callback", "localPort": 18300},
   "previewHosts": [
     "pc.iridescently.xyz", "pc-www.iridescently.xyz", "pc-huiguan.iridescently.xyz",
     "pc-oc.iridescently.xyz", "pc-spirit.iridescently.xyz", "pc-zszm.iridescently.xyz",

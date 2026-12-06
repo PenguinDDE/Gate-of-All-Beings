@@ -13,16 +13,17 @@
 | `services` | 服务 → 子域前缀（`main` 为根域本身） |
 | `legacy` | 旧子域在**同一根域**内的跳转目标路径 |
 | `oauth` | 每个 OAuth 服务的回调路径与已在外部提供方登记的根域 |
-| `labDirect` | 会馆与独立 LAB 直接登录登记的精确主机和网页回调路径 |
+| `labDirect` | 会馆与独立 LAB 直接登录登记的精确主机、网页回调路径和本地端口 |
 | `previewHosts` | PC 预览主机，只用于浏览器返回地址校验和本地 Vite；生产入口不接受 |
 | `assetHost` | R2 自定义域名（当前仅 `assets.iridescently.xyz`），不是应用入口主机 |
 | `localPorts` | development / test 下允许的本机 Origin 端口 |
 
-消费方：`services/platform/site_domains.py`（Python 入口、Cookie、SSO、OAuth、CSP、CORS）、`packages/site-domains/index.js`（由 `tools/domains/generate-domain-config.py` 生成，浏览器与 Node 共用；`--check` 检查是否过期）和 `packages/site-domains/index.mjs`。独立 LAB 使用同一工具生成的 `lab/site_domains.py`，网关只在 Android 返回链接可用时向回调页提供固定地址。部署时可用以下环境变量收窄或选择，但不能引入未批准的根域：
+消费方：`services/platform/site_domains.py`（Python 入口、Cookie、SSO、OAuth、CSP、CORS）、`packages/site-domains/index.js`（由 `tools/domains/generate-domain-config.py` 生成，浏览器与 Node 共用；`--check` 检查是否过期）和 `packages/site-domains/index.mjs`。独立 LAB 使用同一工具生成的 `lab/site_domains.py`，网关只在 Android 返回链接可用时向回调页提供固定地址。本地开发使用显式 `*.localhost` 主机（`huiguan.localhost`、`zszm.localhost`、`oc.localhost` 等），浏览器会把它们解析到回环地址，不需要修改 hosts；`IRIDESCENTLY_LOCAL_BASE` 提供 Portal 端口，供服务端生成链接。LAB 客户端读取同一工具生成的 `apps/huiguan-lab/client/scripts/site_domains.gd`。部署时可用以下环境变量收窄或选择，但不能引入未批准的根域：
 
 - `SITE_DOMAIN`：该部署的首选根域，必须在批准列表内。
 - `IRIDESCENTLY_ALLOWED_DOMAINS`：逗号分隔，限定本部署接受的根域子集（须唯一并包含 `SITE_DOMAIN`）。
 - `IRIDESCENTLY_OAUTH_CALLBACK_ROOTS`：JSON，例如 `{"huiguan": ["iridescently.xyz", "iridescently.cn"]}`；只能列出已在提供方登记的批准根域。
+- `IRIDESCENTLY_LOCAL_BASE`：仅本地开发使用，形如 `http://localhost:8080`，让服务端生成 `*.localhost` 链接时带上 Portal 端口；不改变生产主机映射。
 
 ## 主机名清单
 
@@ -34,7 +35,7 @@
 | 仅跳转 | `game.R` → `zszm.R/#home`；`lingjing.R` → `zszm.R/#management`；`juling.R` → `zszm.R/app/shell/m/juling`（其 `/api/` 仍代理聚灵） | 始终留在同一根域，不跳往 `.xyz` |
 | 预览 | `pc.iridescently.xyz`、`pc-*.iridescently.xyz` | 只在返回地址白名单与本地 Vite；生产入口 421；新根域没有预览映射 |
 | 内部 | `127.0.0.1`：8080 门户、5174 Cards、5178 数值、5177 聚灵、4173 灵体 | 仅回环；只信任来自回环的单个 `X-Forwarded-Proto: https` 与 `X-Forwarded-Host` |
-| 本地 / 测试 | `localhost`、`127.0.0.1`、`::1` | 仅 development / test 环境的回环请求 |
+| 本地 / 测试 | `localhost`、`huiguan.localhost`、`zszm.localhost`、`oc.localhost` 等显式服务主机 | 仅 development / test 环境的回环请求 |
 | 资产 CDN | `assets.iridescently.xyz` | R2 绑定，不复制到新根域，公开对象分类待单独完成 |
 | 不接受 | `psy`、`psyche`、`account`、`feather`、`backup`、`origin-zszm`、`hk-zszm-check` 及任何未列出的主机、IP、带端口/用户信息/尾点/重复 Host | 入口 421 |
 

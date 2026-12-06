@@ -1,6 +1,7 @@
 extends RefCounted
 ## Companion to the public Android App Link activity. Verifier only lives in memory.
 
+const SiteDomains = preload("res://scripts/site_domains.gd")
 const PREFS := "lab_public_app_link"
 const TTL := 900000
 var _prefs: Variant
@@ -17,7 +18,7 @@ func start(base: String) -> String:
 	stop()
 	if not OS.has_feature("android") or not OS.has_feature("lab_public_release") or not Engine.has_singleton("AndroidRuntime"):
 		return ""
-	if base != "https://pc-lab.iridescently.cn":
+	if base != SiteDomains.LAB_DIRECT_ORIGIN:
 		return ""
 	var runtime = Engine.get_singleton("AndroidRuntime")
 	var activity = runtime.getActivity()
