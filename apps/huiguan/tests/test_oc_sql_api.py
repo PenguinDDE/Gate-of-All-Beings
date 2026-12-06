@@ -204,7 +204,9 @@ class API(unittest.TestCase):
             db.execute("CREATE TRIGGER fail_oc_projection BEFORE UPDATE ON fan_characters WHEN NEW.code='gallery-2' BEGIN SELECT RAISE(ABORT,'synthetic test'); END");db.commit()
         self.assertEqual(self.save(self.a,'gallery-2',2)[0],409)
         self.assertEqual(self.a.call('/api/oc?code=gallery-2')[1]['character']['_oc_version'],2)
-        with closing(open_database(app.USER_DB)) as db:db.execute('DROP TRIGGER fail_oc_projection');db.commit()
+        with closing(open_database(app.USER_DB)) as db, db:
+            db.execute('DROP TRIGGER fail_oc_projection')
+            db.execute("UPDATE fan_characters SET review_status='approved' WHERE code='gallery-2'")
         with urllib.request.urlopen(self.base+'/api/get-character?code=gallery-2') as response:
             self.assertIn('新故事',response.read().decode())
 
@@ -214,21 +216,22 @@ class API(unittest.TestCase):
             self.assertEqual(client.call('/api/save-character', body)[0], 200)
         with app.DB_LOCK:
             conn = app.db()
-            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local','1','同号角色','shared-public',1,'approved')")
+            owner_b = str(conn.execute("SELECT uid FROM local_users WHERE username='oc_other'").fetchone()[0])
+            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local',?,'同号角色','shared-public',1,'approved')", (owner_b,))
             conn.commit(); conn.close()
         pages = []
-        for _ in range(2):
-            with urllib.request.urlopen(self.base + '/api/get-character?code=shared-public') as response:
-                self.assertEqual(response.status, 200); pages.append(response.read().decode())
-        # The owner that registered first wins, as with the legacy JSON scan, and it is stable
-        # (apart from the per-response script nonce).
+        try:
+            for _ in range(2):
+                with urllib.request.urlopen(self.base + '/api/get-character?code=shared-public') as response:
+                    self.assertEqual(response.status, 200); pages.append(response.read().decode())
+        finally:
+            with closing(open_database(app.USER_DB)) as db, db:
+                db.execute("DELETE FROM fan_characters WHERE code='shared-public' AND user_uid=?", (owner_b,))
+        # Only the approved owner's page is public, regardless of registration order.
         import re
         self.assertEqual(*[re.sub(r"nonce[-=\"']*[A-Za-z0-9_-]{16,}", 'nonce', page) for page in pages])
-        with closing(open_database(app.USER_DB)) as db:
-            first = db.execute("""SELECT o.owner_uid FROM oc_owners o JOIN oc_records r USING(owner_kind, owner_uid)
-                WHERE r.code='shared-public' ORDER BY o.position LIMIT 1""").fetchone()[0]
-            owner_a = str(db.execute("SELECT uid FROM local_users WHERE username='oc_owner'").fetchone()[0])
-        self.assertIn('甲的故事' if first == owner_a else '乙的故事', pages[0])
+        self.assertIn('乙的故事', pages[0])
+        self.assertNotIn('甲的故事', pages[0])
 
     def test_poster_and_oc_colors_are_one_transaction(self):
         from PIL import Image

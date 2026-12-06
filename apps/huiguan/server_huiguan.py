@@ -423,14 +423,47 @@ def db():
     return conn
 
 
+LOGIN_IP_RETENTION = "-180 days"
+_next_login_ip_cleanup = time.monotonic() + 3600
+
+
+def purge_login_ips(conn):
+    for table in ("local_users", "users"):
+        for field in ("last_ip", "prev_ip"):
+            conn.execute(f"""UPDATE {table} SET {field}='', {field}_at=''
+                             WHERE COALESCE({field},'')!=''
+                               AND COALESCE(julianday({field}_at), 0) <= julianday('now', ?)""",
+                         (LOGIN_IP_RETENTION,))
+
+
+def maintain_login_ips():
+    global _next_login_ip_cleanup
+    now = time.monotonic()
+    if now < _next_login_ip_cleanup:
+        return
+    try:
+        with DB_LOCK, contextlib.closing(db()) as conn, conn:
+            purge_login_ips(conn)
+    except sqlite3.Error:
+        print("[huiguan] login IP cleanup will retry", file=sys.stderr, flush=True)
+        _next_login_ip_cleanup = now + 60
+    else:
+        _next_login_ip_cleanup = now + 3600
+
+
 def record_login(kind, uid, ip):
     """记录本次登录 IP，把上一次的挪到 prev_ip。"""
     table, key = ("local_users", "uid") if kind == "local" else ("users", "user_id")
+    at = now_iso()
     with DB_LOCK:
         conn = db()
         conn.execute(
-            f"UPDATE {table} SET prev_ip=last_ip, last_ip=?, last_login=? WHERE {key}=?",
-            (ip or "", now_iso(), uid))
+            f"""UPDATE {table}
+                SET prev_ip=CASE WHEN julianday(last_ip_at) > julianday('now', ?) THEN last_ip ELSE '' END,
+                    prev_ip_at=CASE WHEN julianday(last_ip_at) > julianday('now', ?) THEN last_ip_at ELSE '' END,
+                    last_ip=?, last_ip_at=?, last_login=?
+                WHERE {key}=?""",
+            (LOGIN_IP_RETENTION, LOGIN_IP_RETENTION, ip or "", at if ip else "", at, uid))
         conn.commit()
         conn.close()
 
@@ -557,7 +590,7 @@ def init_user_db():
         # 登录 IP：本次与上一次。馆长/管理员审核需要知道账号从哪登录，留档即可，不做地理库解析。
         for tbl in ("local_users", "users"):
             # last_login 也补：早期测试库只建了 uid/username/role/created_at，清理 IP 时会用到它。
-            for col in ("last_ip", "prev_ip", "last_login"):
+            for col in ("last_ip", "prev_ip", "last_login", "last_ip_at", "prev_ip_at"):
                 try:
                     conn.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} TEXT DEFAULT ''")
                 except Exception:
@@ -789,13 +822,7 @@ def init_user_db():
             )
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_fanart_sub_cmt ON official_fanart_sub_comments(fanart_id, id)")
-        # 登录 IP 只留 180 天，够审核用，不给个人信息无限期攒着。
-        for table, since in (("local_users", "created_at"), ("users", "first_login")):
-            # 用 julianday 比较：历史行有带时区和不带时区两种写法，字符串比较会差几个小时。
-            conn.execute(f"""UPDATE {table} SET last_ip='', prev_ip=''
-                             WHERE (COALESCE(last_ip,'')!='' OR COALESCE(prev_ip,'')!='')
-                               AND julianday(COALESCE(NULLIF(last_login,''), {since}))
-                                   < julianday('now','-180 days')""")
+        purge_login_ips(conn)
         game_saves.init_schema(conn)
         account_progress.init_schema(conn)
         game_saves.import_legacy(conn, GAME_SAVE_FILE)
@@ -2334,7 +2361,7 @@ class Handler(BaseStaticHandler):
         if path == "/api/save-all-characters":
             return self._api_save_all()
         if path == "/api/admin/user/update":
-            return self._api_member_user_update()
+            return self._api_member_user_update(admin_only=True)
         if path == "/api/admin/user/delete":
             return self._api_admin_delete()
         if path == "/api/elder/apply":
@@ -3343,15 +3370,17 @@ class Handler(BaseStaticHandler):
             if record is None or not self._send_character_document(record, private=True):
                 self._json(404, {"error": "oc_not_found"})
             return
-        # Public links predate owner-scoped codes and keep their existing lookup order,
-        # but a sheet nobody approved is no longer readable by anyone holding the link.
         ident = self._require_ident_optional()
+        if ident:
+            record = character_store().get(ident, code)
+            if record and self._send_character_document(record, private=True):
+                return
         for owner, record in character_store().public_records_with_owner(code):
             if record.get("code") != code:
                 continue
             if not self._show_page_visible(owner, code, ident):
                 continue
-            if self._send_character_document(record):
+            if self._send_character_document(record, private=True):
                 return
         conn = db()
         try:
@@ -3359,7 +3388,7 @@ class Handler(BaseStaticHandler):
         finally:
             conn.close()
         if published:
-            self._send_html(published)
+            self._send_html(published, private=True)
             return
         body = "角色不存在".encode("utf-8")
         self.send_response(404)
@@ -3369,18 +3398,14 @@ class Handler(BaseStaticHandler):
         self.wfile.write(body)
 
     def _show_page_visible(self, owner, code, ident):
-        """展示页只有作者本人、管理员或已投稿的公开条目能打开。"""
-        if ident and owner == oc_store.owner_key({"kind": ident["kind"], "uid": ident["uid"]}):
-            return True
+        """作者可单独读取自己的记录；公开访问须匹配已通过的同一作者。"""
         if ident and ident.get("is_admin"):
             return True
-        with DB_LOCK:
-            conn = db()
-            # 公开投稿是按 code 分享的：同一 code 只要有一个公开条目，展示页就按公开处理。
+        kind, uid = oc_store.owner(oc_store.parse_owner(owner))
+        with DB_LOCK, contextlib.closing(db()) as conn:
             public = conn.execute(
-                "SELECT 1 FROM fan_characters WHERE code=? AND is_public=1 LIMIT 1", (code,)).fetchone()
-            conn.close()
-        # 公开投稿（含待审核）沿用人设页原有行为；只有从未公开的登记设定才需要作者或管理员身份。
+                f"""SELECT 1 FROM fan_characters WHERE user_kind=? AND user_uid=? AND code=?
+                    AND {FAN_APPROVED_SQL} AND type!='配色海报' LIMIT 1""", (kind, uid, code)).fetchone()
         return bool(public)
 
     def _send_character_document(self, record, *, private=False):
@@ -3791,13 +3816,13 @@ class Handler(BaseStaticHandler):
         admin = self._require_admin()
         if not admin:
             return
-        conn = db()
-        locals_ = [dict(r) for r in conn.execute(
-            "SELECT uid, username, nickname, email, role, status, created_at, last_login, last_ip, prev_ip FROM local_users ORDER BY uid")]
-        usso = [dict(r) for r in conn.execute(
-            "SELECT user_id, nickname, email, picture, first_login, last_login, last_ip, prev_ip FROM users ORDER BY first_login")]
-        flags = {(r["kind"], r["uid"]): dict(r) for r in conn.execute("SELECT * FROM user_flags")}
-        conn.close()
+        with DB_LOCK, contextlib.closing(db()) as conn, conn:
+            purge_login_ips(conn)
+            locals_ = [dict(r) for r in conn.execute(
+                "SELECT uid, username, nickname, email, role, status, created_at, last_login, last_ip, prev_ip FROM local_users ORDER BY uid")]
+            usso = [dict(r) for r in conn.execute(
+                "SELECT user_id, nickname, email, picture, first_login, last_login, last_ip, prev_ip FROM users ORDER BY first_login")]
+            flags = {(r["kind"], r["uid"]): dict(r) for r in conn.execute("SELECT * FROM user_flags")}
 
         out = []
         for u in locals_:
@@ -4244,11 +4269,17 @@ class Handler(BaseStaticHandler):
             conn.close()
 
     @staticmethod
-    def _same_account(uid, other):
-        # SQLite 的整数亲和会把 "01"、" 1"、"1.0" 都当成同一个 uid，比较必须按数值。
-        if str(uid).isascii() and str(uid).isdigit() and str(other).isascii() and str(other).isdigit():
-            return int(uid) == int(other)
-        return str(uid) == str(other)
+    def _account_uid(kind, value):
+        if type(value) not in (int, str):
+            return None
+        uid = str(value)
+        if kind == "local":
+            uid = uid.strip().lstrip("0")
+            if re.fullmatch(r"[1-9][0-9]{0,18}", uid) and int(uid) <= 2**63 - 1:
+                return uid
+        if kind == "usso" and uid and uid.isprintable() and uid.strip() == uid and ":" not in uid:
+            return uid
+        return None
 
     @oc_api
     def _api_admin_delete(self):
@@ -4258,11 +4289,12 @@ class Handler(BaseStaticHandler):
         body = self._read_json()
         if body is None:
             return
-        kind, uid = body.get("kind"), str(body.get("uid", ""))
-        if kind not in ("local", "usso") or not uid:
+        kind = body.get("kind")
+        uid = self._account_uid(kind, body.get("uid"))
+        if not uid:
             self._json(400, {"error": "参数错误"})
             return
-        if kind == admin["kind"] and self._same_account(uid, admin["uid"]):
+        if kind == admin["kind"] and uid == str(admin["uid"]):
             self._json(400, {"error": "不能删除自己"})
             return
 
@@ -5630,11 +5662,9 @@ class Handler(BaseStaticHandler):
         if not ident.get("is_admin"):
             self._json(403, {"error": "需要管理员权限"}); return
         kind = _first(qs, "owner_kind") or ""
-        uid = _first(qs, "owner_uid") or ""
+        uid = self._account_uid(kind, _first(qs, "owner_uid"))
         code = _first(qs, "code") or ""
-        if kind not in ("local", "usso") or not uid or not code:
-            self._json(400, {"error": "缺少 owner/code 参数"}); return
-        if kind == "local" and not (uid.isascii() and uid.isdigit()):
+        if not uid or not code:
             self._json(400, {"error": "缺少 owner/code 参数"}); return
         record = character_store().get({"kind": kind, "uid": uid}, code)
         if not record:
@@ -5676,14 +5706,14 @@ class Handler(BaseStaticHandler):
         scope = self._member_scope(ident)
         if not scope:
             self._json(403, {"error": "需要长老或管理员权限"}); return
-        with DB_LOCK:
-            conn = db()
+        with DB_LOCK, contextlib.closing(db()) as conn, conn:
+            if ident.get("is_admin"):
+                purge_login_ips(conn)
             locals_ = [dict(r) for r in conn.execute(
                 "SELECT uid, username, nickname, role, edit_role, is_fan_reviewer, status, created_at, last_login, last_ip, prev_ip FROM local_users ORDER BY uid")]
             usso = [dict(r) for r in conn.execute(
                 "SELECT user_id, nickname, email, picture, first_login, last_login, last_ip, prev_ip FROM users ORDER BY first_login")]
             flags = {(r["kind"], r["uid"]): dict(r) for r in conn.execute("SELECT * FROM user_flags")}
-            conn.close()
         can_see_ip = bool(ident.get("is_admin"))
         out = []
         for u in locals_:
@@ -5786,11 +5816,11 @@ class Handler(BaseStaticHandler):
         if body is None:
             return
         kind = body.get("kind", "local")
-        uid = str(body.get("uid", "")).strip()
+        uid = self._account_uid(kind, body.get("uid"))
         new_password = (body.get("new_password") or "").strip()
-        if kind != "local" or not uid.isdigit():
+        if kind != "local" or not uid:
             self._json(400, {"error": "仅支持重置站内账号密码"}); return
-        if uid == str(ident["uid"]):
+        if ident["kind"] == kind and uid == str(ident["uid"]):
             self._json(400, {"error": "不能重置自己的密码"}); return
         if new_password and (len(new_password) < 12 or len(new_password) > 128):
             self._json(400, {"error": "密码长度需在 12-128 位之间"}); return
@@ -5820,19 +5850,22 @@ class Handler(BaseStaticHandler):
                          "password": new_password if generated else "",
                          "message": "密码已重置，该用户需重新登录"})
 
-    def _api_member_user_update(self):
+    def _api_member_user_update(self, *, admin_only=False):
         ident = self._require_ident()
         if not ident:
             return
         scope = self._member_scope(ident)
+        if admin_only and scope != "all":
+            self._json(403, {"error": "需要管理员权限"}); return
         if not scope:
             self._json(403, {"error": "需要长老或管理员权限"}); return
         body = self._read_json()
         if body is None:
             return
-        kind, uid = body.get("kind"), str(body.get("uid", ""))
+        kind = body.get("kind")
+        uid = self._account_uid(kind, body.get("uid"))
         patch = body.get("set", {})
-        if kind not in ("local", "usso") or not uid:
+        if not uid or not isinstance(patch, dict):
             self._json(400, {"error": "参数错误"}); return
         # 读取目标当前角色
         with DB_LOCK:
@@ -5854,11 +5887,7 @@ class Handler(BaseStaticHandler):
         if scope == "lower" and t_role in ("elder", "admin"):
             self._json(403, {"error": "长老无权管理长老/管理员"}); return
         # 不能改自己
-        same = kind == ident["kind"] and uid == str(ident["uid"])
-        if not same and kind == ident["kind"] == "local" and uid.isascii() and uid.isdigit() \
-                and str(ident["uid"]).isascii() and str(ident["uid"]).isdigit():
-            same = int(uid) == int(ident["uid"])
-        if same:
+        if kind == ident["kind"] and uid == str(ident["uid"]):
             self._json(400, {"error": "不能修改自己"}); return
         status = patch.get("status")
         edit_role = patch.get("edit_role")
@@ -7229,4 +7258,8 @@ if __name__ == "__main__":
     from listen_address import listen_host
     host = listen_host()
     print(f"huiguan 服务启动: http://{host}:{PORT}")
-    http.server.ThreadingHTTPServer((host, PORT), Handler).serve_forever()
+    class _Server(http.server.ThreadingHTTPServer):
+        def service_actions(self):
+            maintain_login_ips()
+
+    _Server((host, PORT), Handler).serve_forever()

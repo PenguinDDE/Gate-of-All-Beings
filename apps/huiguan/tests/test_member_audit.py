@@ -11,6 +11,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import closing
 from http.cookies import SimpleCookie
 from pathlib import Path
 
@@ -33,12 +34,13 @@ with s.character_store().transaction(write=True) as session:
     for ident, code, secret in ((("local","1"),"AA01","admin"), (("local","2"),"AA02","elder"),
                                 (("local","3"),"AA03","plain"), (("usso","7"),"AA07","env-admin"),
                                 (("local","4"),"AA04","banned-admin"),
-                                (("local","3"),"AA05","never-submitted")):
+                                (("local","3"),"AA05","never-submitted"),
+                                (("local","2"),"AA03","other-owner")):
         session.save({"kind": ident[0], "uid": ident[1]},
                      {"code": code, "data": {"name": code, "coc": {"secret": secret}},
                       **({"html": '<div>SECRET-SHOWCASE</div><img src="/assets/uploads/'
                                  + "a" * 32 + '.png"> %3Cimg src=x onerror=alert(1)%3E'}
-                         if code == "AA03" else {})})
+                         if secret == "plain" else {})})
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2])), s.Handler).serve_forever()
 '''
 
@@ -146,6 +148,17 @@ class MemberAuditTest(unittest.TestCase):
             self.assertEqual(self.read(admin, kind, uid, code)[0], 200, (kind, uid))
         self.assertEqual(self.read(admin, "local", "3", "NOPE")[0], 404)
 
+    def test_member_preview_requires_exact_owner_and_code(self):
+        admin = self.login("admin_one")
+        for query in ("code=AA03", "owner_kind=local&code=AA03", "owner_uid=3&code=AA03",
+                      "owner_kind=local&owner_uid=3"):
+            self.assertEqual(admin.call("/api/member/character?" + query)[0], 400)
+        for uid, secret in (("2", "other-owner"), ("03", "plain")):
+            status, result = self.read(admin, "local", uid, "AA03")
+            self.assertEqual(status, 200, result)
+            self.assertEqual(result["data"]["coc"]["secret"], secret)
+        self.assertEqual(self.read(admin, "usso", "3", "AA03")[0], 404)
+
     def test_elder_cannot_list_personas(self):
         elder = self.login("elder_one")
         status, _ = elder.call("/api/member/characters")
@@ -182,12 +195,30 @@ class MemberAuditTest(unittest.TestCase):
         self.assertNotIn("<img src=x onerror", body)
         self.assertEqual(self.raw(self.login("admin_one"), path)[0], 200)
         db = next(Path(self.root.name).rglob("users.db"))
-        conn = sqlite3.connect(str(db))
-        conn.execute("""INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status)
-                        VALUES ('local','3','AA03','AA03',1,'pending')""")
-        conn.commit(); conn.close()
-        status, body = self.raw(Client(self.base), path)
-        self.assertEqual(status, 200, body)
+        with closing(sqlite3.connect(db)) as conn, conn:
+            other = conn.execute("""INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status)
+                                    VALUES ('local','2','OTHER-SHOWCASE','AA03',1,'approved')""").lastrowid
+            own = conn.execute("""INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status)
+                                  VALUES ('local','3','AA03','AA03',1,'pending')""").lastrowid
+        try:
+            status, body = self.raw(Client(self.base), path)
+            self.assertEqual(status, 200, body)
+            self.assertIn("OTHER-SHOWCASE", body)
+            self.assertNotIn("SECRET-SHOWCASE", body)
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("UPDATE fan_characters SET is_public=0 WHERE id=?", (other,))
+            self.assertEqual(self.raw(Client(self.base), path)[0], 404)
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("UPDATE fan_characters SET review_status='approved', is_public=0 WHERE id=?", (own,))
+            self.assertEqual(self.raw(Client(self.base), path)[0], 404)
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("UPDATE fan_characters SET is_public=1 WHERE id=?", (own,))
+            status, body = self.raw(Client(self.base), path)
+            self.assertEqual(status, 200, body)
+            self.assertIn("SECRET-SHOWCASE", body)
+        finally:
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("DELETE FROM fan_characters WHERE id IN (?,?)", (own, other))
 
     def test_login_ip_is_recorded_and_shown(self):
         plain = self.login("plain_one")
@@ -223,6 +254,15 @@ class MemberAuditTest(unittest.TestCase):
                                {"kind": "usso", "uid": "999999", "set": {"role": "executor"}})
         self.assertEqual(status, 404)
 
+    def test_legacy_admin_update_keeps_admin_permission(self):
+        patch = {"kind": "local", "uid": "3", "set": {"edit_role": "none"}}
+        path = "/api/admin/user/update"
+        self.assertEqual(Client(self.base).call(path, patch)[0], 401)
+        for username in ("plain_one", "elder_one"):
+            self.assertEqual(self.login(username).call(path, patch)[0], 403)
+        self.assertEqual(self.login("admin_one").call(path, patch)[0], 200)
+        self.assertEqual(self.login("elder_one").call("/api/member/user/update", patch)[0], 200)
+
     def test_elder_does_not_see_login_ips(self):
         elder = self.login("elder_one")
         status, result = elder.call("/api/member/users")
@@ -230,11 +270,45 @@ class MemberAuditTest(unittest.TestCase):
         me = next(u for u in result["users"] if u["name"] == "plain_one")
         self.assertEqual((me["last_ip"], me["prev_ip"]), ("", ""))
 
-    def test_admin_cannot_delete_self_with_padded_uid(self):
+    def test_admin_account_actions_normalize_local_uid(self):
         admin = self.login("admin_one")
-        status, _ = admin.call("/api/admin/user/delete", {"kind": "local", "uid": "01"})
-        self.assertEqual(status, 400)
+        for path in ("/api/admin/user/delete", "/api/admin/reset-password",
+                     "/api/admin/user/update", "/api/member/user/update"):
+            for uid in ("01", " 1", "1.0"):
+                with self.subTest(path=path, uid=uid):
+                    status, result = admin.call(path, {"kind": "local", "uid": uid, "set": {"status": "banned"}})
+                    self.assertEqual(status, 400, result)
         self.login("admin_one")
+
+    def test_login_ip_retention_clears_current_and_previous_in_both_tables(self):
+        admin = self.login("admin_one")
+        db = next(Path(self.root.name).rglob("users.db"))
+        fresh = "datetime('now','-179 days')"
+        expired = "datetime('now','-181 days')"
+        accounts = (("local_users", "uid", "2", "local"), ("users", "user_id", "7", "usso"))
+        try:
+            # A fresh last login must not extend the lifetime of the older IP.
+            for last, previous, expected in ((fresh, expired, ("192.0.2.1", "")),
+                                             (expired, expired, ("", ""))):
+                with closing(sqlite3.connect(db)) as conn, conn:
+                    for table, key, uid, _ in accounts:
+                        conn.execute(f"""UPDATE {table} SET last_ip='192.0.2.1', prev_ip='192.0.2.2',
+                                         last_ip_at={last}, prev_ip_at={previous} WHERE {key}=?""", (uid,))
+                for endpoint in ("/api/member/users", "/api/admin/users"):
+                    status, result = admin.call(endpoint)
+                    self.assertEqual(status, 200, result)
+                    users = {(u["kind"], str(u["uid"])): u for u in result["users"]}
+                    for _, _, uid, kind in accounts:
+                        current = users[kind, uid]
+                        self.assertEqual((current["last_ip"], current["prev_ip"]), expected)
+                with closing(sqlite3.connect(db)) as conn:
+                    for table, key, uid, _ in accounts:
+                        self.assertEqual(conn.execute(
+                            f"SELECT last_ip, prev_ip FROM {table} WHERE {key}=?", (uid,)).fetchone(), expected)
+        finally:
+            with closing(sqlite3.connect(db)) as conn, conn:
+                for table, key, uid, _ in accounts:
+                    conn.execute(f"UPDATE {table} SET last_ip='', prev_ip='', last_ip_at='', prev_ip_at='' WHERE {key}=?", (uid,))
 
     def test_delete_clears_account_recovery_rows(self):
         db = next(Path(self.root.name).rglob("users.db"))
@@ -262,7 +336,7 @@ class MemberAuditTest(unittest.TestCase):
         plain = self.login("plain_one")
         db = next(Path(self.root.name).rglob("users.db"))
         conn = sqlite3.connect(str(db))
-        conn.execute("UPDATE local_users SET last_ip='10.0.0.1', prev_ip='10.0.0.2' WHERE username='plain_one'")
+        conn.execute("UPDATE local_users SET last_ip='10.0.0.1', last_ip_at=datetime('now'), prev_ip='10.0.0.2' WHERE username='plain_one'")
         conn.commit(); conn.close()
         plain.call("/api/auth", {"username": "plain_one", "password": PASSWORD})
         admin = self.login("admin_one")
