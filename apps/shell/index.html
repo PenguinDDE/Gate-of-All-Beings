@@ -96,11 +96,15 @@ import { get, set } from '/shared/shared-session/save.js';
 const view = document.getElementById('iridescently-shell-view');
 const navlinks = document.getElementById('iridescently-shell-navlinks');
 const BASE_PATH = '/app/shell/';
-if (IridescentlyDomains.service(location.hostname) === 'zszm' || ['127.0.0.1', 'localhost'].includes(location.hostname)) {
-  document.getElementById('iridescently-shell-return').href = '/#home';
+if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
+  const returnLink = document.getElementById('iridescently-shell-return');
+  returnLink.removeAttribute('data-site-service');
+  returnLink.href = '/#home';
 }
 let portal = { links: [] };
 let mountVersion = 0;
+let session;
+const sessionOwner = value => value?.logged_in ? JSON.stringify([value.kind, value.user_id]) : '';
 let activeMount = null;
 let mountQueue = Promise.resolve();
 const scriptMounts = new Map();
@@ -335,9 +339,25 @@ function render() {
 }
 
 addEventListener('pagehide', (event) => {
-  if (event.persisted) return;
+  if (event.persisted) {
+    view.inert = true;
+    view.style.visibility = 'hidden';
+    return;
+  }
   mountVersion += 1;
   if (activeMount) releaseMount(activeMount);
+});
+
+addEventListener('pageshow', async (event) => {
+  if (!event.persisted) return;
+  const previous = sessionOwner(session);
+  session = await refreshSession({ force: true });
+  if (sessionOwner(session) !== previous) {
+    location.reload();
+    return;
+  }
+  view.style.visibility = '';
+  view.inert = false;
 });
 
 document.addEventListener('click', (event) => {
@@ -363,8 +383,8 @@ addEventListener('popstate', render);
     history.replaceState({}, '', last);
   }
   render();
-  const s = await refreshSession().catch(() => null);
-  document.getElementById('iridescently-shell-user').textContent = s && s.logged_in ? (s.name || '已登录') : '';
+  session = await refreshSession();
+  document.getElementById('iridescently-shell-user').textContent = session.logged_in ? (session.name || '已登录') : '';
 })();
 </script>
 </body>

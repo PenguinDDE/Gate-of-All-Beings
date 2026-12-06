@@ -203,6 +203,7 @@ jobs:
           node apps/management/tests/save-browser.mjs
           PLAYWRIGHT_MODULE="$PWD/apps/management/node_modules/playwright" node apps/shell/tests/navigation-real-save-smoke.cjs
           node apps/shell/tests/navigation-real-cards-slay.cjs
+          node apps/shell/tests/navigation-account-bfcache.cjs
       - name: Real-build Cards and Slay navigation
         if: steps.scope.outputs.full != 'true' && steps.scope.outputs.cards_navigation == 'true'
         # Cards changes still run the real Shell mount of Cards, Slay and Management (#95).
