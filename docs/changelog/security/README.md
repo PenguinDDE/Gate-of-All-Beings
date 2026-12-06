@@ -1,0 +1,8 @@
+# 安全历史记录
+
+这些是日期化的安全复查和事故恢复记录，只代表写作当天的现场。现行安全规则见 [security/README.md](../../security/README.md)。
+
+- [ANTI_SCRAPING_SECURITY_RECHECK_20261019.md](ANTI_SCRAPING_SECURITY_RECHECK_20261019.md)：2026-10-19 防爬复查
+- [csp-observation-20261016.md](csp-observation-20261016.md)：2026-10-16 CSP 观察
+- [ZSZM-RECOVERY-20261024.md](ZSZM-RECOVERY-20261024.md)：2026-10-24 域名事故恢复
+- [LUNA6-PRODUCTION-RESTORE-20261024.md](LUNA6-PRODUCTION-RESTORE-20261024.md)：2026-10-24 生产恢复

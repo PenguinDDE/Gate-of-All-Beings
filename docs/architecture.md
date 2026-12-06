@@ -72,7 +72,8 @@
 ## 当前入口与发布边界（2026-10-25 审计）
 
 - 正式域名由统一门户 `services/platform/portal_server.py` 按 Host / 路径分发；网站管家配置的主门户端口为 8080。域名映射以 `portal.json` 和外置网站管家清单为准。
-- 构建候选位于 `.releases/candidate`，本机发布快照位于 `.releases/production/site`，服务运行目录位于 `.releases/runtime`。只有显式发布流程会提升候选；本机快照不等同于香港当前线上版本。
+- 发布使用不可变版本加指针切换：候选构建在外部 release root 的 `candidate/`，封存后进 `releases/store/<id>/`，`releases/channels/<environment>.json` 只保存当前/上一版本指针和 manifest SHA-256。切换与回滚只改指针，不重命名运行目录、不写持久数据。旧审计记录的 `.releases/candidate`、`.releases/production/site`、`.releases/runtime` 已由 [storage contract](release-workflow.md) 取代；旧指针不能用来推断香港线上版本。
+- 运行数据与代码版本分离：`IRIDESCENTLY_PROJECT_ROOT` 只选源码，持久数据由 `IRIDESCENTLY_STORAGE_ROOT` 的环境根决定。发布、服务重启、流量切换是三个独立操作。
 - `IRIDESCENTLY_PROJECT_ROOT` 当前指向 `E:\Projects`，部分 SQLite 数据、上传目录和共享媒体因而与源码仓库同根。它们被 Git 忽略不代表物理隔离；禁止对该树运行会清除 ignored files 的清理命令。
 - 审计时香港发布控制器报告五个受管服务 active；本机未发现项目门户/应用服务进程。生产数据标记为香港权威维护，线上运行身份应以远端发布控制器为准。
 - `apps/cards/server.py` 从代码快照所在目录导入服务模块，而 `IRIDESCENTLY_PROJECT_ROOT` 用于数据路径；不要把工作区源码改动当成已部署代码。

@@ -155,7 +155,7 @@ python tools/runtime/local-runtime.py status  # 或 stop
 | [数据库](docs/database.md) · [认证](docs/auth.md) · [API 清单](docs/api.md) · [钩子与约定](docs/hooks.md) | 数据、身份、接口与扩展点 |
 | [本地开发指引](docs/development/local-onboarding.md) · [发布流程](docs/release-workflow.md) · [分支策略](docs/development/BRANCH_STRATEGY.md) | 开发、构建、封存与分支 |
 | [本机运行与排障](docs/operations.md) · [恢复手册](docs/recovery.md) | 端口、启动、备份与恢复 |
-| [众生之门流程集成](docs/zszm-flow-integration.md) · [账户与存档边界](docs/zszm-identity-and-save-map.md) | 网页玩法流程与身份／存档边界 |
+| [牌录现状](docs/zszm-current-state.md) · [牌录性能](docs/zszm-performance.md) | 网页玩法流程与身份／存档边界 |
 | [应用模块](apps/README.md) · [共享资源](packages/README.md) | 子项目维护入口 |
 
 ## 来源与许可

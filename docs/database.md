@@ -31,7 +31,7 @@
 - 统一库 `iridescently-game-v1`，对象仓 `records`：`profile` 存公共余额/角色进度，`mode:<key>` 存各模式完整快照，`receipt:<mode>:<event-id>` 保存结算去重回执。实现为 `packages/shared-session/game.js`。
 - Cards 的 run、meta、生态个体与交换队列（最多 512/100）整体存入 `mode:cards`；Slay 的原生存储通过持久待写队列进入 `mode:slay`。
 - 旧 `zszm-adventure-v1/saves/current` 为只读迁入来源，`m:cards:summary` 为摘要。均不会覆盖统一主档。
-- 当前是同源设备进度，不自动归属于登录账户，也不提供云同步。迁移、资源事务及其他小游戏接入见 [共同旅途](ai-handoff/README.md)。
+- 当前是同源设备进度，不自动归属于登录账户，也不提供云同步。迁移、资源事务及其他小游戏接入见 [共同旅途](game-data-merge.md)。
 
 ## 4. 聚灵 · SQLite / JSON
 

@@ -24,9 +24,9 @@
 - `src/game/ShoreMode.tsx`、`shore/`：原型浅滩作为独立小游戏，退出回门庭。
 - `src/game/PlayerIdentity.tsx`：保留已有高级编辑、OC 导入和裁切；保存后更新同一 provider。
 
-整合、来源、验证和未发布边界见 [集成记录](../../docs/zszm-flow-integration.md)；身份与存档边界见 [数据关系](../../docs/zszm-identity-and-save-map.md)。
+整合、来源、验证和未发布边界见 [集成记录](../../docs/zszm-current-state.md)；身份与存档边界见 [数据关系](../../docs/zszm-current-state.md)。
 
-入世历练与重生之门已接入共同旅途数据层：角色使用 SQLite 的有效 ID，资源和完整玩法快照进入统一 IndexedDB；旧档首次读取时迁入。门庭资源栏与「共同旅途」可查共享进度、439 名角色、168 个灵卡定义并导出。数据契约、迁移规则与其他小游戏接入方式见[合并 README](../../docs/ai-handoff/README.md)。这是本地源码与候选的实现状态，尚未发布。
+入世历练与重生之门已接入共同旅途数据层：角色使用 SQLite 的有效 ID，资源和完整玩法快照进入统一 IndexedDB；旧档首次读取时迁入。门庭资源栏与「共同旅途」可查共享进度、439 名角色、168 个灵卡定义并导出。数据契约、迁移规则与其他小游戏接入方式见[合并文档](../../docs/game-data-merge.md)。这是本地源码与候选的实现状态，尚未发布。
 
 ## 在统一工作区中的位置
 

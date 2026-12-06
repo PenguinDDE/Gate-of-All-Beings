@@ -94,4 +94,4 @@ python services/platform/game_saves.py export --out E:\backup\game_saves.rollbac
 ## 尚未处理（独立任务）
 
 - 会馆 `characters.json` 的 OC 键仍是 `local:<uid>` / 裸 usso uid 的不对称约定。迁移方式可以复用本文件的归属规则，但涉及编辑权限与展示页，需单独设计。
-- Cards IndexedDB、生态 localStorage、聚灵 `save.db` 仍是浏览器级或服务级存档，没有账户归属。见 [zszm-identity-and-save-map.md](zszm-identity-and-save-map.md) §5。
+- Cards IndexedDB、生态 localStorage、聚灵 `save.db` 仍是浏览器级或服务级存档，没有账户归属。见 [zszm-current-state.md](zszm-current-state.md) §5。

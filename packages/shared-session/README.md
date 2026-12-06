@@ -31,4 +31,4 @@ import { publish, subscribe } from '@lxh/shared-session/bus.js';
 
 各模块旧的独立键作为恢复来源保留，首次读取时迁入统一命名空间。删除已有键写 tombstone，避免旧档复活；配额或损坏错误不会静默忽略。`save.js` 与 `kv.js` 使用同一底层命名空间读写。
 
-共同旅途是同一 origin 下的设备进度，与账户 SSO/OC 所有权分离；尚无云同步。接入代码、资源差额规则、失败恢复和验证命令见 [共同旅途合并 README](../../docs/ai-handoff/README.md)。完整人物资料和灵卡册延迟加载，入口校验仅使用轻量 ID 索引。
+共同旅途是同一 origin 下的设备进度，与账户 SSO/OC 所有权分离；尚无云同步。接入代码、资源差额规则、失败恢复和验证命令见 [共同旅途合并文档](../../docs/game-data-merge.md)。完整人物资料和灵卡册延迟加载，入口校验仅使用轻量 ID 索引。

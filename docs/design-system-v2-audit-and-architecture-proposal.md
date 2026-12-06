@@ -18,7 +18,7 @@
 
 浏览器补充观察：本地静态服务器上的主站宽屏、窄屏和 OC 窄屏。主站宽屏截图为 1440×1000，窄屏输出为 390×844；浏览器缩放导致某次 `innerWidth` 为 355，故这些是视觉取样，不是精确设备验收。页面仍加载线上共享导航脚本，不能据此声称运行结果完全来自本地源码。静态预览的 SSO API/favicon 出现 404，不列为生产故障。未登录、未提交表单、未做游戏性能测试。
 
-可复查截图包括[主站窄屏](design-system-v2-audit-assets/www-narrow.png)与[OC 窄屏](design-system-v2-audit-assets/oc-narrow.png)。主站宽屏 `docs/design-system-v2-audit-assets/www-wide.png` 见[文档资产归档](archive/docs-assets-20261206.md)。以下“视觉观察”只适用于这些样本，其他视觉问题由源码推出，仍需正式页面验收。
+可复查截图已移至工作区归档：主站窄屏 `www-narrow.png`、OC 窄屏 `oc-narrow.png`、主站宽屏 `www-wide.png`，原路径与校验见[文档资产归档](archive/docs-assets-20261206.md)。以下“视觉观察”只适用于这些样本，其他视觉问题由源码推出，仍需正式页面验收。
 
 ## 2. A — 真实结构，而非文档中的结构
 
@@ -56,7 +56,7 @@ flowchart TD
 
 `portal/huiguan/design-system/ui` 的实际 `LinkType=Junction`，目标为 `shared\shared-ui`。所以**不是两个路径各维护一份 lxh**；真正并行的是 qc、lxh、页面局部规则及导航样式。把 junction 删除、把目录合并，并不能消除这个问题。
 
-[设计系统文档](../portal/huiguan/design-system/design-system.md:3) 声称入口是会馆 CSS；[shared README](../shared/README.md:5) 声称 shared-ui 是真身。二者分别描述一部分事实。shared README 还保留 shared-types 是独立仓库的说法，与根 README 冲突。v2 要修正职责和消费说明，不再用“真身”掩盖多种用途。
+[设计系统文档](../apps/huiguan/design-system/design-system.md:3) 声称入口是会馆 CSS；[shared README](../packages/README.md:5) 声称 shared-ui 是真身。二者分别描述一部分事实。shared README 还保留 shared-types 是独立仓库的说法，与根 README 冲突。v2 要修正职责和消费说明，不再用“真身”掩盖多种用途。
 
 ### 2.2 优先处理的架构债
 

@@ -1,6 +1,6 @@
 # 账户等级、每日任务与玩法排行榜（2026-10-20 源码，未发布）
 
-账户只有一套：会馆 `users.db` 的 `(kind, uid)`（见 [zszm-identity-and-save-map.md](zszm-identity-and-save-map.md)）。本功能不新建账户系统，所有表都以 `(kind, uid)` 为 owner，排行榜只显示昵称，不返回 uid。
+账户只有一套：会馆 `users.db` 的 `(kind, uid)`（见 [zszm-current-state.md](zszm-current-state.md)）。本功能不新建账户系统，所有表都以 `(kind, uid)` 为 owner，排行榜只显示昵称，不返回 uid。
 
 ## 1. 规则
 
