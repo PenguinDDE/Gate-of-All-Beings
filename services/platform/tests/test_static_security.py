@@ -13,10 +13,14 @@ from base_static import BaseStaticHandler, static_allowed
 def main():
     for path in ("/users.db", "/USERS.DB", "/users.db-wal", "/%2eenv.local", "/%2egit/config", "/characters%2ejson", "/GAME_SAVES.JSON", "/node_modules/package/index.js", "/private.PEM"):
         assert not static_allowed(path), path
+    # Windows 忽略结尾的点/空格，也接受 NTFS 数据流，等价写法必须同样被拒。
+    for path in ("/secret.py.", "/secret.py ", "/secret.py::$DATA", "/secret.py%20", "/secret.py%3a%3a%24DATA"):
+        assert not static_allowed(path), path
     for path in ("/assets/homepage/homepage.js", "/assets/gallery/image.png", "/shared/shared-session/session.js"):
         assert static_allowed(path), path
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, "users.db").write_bytes(b"private test fixture")
+        Path(directory, "secret.py").write_bytes(b"TOPSECRET=1")
         class Handler(BaseStaticHandler):
             _static_dir = directory
             def log_message(self, *args):
@@ -26,7 +30,7 @@ def main():
         thread.start()
         try:
             for method in ("GET", "HEAD"):
-                for path in ("/users.db", "/USERS.DB", "/users%2edb"):
+                for path in ("/users.db", "/USERS.DB", "/users%2edb", "/secret.py.", "/secret.py::$DATA"):
                     connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
                     connection.request(method, path)
                     response = connection.getresponse()

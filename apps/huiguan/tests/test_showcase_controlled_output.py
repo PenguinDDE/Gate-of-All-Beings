@@ -32,6 +32,7 @@ body::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w
 .reveal{opacity:0}</style></head><body><canvas id="ink-canvas"></canvas>
 <div class="page"><div class="header"><span class="right">会馆<button id="saveImgBtn" type="button" title="把本页保存为图片">⬇ 保存为图片</button>
 <button id="themeToggle" type="button">☾ 会馆乳白</button></span></div>
+<div class="hero"></div>
 <img loading="lazy" decoding="async" data-original-image src="/assets/uploads/UPLOAD.png" alt="" class="lhx-img" onclick="lhxZoom(this)" style="max-width:180px">
 <table><tbody><tr><td class="f">年龄</td><td>12岁</td></tr></tbody></table>
 <details class="egg reveal" open><summary>展开</summary><p>故事 &lt;b&gt; 文本</p></details>
@@ -124,6 +125,12 @@ class PublicShowcase(unittest.TestCase):
         body = {'code': 'm7-public', 'version': 0, 'html': html,
                 'data': {'code': 'm7-public', 'name': '展示', 'colorPrimary': '#123456', 'colorAccent': '#abcdef'}}
         self.assertEqual(self.client.call('/api/save-character', body)[0], 200)
+        with app.DB_LOCK:
+            conn = app.db()
+            uid = conn.execute("SELECT uid FROM local_users WHERE username='showcase_owner'").fetchone()[0]
+            conn.execute("INSERT INTO fan_characters (user_kind, user_uid, name, code, is_public, review_status) VALUES ('local',?,?,?,1,'approved')",
+                         (uid, 'm7-public', 'm7-public'))
+            conn.commit(); conn.close()
         with urllib.request.urlopen(self.base + '/api/get-character?code=m7-public') as response:
             page = response.read().decode()
             self.assertEqual(response.headers['Content-Security-Policy'], 'sandbox allow-popups')
