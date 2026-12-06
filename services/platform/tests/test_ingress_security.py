@@ -31,6 +31,7 @@ HOST = "zszm.iridescently.xyz"
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "services" / "platform"))
 from host_policy import PRODUCTION_HOSTS, PREVIEW_HOSTS, normalize_host
+from site_domains import LOCAL_HOSTS
 APPROVED_HOSTS = PRODUCTION_HOSTS | PREVIEW_HOSTS.keys()
 # The only hostnames authorized for DNS restoration on 2026-10-24.
 RESTORE_HOSTS = (HOST, "iridescently.xyz", "huiguan.iridescently.xyz", "oc.iridescently.xyz")
@@ -314,7 +315,7 @@ const cn=page('huiguan.iridescently.cn');
 assert.equal(next('?next='+encodeURIComponent('https://zszm.iridescently.cn/#home'),cn),'https://zszm.iridescently.cn/#home');
 assert.equal(next('?next='+encodeURIComponent('https://zszm.iridescently.xyz/#home'),cn),'');
 console.log('PASS: Huiguan login next rejects '+reject.length+' payloads, keeps 4 approved targets and stays on its root');"""
-        subprocess.run(["node", "-e", js, json.dumps(domains), json.dumps(auth_next), json.dumps(sorted(APPROVED_HOSTS))], check=True)
+        subprocess.run(["node", "-e", js, json.dumps(domains), json.dumps(auth_next), json.dumps(sorted(APPROVED_HOSTS | LOCAL_HOSTS))], check=True)
 
 def public_checks(hosts, edge_ip, evidence):
     """Fill `evidence` as checks pass, so a failing run still records what it saw."""

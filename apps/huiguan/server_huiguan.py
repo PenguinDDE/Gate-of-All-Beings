@@ -40,7 +40,7 @@ import hx_sso
 from usso_uid_contract import parse_usso_uid_contract
 import oc_store
 from functools import wraps
-from site_domains import (SITE_DOMAIN, PRODUCTION_HOSTS, cookie_domain, request_host, request_root,
+from site_domains import (SITE_DOMAIN, PRODUCTION_HOSTS, DEVELOPMENT_HOSTS, cookie_domain, request_host, request_root,
                           request_origin_allowed, cors_headers, oauth_callback, site_url, OAuthUnavailable)
 from site_admin import is_site_owner
 from host_policy import trusted_client_ip
@@ -7109,7 +7109,7 @@ class Handler(BaseStaticHandler):
     def _oauth_callback(self):
         host = request_host(self)
         # Only the disposable mock fixture overrides this constant with a loopback URL.
-        if host in ("localhost", "127.0.0.1", "::1") and not COOKIE_SECURE:
+        if host in DEVELOPMENT_HOSTS and not COOKIE_SECURE:
             return CALLBACK_URL
         return oauth_callback("huiguan", host)
 

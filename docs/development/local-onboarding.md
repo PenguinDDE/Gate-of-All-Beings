@@ -93,10 +93,11 @@ npm run release:seal
 
 | 内容 | 地址 |
 | --- | --- |
-| Portal / 首页 | `http://127.0.0.1:8080/` |
-| 会馆 | 由统一入口按 Host 分发；本地冒烟使用已登记的 loopback Host |
-| Cards | `http://127.0.0.1:8080/app/modules/cards/` |
-| 会馆模块 | `http://127.0.0.1:8080/app/modules/management/` |
+| Portal / 首页 | `http://localhost:8080/`（或 `http://127.0.0.1:8080/`） |
+| 会馆 | `http://huiguan.localhost:8080/` |
+| Cards / 人设站 | `http://zszm.localhost:8080/`、`http://oc.localhost:8080/` |
+| Cards 模块 | `http://localhost:8080/app/modules/cards/` |
+| 会馆模块 | `http://localhost:8080/app/modules/management/` |
 | 独立聚灵上游 | `127.0.0.1:5177` |
 
 停止顺序：
@@ -106,6 +107,8 @@ npm run release:seal
 ```
 
 `local-runtime.py` 只监听本机回环地址，不启动 Tunnel、不连接香港、不修改 DNS 或 Cloudflare。
+
+本地站点按 `*.localhost` Host 分发（`huiguan.localhost`、`zszm.localhost`、`oc.localhost` 等）。现代浏览器会把 `*.localhost` 解析到回环地址，因此不需要修改 hosts 文件，也不会访问线上域名。`local-runtime.py` 会设置 `IRIDESCENTLY_LOCAL_BASE=http://localhost:<portal 端口>`，让服务端生成的链接指向本地；单独运行某个服务时也可以手动设置该变量。未设置该变量时，裸 `127.0.0.1`/`localhost` 请求仍会生成生产链接；本地访问应使用上表的 `*.localhost` 入口。
 
 ### 3.2 Cards 单模块开发
 

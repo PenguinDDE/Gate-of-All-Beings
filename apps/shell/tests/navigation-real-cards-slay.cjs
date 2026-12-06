@@ -84,7 +84,7 @@ async function openCase(browser, base) {
       }
     }
     // Site nav rewrites the Shell return link from the shared domain map. Do not contact the site.
-    if (req.isNavigationRequest() && url.origin === 'https://zszm.iridescently.xyz' && url.pathname === '/') {
+    if (req.isNavigationRequest() && (url.origin === 'https://zszm.iridescently.xyz' || url.hostname === 'zszm.localhost') && url.pathname === '/') {
       return route.fulfill({status:302, headers:{location:base+'/#home'}});
     }
     return route.abort();

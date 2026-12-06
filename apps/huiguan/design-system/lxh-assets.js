@@ -7,7 +7,8 @@
 //   await LXAssets.manifest()                  → 全量清单（角色/立绘/设计资源）
 //   LXAssets.designURL('css' | 'font' | ...)   → 设计资源绝对 URL
 (function (root) {
-  var IS_SITE = Boolean(root.IridescentlyDomains.rootFor(location.hostname));
+  // 8089 is the standalone Huiguan debug server; the portal serves the same paths on its own host.
+  var IS_SITE = Boolean(root.IridescentlyDomains.rootFor(location.hostname)) && location.port !== '8089';
   var BASE = IS_SITE ? root.IridescentlyDomains.url('huiguan') : 'http://localhost:8089';
   var _manifest = null, _pending = null;
 

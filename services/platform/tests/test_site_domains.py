@@ -532,6 +532,43 @@ console.log(JSON.stringify(out));"""
                                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_local_service_hosts_build_local_urls(self):
+        result = isolated_python(
+            "import site_domains as d;"
+            "print(d.service_name('huiguan.localhost'));"
+            "print(d.site_url('zszm', '/#home', 'huiguan.localhost'));"
+            "print(d.site_url('zszm', '/#home'));"
+            "print(d.localize_url('https://zszm.iridescently.xyz/#home', 'oc.localhost'));"
+            "print(d.allowed_origin('http://oc.localhost:8080', 'oc.localhost'));"
+            "print(d.same_application('www.localhost', 'localhost'))",
+            IRIDESCENTLY_LOCAL_BASE="http://localhost:8080", IRIDESCENTLY_ENVIRONMENT="development")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(), ["huiguan", "http://zszm.localhost:8080/#home", "http://zszm.localhost:8080/#home",
+                                                 "http://zszm.localhost:8080/#home", "True", "True"])
+        self.assertNotEqual(isolated_python("import site_domains", IRIDESCENTLY_LOCAL_BASE="https://localhost:8080").returncode, 0)
+        plain = isolated_python("import site_domains as d; print(d.site_url('huiguan', '/show.html', '127.0.0.1'))",
+                                IRIDESCENTLY_LOCAL_BASE="")
+        self.assertEqual(plain.returncode, 0, plain.stderr)
+        self.assertEqual(plain.stdout.strip(), "https://huiguan.iridescently.xyz/show.html")
+
+    def test_browser_local_hosts_stay_on_localhost(self):
+        script = r"""
+const d=require('./packages/site-domains/index.js');
+console.log(JSON.stringify({
+  url:d.url('zszm','/#home','huiguan.localhost'),
+  localize:d.localizeUrl('https://zszm.iridescently.xyz/#home','oc.localhost'),
+  cross:d.localizeUrl('https://zszm.iridescently.xyz/#home','oc.iridescently.cn'),
+  service:d.service('huiguan.localhost'),
+}));"""
+        result = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True,
+                                env={**os.environ, "IRIDESCENTLY_LOCAL_BASE": "http://localhost:8080"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        value = json.loads(result.stdout)
+        self.assertEqual(value["url"], "http://zszm.localhost:8080/#home")
+        self.assertEqual(value["localize"], "http://zszm.localhost:8080/#home")
+        self.assertEqual(value["cross"], "https://zszm.iridescently.cn/#home")
+        self.assertEqual(value["service"], "huiguan")
+
 
 if __name__ == "__main__":
     unittest.main()

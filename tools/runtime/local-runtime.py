@@ -81,7 +81,7 @@ def launch_plan(portal_port=8080):
     }
     common = {"IRIDESCENTLY_PROJECT_ROOT": str(site), "IRIDESCENTLY_STORAGE_ROOT": str(storage_parent),
               "IRIDESCENTLY_ENVIRONMENT": environment(), "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1",
-              "SITE_DOMAIN": SITE_DOMAIN, "HOST": "127.0.0.1", **overrides, **_secrets(layout["data"] / "secrets/site.env"),
+              "SITE_DOMAIN": SITE_DOMAIN, "HOST": "127.0.0.1", "IRIDESCENTLY_LOCAL_BASE": f"http://localhost:{portal_port}", **overrides, **_secrets(layout["data"] / "secrets/site.env"),
               **_secrets(layout["data"] / "secrets/server.env")}
     services = {}
     for key, (command, port, health, module) in specs.items():

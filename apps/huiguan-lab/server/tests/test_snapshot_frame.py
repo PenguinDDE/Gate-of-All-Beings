@@ -205,8 +205,9 @@ def test_packed_client_moves_with_frames(gateway):
                 continue
             kind, _seq, _ms, rows = snapcodec.unpack(msg)
             mine = next((row for row in rows if kind == snapcodec.PLAYERS and row[0] == welcome["you"]["slot"]), None)
-            if mine and abs(mine[1] / snapcodec.SCALE - x) < 0.06:
-                assert mine[4] == 1
+            # 加入后的第一帧可能已经落在 0.06 的位置容差内，但仍是 idle；等移动标志出现再核对位置。
+            if mine and mine[4] == 1:
+                assert abs(mine[1] / snapcodec.SCALE - x) < 0.06
                 return
         pytest.fail("the move frame did not move the player")
     finally:

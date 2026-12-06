@@ -42,7 +42,7 @@
       'samesite=lax',
     ];
     var root = global.IridescentlyDomains && global.IridescentlyDomains.rootFor(hostname);
-    if (root) parts.push('domain=.' + root);
+    if (root && root !== 'localhost') parts.push('domain=.' + root);
     if (global.location.protocol === 'https:') parts.push('secure');
     document.cookie = parts.join('; ');
   }

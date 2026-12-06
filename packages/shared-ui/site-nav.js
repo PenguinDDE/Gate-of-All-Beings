@@ -154,7 +154,12 @@
 
   var state = null;
   var host = location.hostname.replace(/^www\./, '');
-  function href(item) { return 'https://' + item.host + item.path + (item.hash || ''); }
+  function href(item) {
+    if (item.external) return 'https://' + item.host + item.path + (item.hash || '');
+    var target = new URL(ORIGIN);
+    target.hostname = item.host;
+    return target.origin + item.path + (item.hash || '');
+  }
   function canonicalPath(path) { return path.replace(/\/index\.html$/, '/').replace(/\/+$/, '') || '/'; }
   function samePage(link) {
     var target = new URL(link.href, location.href);
