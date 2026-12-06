@@ -25,6 +25,8 @@ def md_links(path):
         target = unquote(target.strip("<>")).split("#", 1)[0]
         if not target or target.startswith(("http:", "https:", "mailto:", "file:")):
             continue
+        if re.match(r"^[A-Za-z]:[/\\]", target) or target.startswith("//"):
+            continue
         if target.lower().endswith(".md"):
             target = re.sub(r":\d+$", "", target)
         resolved = (path.parent / target).resolve()
