@@ -49,6 +49,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash tools/checks/change-scope.sh
+      - name: Check the documentation index and asset sizes
+        run: python3 tools/checks/docs-index.py
       # Audits read the lockfiles only (~2s each) and need no install, so they run first: a
       # vulnerable lockfile fails in seconds instead of after the full build and suite.
       - name: Audit production npm dependencies

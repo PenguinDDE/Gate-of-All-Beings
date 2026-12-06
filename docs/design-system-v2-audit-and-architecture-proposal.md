@@ -18,7 +18,7 @@
 
 浏览器补充观察：本地静态服务器上的主站宽屏、窄屏和 OC 窄屏。主站宽屏截图为 1440×1000，窄屏输出为 390×844；浏览器缩放导致某次 `innerWidth` 为 355，故这些是视觉取样，不是精确设备验收。页面仍加载线上共享导航脚本，不能据此声称运行结果完全来自本地源码。静态预览的 SSO API/favicon 出现 404，不列为生产故障。未登录、未提交表单、未做游戏性能测试。
 
-可复查截图：[主站宽屏](../docs/design-system-v2-audit-assets/www-wide.png)、[主站窄屏](../docs/design-system-v2-audit-assets/www-narrow.png)、[OC 窄屏](../docs/design-system-v2-audit-assets/oc-narrow.png)。以下“视觉观察”只适用于这些样本，其他视觉问题由源码推出，仍需正式页面验收。
+可复查截图包括[主站窄屏](design-system-v2-audit-assets/www-narrow.png)与[OC 窄屏](design-system-v2-audit-assets/oc-narrow.png)。主站宽屏 `docs/design-system-v2-audit-assets/www-wide.png` 见[文档资产归档](archive/docs-assets-20261206.md)。以下“视觉观察”只适用于这些样本，其他视觉问题由源码推出，仍需正式页面验收。
 
 ## 2. A — 真实结构，而非文档中的结构
 
