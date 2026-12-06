@@ -61,7 +61,8 @@ def test_owner_and_reviewer_previews_do_not_use_public_code_lookup(tmp_path, mon
                        'html': f'<html><body><p>{text}</p></body></html>'}, 0)
 
     public = '/api/huiguan/get-character?code=shared-code'
-    assert 'OTHER_SHEET' in request(public)[2]
+    assert request(public)[0] == 404
+    assert 'OTHER_SHEET' in request(public, 'other')[2]
     code, cache, content = request(public + '&owned=1', 'owner')
     assert code == 200 and {'private', 'no-store'} <= {v.strip() for v in cache.split(',')}
     assert 'OWNER_SHEET' in content and 'OTHER_SHEET' not in content
