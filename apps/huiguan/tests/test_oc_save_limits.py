@@ -23,7 +23,7 @@ os.environ['HX_SSO_SECRET'] = 'oc-limits-test-only-secret'
 os.environ['IRIDESCENTLY_OC_BACKEND'] = 'json'
 from PIL import Image
 import server_huiguan as app
-from test_fan_owner_edit import Client, sheet
+from test_fan_owner_edit import Client, sheet, showcase_fixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "services" / "platform"))
 from legal_consent import CURRENT_VERSION as LEGAL_VERSION  # noqa: E402
@@ -118,7 +118,7 @@ class SaveLimits(unittest.TestCase):
         self.assertEqual(status, 413, result)
         self.assertEqual(files(app.STORE_DIR), before_store)
         self.assertEqual(files(app.UPLOAD_DIR), before_uploads)
-        exact = '<p>' + 'y' * (app.SHOWCASE_HTML_LIMIT - 7) + '</p>'
+        exact = showcase_fixture('y' * (app.SHOWCASE_HTML_LIMIT - len(showcase_fixture('').encode())))
         self.assertEqual(len(exact.encode()), app.SHOWCASE_HTML_LIMIT)
         self.assertEqual(self.save('limit-html', html=exact)[0], 200)
 
@@ -139,9 +139,9 @@ class SaveLimits(unittest.TestCase):
         app.OC_STORAGE_BUDGET = 4096
         try:
             with contextlib.redirect_stderr(io.StringIO()) as stderr:
-                self.assertEqual(self.save('quota-1', html='<p>' + 'q' * 3000 + '</p>')[0], 200)
+                self.assertEqual(self.save('quota-1', html=showcase_fixture('q' * 3000))[0], 200)
                 before = files(app.STORE_DIR)
-                status, result = self.save('quota-2', html='<p>' + 'r' * 3000 + '</p>')
+                status, result = self.save('quota-2', html=showcase_fixture('r' * 3000))
                 self.assertEqual(status, 429, result)
                 self.assertEqual(files(app.STORE_DIR), before)
             self.assertIn('oc_storage_quota_exceeded', stderr.getvalue())
