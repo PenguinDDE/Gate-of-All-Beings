@@ -61,6 +61,10 @@ const server = http.createServer((req,res)=>{
       if (request.isNavigationRequest() && url.origin === 'https://zszm.iridescently.xyz' && url.pathname === '/') {
         return route.fulfill({status:302,headers:{location:base+'/#home'}});
       }
+      // 本地服务域名的门庭入口，等价于测试站点的根页。
+      if (request.isNavigationRequest() && url.hostname === 'zszm.localhost' && url.pathname === '/') {
+        return route.fulfill({status:302,headers:{location:base+'/#home'}});
+      }
       if(url.origin==='http://localhost:8089'){
         const headers={'access-control-allow-origin':base,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type','access-control-allow-methods':'GET, POST, OPTIONS'};
         const send=(json,status=200)=>route.fulfill({headers,json,status});
