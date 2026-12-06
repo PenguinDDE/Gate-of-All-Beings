@@ -12,6 +12,10 @@ import re
 from urllib.parse import unquote
 from site_domains import SITE_DOMAIN, csp_policy, request_host, request_root, service_name
 
+# One-time credentials that may appear in a request line (hx_sso token, OAuth code/state, session): redacted
+# before the line reaches stdout or journald.
+LOGGED_SECRET = re.compile(r"(?i)\b((?:token|code|state|session|password)=)[^&\s\"']+")
+
 # 禁止直接下载的敏感后缀
 BLOCKED_SUFFIXES = (".py", ".db", ".db-shm", ".db-wal", ".log", ".sqlite", ".sqlite3", ".json.bak", ".bak", ".pem", ".key", ".pfx", ".p12")
 # 禁止直接下载的精确文件名
@@ -225,4 +229,5 @@ class BaseStaticHandler(http.server.SimpleHTTPRequestHandler):
         msg = str(args[0]) if args else ""
         if "ConnectionResetError" in msg or "BrokenPipeError" in msg:
             return
-        super().log_message(fmt, *args)
+        # One-time credentials travel in the query (hx_sso token, OAuth code, state): never print them.
+        super().log_message(fmt, *[LOGGED_SECRET.sub(r"\1[redacted]", a) if isinstance(a, str) else a for a in args])

@@ -41,7 +41,18 @@ def main():
             server.shutdown()
             server.server_close()
             thread.join()
-    print("PASS: static sensitive files blocked for decoded/case variants, GET and HEAD")
+    # One-time credentials travel in query strings; the base handler must never print them.
+    printed = []
+    original = http.server.BaseHTTPRequestHandler.log_message
+    http.server.BaseHTTPRequestHandler.log_message = lambda _self, fmt, *args: printed.append(fmt % args)
+    try:
+        BaseStaticHandler.log_message(object.__new__(BaseStaticHandler), "%s",
+                                      '"GET /__auth/callback?token=abc123&state=st456 HTTP/1.1" 200 -')
+    finally:
+        http.server.BaseHTTPRequestHandler.log_message = original
+    assert printed and "abc123" not in printed[0] and "st456" not in printed[0], printed
+    assert "token=[redacted]" in printed[0], printed
+    print("PASS: static sensitive files blocked for decoded/case variants, GET and HEAD; credentials redacted from the log")
 
 
 if __name__ == "__main__":
