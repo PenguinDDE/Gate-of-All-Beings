@@ -3,6 +3,7 @@ extends SceneTree
 
 const Rules = preload("res://scripts/beach_shoot_run.gd")
 const Game = preload("res://scenes/beach_shoot.tscn")
+const Domains = preload("res://scripts/site_domains.gd")
 const Corner = preload("res://scripts/game_corner.gd")
 const DT := 1.0 / 60.0
 var failures := 0
@@ -24,6 +25,7 @@ func _run_tests() -> void:
 	_test_surge()
 	_test_waves()
 	_test_links()
+	_test_approval_urls()
 	await _test_corner()
 	await _test_scene()
 	await _test_hall_entry()
@@ -144,8 +146,8 @@ func _test_links() -> void:
 	_check(Corner.website_url(routes.get("management")).ends_with("/#management"), "management goes to the existing account/save entry")
 	_check(Corner.website_url(routes.get("juling")).ends_with("/app/shell/m/juling"), "juling uses the existing module shell")
 	_check(Corner.website_url(routes.get("shengsheng-shoot")) == "https://iridescently.cn/playtest/shengsheng-shoot/", "old beach route remains available")
-	_check(Corner.website_url({"host":"example.org@local", "path":"/"}).is_empty(), "only generated host and path can be opened")
-	_check(Corner.website_url({"host":"example.org", "path":"//payload"}).is_empty(), "a path cannot designate a different host")
+	_check(Corner.website_url({"service":"example.org", "path":"/"}).is_empty(), "only generated host and path can be opened")
+	_check(Corner.website_url({"service":"main", "path":"//payload"}).is_empty(), "a path cannot designate a different host")
 
 
 func _test_corner() -> void:
@@ -222,3 +224,15 @@ func _test_hall_entry() -> void:
 	profile.oc_png = previous_oc
 	hall.queue_free()
 	await process_frame
+
+
+func _test_approval_urls() -> void:
+	var client_script: Variant = root.get_node("Net").get_script()
+	var approval := "/api/lab-auth/approve?request_id=test_request_123"
+	for origin: String in Domains.HALL_APPROVAL_ORIGINS:
+		_check(client_script.approval_url_allowed(origin + approval, false), "Hall approval accepts each generated production origin")
+		_check(not client_script.approval_url_allowed(origin + ".invalid" + approval, false), "Hall approval rejects an origin prefix")
+		_check(not client_script.approval_url_allowed(origin + approval + "&other=1", false), "Hall approval rejects extra query fields")
+	var loopback := "http://127.0.0.1:18300" + approval
+	_check(client_script.approval_url_allowed(loopback, true), "developer login permits explicit loopback approval")
+	_check(not client_script.approval_url_allowed(loopback, false), "public login does not permit loopback approval")

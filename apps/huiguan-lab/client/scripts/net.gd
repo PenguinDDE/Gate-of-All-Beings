@@ -59,7 +59,7 @@ func _ready() -> void:
 		var scheme := "wss://" if str(loc.protocol) == "https:" else "ws://"
 		url = scheme + str(loc.host) + "/ws"
 	if url == "":
-		url = "ws://127.0.0.1:18300/ws" if OS.has_feature("editor") else SiteDomains.LAB_DIRECT_WS
+		url = SiteDomains.LAB_LOCAL_WS if OS.has_feature("editor") else SiteDomains.LAB_DIRECT_WS
 
 
 func connect_to_server() -> void:
@@ -238,7 +238,7 @@ func _enter_with(pair: String) -> void:
 
 # ------------------------------------------------------------------ device sign-in (常驻登录)
 func has_device_sign_in() -> bool:
-	return can_direct_native(SiteDomains.LAB_DIRECT_ORIGIN) and not _device_token().is_empty()
+	return can_direct_native(http_base()) and not _device_token().is_empty()
 
 
 func _device_token() -> String:
@@ -273,7 +273,7 @@ func _remember_device(data: Dictionary) -> void:
 
 func resume_device() -> void:
 	var token := _device_token()
-	if token.is_empty() or OS.has_feature("web"):
+	if token.is_empty() or not can_direct_native(http_base()):
 		require_login("")
 		return
 	_browser_flow += 1
@@ -466,6 +466,17 @@ func cancel_account_login(linking := false) -> void:
 		require_login("")
 
 
+static func approval_url_allowed(approval: String, allow_loopback: bool) -> bool:
+	var parts := approval.split("/api/lab-auth/approve?request_id=", true, 1)
+	if parts.size() != 2:
+		return false
+	var origin := parts[0]
+	var allowed := origin in SiteDomains.HALL_APPROVAL_ORIGINS
+	if not allowed and allow_loopback:
+		allowed = RegEx.create_from_string("^http://127[.]0[.]0[.]1:[0-9]{1,5}$").search(origin) != null
+	return allowed and RegEx.create_from_string("^[A-Za-z0-9_-]{12,200}$").search(parts[1]) != null
+
+
 func login_account_native(base: String, linking := false) -> void:
 	if OS.has_feature("web") or (state != "open" if linking else state != "login"):
 		return
@@ -487,16 +498,13 @@ func login_account_native(base: String, linking := false) -> void:
 	if attempt != account_flow:
 		return
 	var data := _account_result(reply)
-	var approver := RegEx.new()
-	var prod := "https://huiguan\\.iridescently\\.(cn|xyz)"
-	var loopback := "|http://127\\.0\\.0\\.1:[0-9]{1,5}" if OS.is_debug_build() and base.begins_with("http://127.0.0.1:") else ""
-	approver.compile("^(" + prod + loopback + ")/api/lab-auth/approve\\?request_id=[A-Za-z0-9_-]{12,200}$")
+	var allow_loopback := OS.is_debug_build() and base.begins_with("http://127.0.0.1:")
 	var approval := str(data.get("approval_url", ""))
 	var matches := RegEx.new()
 	matches.compile("^[0-9]{6}$")
 	var key := str(data.get("poll_key", ""))
 	var ttl := clampi(int(data.get("expires_in", 0)), 0, 600)
-	if not approver.search(approval) or not matches.search(str(data.get("match_code", ""))) or key.length() != 43 or ttl < 1:
+	if not approval_url_allowed(approval, allow_loopback) or not matches.search(str(data.get("match_code", ""))) or key.length() != 43 or ttl < 1:
 		if linking:
 			account_link_result.emit(false)
 			return

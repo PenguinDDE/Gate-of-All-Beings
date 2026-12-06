@@ -1,10 +1,44 @@
 """Generate the browser/Node domain map and the standalone LAB host configuration."""
 import json
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-config = json.loads((ROOT / "packages/site-domains/domains.json").read_text(encoding="utf-8"))
+source = ROOT / "packages/site-domains/domains.json"
+dns_label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+dns_name = re.compile(rf"{dns_label}(?:\.{dns_label})+")
+
+
+def require(condition, field):
+    if not condition:
+        raise ValueError(f"invalid {field}")
+
+
+try:
+    config = json.loads(source.read_text(encoding="utf-8"))
+    roots = config["roots"]
+    default_root = config["defaultRoot"]
+    direct = config["labDirect"]
+    host = direct["host"]
+    services = config["services"]
+    require(isinstance(roots, list) and all(isinstance(r, str) and dns_name.fullmatch(r) for r in roots), "roots")
+    require(default_root in roots, "defaultRoot")
+    require(isinstance(host, str) and dns_name.fullmatch(host), "labDirect.host")
+    direct_root = max((r for r in roots if host.endswith(f".{r}")), key=len, default="")
+    require(direct_root, "labDirect.host (must use a listed root)")
+    require(isinstance(direct["callbackPath"], str) and re.fullmatch(r"/[a-zA-Z0-9/_-]+", direct["callbackPath"])
+            and "//" not in direct["callbackPath"], "labDirect.callbackPath")
+    local_port = direct["localPort"]
+    require(type(local_port) is int and 1 <= local_port <= 65535, "labDirect.localPort")
+    require(services["main"] == "", "services.main")
+    for service in ("huiguan", "zszm"):
+        require(isinstance(services[service], str) and re.fullmatch(dns_label, services[service]), f"services.{service}")
+except (OSError, TypeError, KeyError, ValueError) as error:
+    raise SystemExit(f"{source.relative_to(ROOT)}: {error}") from error
+
+approval_origins = [f"https://{services['huiguan']}.{r}" for r in dict.fromkeys((default_root, direct_root))]
+game_origins = {"main": f"https://{direct_root}", "zszm": f"https://{services['zszm']}.{direct_root}"}
 template = (ROOT / "packages/site-domains/template.js").read_text(encoding="utf-8")
 output = template.replace("/* DOMAIN_CONFIG */", json.dumps(config, ensure_ascii=False, separators=(",", ":")))
 callback_template = (ROOT / "tools/domains/direct-account-callback.js.in").read_text(encoding="utf-8")
@@ -20,6 +54,9 @@ targets = {
         f"const LAB_DIRECT_HOST := {json.dumps(config['labDirect']['host'])}\n"
         'const LAB_DIRECT_ORIGIN := "https://" + LAB_DIRECT_HOST\n'
         'const LAB_DIRECT_WS := "wss://" + LAB_DIRECT_HOST + "/ws"\n'
+        f'const LAB_LOCAL_WS := "ws://127.0.0.1:{local_port}/ws"\n'
+        f"const HALL_APPROVAL_ORIGINS := {json.dumps(approval_origins)}\n"
+        f"const GAME_ORIGINS := {json.dumps(game_origins)}\n"
     ),
     "apps/huiguan-lab/web/static/direct-account-callback.js": callback,
 }
