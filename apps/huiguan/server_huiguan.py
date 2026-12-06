@@ -70,7 +70,7 @@ LEGAL_GATED_POSTS = frozenset((
 ))
 import turnstile
 from showcase_document import gallery_document, published_document, gallery_review_document
-from showcase_sanitizer import controlled_showcase
+from showcase_sanitizer import controlled_showcase, is_showcase_document
 from base_static import BaseStaticHandler, static_allowed as _base_static_allowed, SECURITY_HEADERS
 from storage_paths import (project_root as resolve_project_root, data_root, huiguan_data_dir,
                            managed_asset_dir, source_asset_dir, cache_dir, require_ready)
@@ -1137,6 +1137,47 @@ OC_SAVE_LIMITS = ((20, 60), (120, 3600))
 FAN_DIRECT_DRAFT_LIMIT = 80
 FAN_DIRECT_TEXT_LIMITS = {"type": 50, "species": 120, "gender": 80, "faction": 120,
                           "ability": 2000, "appearance": 4000, "story": 8000}
+
+OC_SHEET_FIELDS = frozenset("""
+    code name type species species_type species_detail gender faction faction_label personality age ageNum
+    height likes dislikes food appearance image images art_source avatar_asset_id avatar_display_shape
+    ability abilities weapon story background org intro notes is_elder customDetails colorIndex
+    colorPrimary colorAccent createdAt coc
+""".split())
+OC_SPECIES_TYPES = ("人类", "妖精")
+OC_GENDERS = ("男", "女", "中性/无")
+OC_FACTIONS = ("亲近人类", "中立", "亲近妖精")
+OC_FIELD_TYPES = {"age": (str, int), "ageNum": (str, int), "colorIndex": (str, int), "is_elder": (bool,)}
+
+
+def invalid_oc_classification(data):
+    for key, allowed in (("type", OC_SPECIES_TYPES), ("species_type", OC_SPECIES_TYPES),
+                         ("gender", OC_GENDERS), ("faction_label", OC_FACTIONS)):
+        if data.get(key) not in (None, "", *allowed):
+            return key
+    faction = data.get("faction")
+    if faction not in (None, "", *OC_FACTIONS) and not (type(faction) is int and 0 <= faction <= 100):
+        return "faction"
+    for key in ("species", "species_detail"):
+        value = data.get(key)
+        if value is not None and (not isinstance(value, str) or len(value) > FAN_DIRECT_TEXT_LIMITS["species"]):
+            return key
+    return None
+
+
+def invalid_oc_field_type(data):
+    for key, value in data.items():
+        if value is None or key in ("name", "coc", "faction", "avatar_asset_id", "avatar_display_shape"):
+            continue  # These fields have specific type or schema checks at the write boundary.
+        if key in ("abilities", "images"):
+            if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+                return key
+        elif key == "customDetails":
+            if not isinstance(value, dict) or any(not isinstance(item, str) for item in value.values()):
+                return key
+        elif type(value) not in OC_FIELD_TYPES.get(key, (str,)):
+            return key
+    return None
 
 OC_STORAGE_BUDGET = 256 * 1024 * 1024
 OC_STORAGE_WINDOW = 24 * 3600
@@ -3530,6 +3571,18 @@ class Handler(BaseStaticHandler):
         if not isinstance(data_field, dict):
             self._oc_action_error(400, "invalid_oc_record", "设表数据格式不正确，请保留编辑内容并刷新页面。", legacy="invalid_oc_record")
             return
+        unexpected = data_field.keys() - OC_SHEET_FIELDS
+        if unexpected:
+            self._oc_action_error(400, "invalid_oc_field", "设表包含不支持的字段，请刷新表单后重新保存。", "data")
+            return
+        invalid = invalid_oc_classification(data_field)
+        if invalid:
+            self._oc_action_error(400, "invalid_oc_field", "请选择表单支持的类别，或修正种族名称。", invalid)
+            return
+        invalid = invalid_oc_field_type(data_field)
+        if invalid:
+            self._oc_action_error(400, "invalid_oc_field", "设表字段格式不正确，请检查后重新保存。", invalid)
+            return
         coc_problem = self._coc_payload_problem(data_field.get("coc"))
         if coc_problem:
             status, code = coc_problem
@@ -3555,6 +3608,9 @@ class Handler(BaseStaticHandler):
             self._oc_action_error(413, "showcase_too_large", "展示页超过 2 MB，请减少图片或重新生成展示页。", "html", legacy=str(error)); return
         except ValueError as error:
             self._oc_action_error(400, "invalid_showcase_html", "展示页格式无效，请重新生成展示页后保存。", "html"); return
+        if html and not is_showcase_document(html):
+            self._oc_action_error(400, "invalid_showcase_html", "展示页格式无效，请重新生成展示页后保存。", "html")
+            return
         if not oc_storage_charge(ident, html_bytes + oc_incoming_image_bytes(data_field), "save-character"):
             self._oc_action_error(429, "oc_storage_daily_limit", "今日保存的图片和展示页已达上限，请明天再试"); return
 

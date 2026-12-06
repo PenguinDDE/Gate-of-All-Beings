@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
     const code = 'PUBLIC-BROWSER', name = '公审浏览器样本';
     for (const [path, data] of [
       ['/api/save-character', { code, data: { code, name, story: '<b>正文</b>', species: '鱼妖' },
-        html: '<html><body>正文</body></html>' }],
+        html: '<!doctype html><html><head><title>测试 | 人设表</title></head><body><div class="page"><div class="header"><button id="saveImgBtn">保存为图片</button></div><div class="hero">正文</div></div></body></html>' }],
       ['/api/fan/publish', { character_codes: [code] }],
     ]) {
       const response = await author.request.post(origin + path, { data });

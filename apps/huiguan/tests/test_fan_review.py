@@ -118,12 +118,13 @@ def stop(test_class):
 
 
 def sheet(code, name, story, image=None, art_source=None):
+    from test_fan_owner_edit import showcase_fixture
     data = {"code": code, "name": name, "story": story, "species": "猫妖"}
     if image:
         data["image"] = image
     if art_source:
         data["art_source"] = art_source
-    return {"code": code, "data": data, "html": "<html><body>" + story + "</body></html>"}
+    return {"code": code, "data": data, "html": showcase_fixture(story)}
 
 
 def upload(n):

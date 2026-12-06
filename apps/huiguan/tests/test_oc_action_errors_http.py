@@ -48,11 +48,24 @@ def run():
    problem(save, {'data':{}}, 'invalid_oc_record','code')
    problem(save, {'code':'fixture','data':{'name':{'type':'wrong'}}}, 'invalid_oc_name','name')
    problem(save, {'code':'fixture','data':{},'html':'x'*(2*1024*1024+1)}, 'showcase_too_large','html',413)
+   for html in ('随意文本', '{"page":"展示"}', '<!doctype html><html><head><title>非设表</title></head><body></body></html>'):
+    problem(save, {'code':'fixture','data':{'name':'Synthetic'},'html':html}, 'invalid_showcase_html','html')
+   problem(save, {'code':'fixture','data':{'name':'Synthetic','arbitrary':{'value':1}}}, 'invalid_oc_field','data')
+   problem(save, {'code':'fixture','data':{'name':'Synthetic','story':{'value':1}}}, 'invalid_oc_field','story')
+   for field, value in (('type','小说'), ('species_type','小说'), ('species',['物种']), ('gender','小说'), ('faction',101)):
+    problem(save, {'code':'fixture','data':{'name':'Synthetic',field:value}}, 'invalid_oc_field',field)
+   owner_key='oc-save:local:'+ids['owner']
+   with s.RATE_LOCK:
+    s.RATE.pop(owner_key,None)
    problem(save, {'code':'fixture','data':{'name':'Synthetic','image':'/api/uploads/preview?name=missing'}}, 'oc_image_preview_expired','image')
    problem(submit, {'name':'x'*51}, 'oc_name_too_long','name')
    problem(submit, {'name':'Synthetic','story':['invalid']}, 'invalid_fan_field','story')
    problem(submit, {'name':'Synthetic','image_data':'/api/uploads/preview?name=missing'}, 'oc_image_preview_expired','image_data')
    ok(save,'owner',{'code':'fixture','data':{'name':'Synthetic','code':'fixture'}})
+   with s.character_store().transaction(write=True) as store:
+    store.save({'kind':'local','uid':ids['owner']},
+               {'code':'legacy-format','data':{'name':'旧记录','legacy_extra':{'kept':True}},'html':'旧版展示文本'})
+   assert ok('/api/oc?code=legacy-format','owner')[1]['character']['data']['legacy_extra']=={'kept':True}
    problem(publish, {'character_codes':'fixture'}, 'invalid_fan_selection','character_codes')
    mixed=problem(publish, {'character_codes':['fixture','unavailable']}, 'fan_publish_partial','character_codes')
    assert mixed['partial'] and mixed['published']==1 and mixed['pending']==1
@@ -71,7 +84,6 @@ def run():
    ok(submit,'admin',{'name':'Separate owner draft'})
    s.FAN_DIRECT_DRAFT_LIMIT = 80
    s.OC_SAVE_LIMITS = ((20,60),(120,3600))
-   owner_key='oc-save:local:'+ids['owner']
    with s.RATE_LOCK:
     s.RATE.pop(owner_key,None)
    from concurrent.futures import ThreadPoolExecutor

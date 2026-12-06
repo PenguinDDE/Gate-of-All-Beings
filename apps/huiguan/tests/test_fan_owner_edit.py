@@ -59,8 +59,15 @@ class Client:
                 return error.code, json.loads(error.read() or b"{}")
 
 
+def showcase_fixture(content):
+    return ('<!doctype html><html lang="zh-CN"><head><title>测试 | 人设表</title></head>'
+            '<body><div class="page"><div class="header"><button id="saveImgBtn">保存为图片</button></div>'
+            '<div class="hero">' + content + '</div></div></body></html>')
+
+
 def sheet(code, name, story):
-    return {"code": code, "data": {"code": code, "name": name, "story": story, "species": "猫妖"}, "html": "<html><head></head><body>" + story + "</body></html>"}
+    return {"code": code, "data": {"code": code, "name": name, "story": story, "species": "猫妖"},
+            "html": showcase_fixture(story)}
 
 
 class FanOwnerEditTest(unittest.TestCase):

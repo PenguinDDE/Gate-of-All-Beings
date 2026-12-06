@@ -80,6 +80,43 @@ def safe_css(text):
     return CSS_URL.sub(url, text).replace("<", "\\3c ")
 
 
+class _ShowcaseFormat(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.markers = set()
+
+    def handle_decl(self, decl):
+        if decl.lower() == "doctype html":
+            self.markers.add("doctype")
+
+    def handle_endtag(self, tag):
+        if tag == "html":
+            self.markers.add("/html")
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ("html", "head", "title", "body"):
+            self.markers.add(tag)
+        if tag == "meta" and attrs.get("name") == "huiguan-showcase" and attrs.get("content") == "1":
+            self.markers.add("v1")
+        if tag == "div":
+            self.markers.update({"page", "header", "hero"}.intersection((attrs.get("class") or "").split()))
+        if tag == "button" and attrs.get("id") == "saveImgBtn":
+            self.markers.add("export")
+
+
+def is_showcase_document(html):
+    """Recognize the current generator and the previous unversioned layout."""
+    parser = _ShowcaseFormat()
+    try:
+        parser.feed(html)
+        parser.close()
+    except (ValueError, AssertionError):
+        return False
+    return ({"doctype", "html", "/html", "head", "title", "body", "page", "header", "export"} <= parser.markers
+            and ("v1" in parser.markers or "hero" in parser.markers))
+
+
 class _Sanitizer(HTMLParser):
     def __init__(self, remote_hosts):
         super().__init__(convert_charrefs=True)
