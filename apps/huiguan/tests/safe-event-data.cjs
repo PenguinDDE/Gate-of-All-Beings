@@ -216,6 +216,7 @@ async function testAdmin(context, sample) {
   await page.evaluate(async value => {
     window.observed = [];
     window.confirm = () => true;
+    window.IridescentlyFeedback = { confirmDialog: async () => true, promptDialog: async () => '', toast() {} };
     window.adminPost = async (url, data) => { window.observed.push([url, data]); return false; };
     window.fetch = async url => {
       const common = {id: 17, uid: value, user_uid: value, user_name: value, name: value, message: value, requested_role: 'fan_reviewer'};
@@ -234,6 +235,7 @@ async function testAdmin(context, sample) {
     await page.locator('button[data-queue="' + queue + '"][data-approve="true"]').first().click();
   }
   await page.locator('button[data-queue="scribe"][data-approve="false"]').click();
+  await page.waitForFunction(() => window.observed.length === 6);
   assert.deepEqual(await page.evaluate(() => window.observed), [
     ...queues.map(queue => ['/api/admin/' + queue + '/decide', {id: 17, approve: true}]),
     ['/api/admin/scribe/decide', {id: 17, approve: false}],

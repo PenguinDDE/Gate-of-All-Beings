@@ -7,6 +7,8 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <title>角色详情 · 西木会馆</title>
 <link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="/design-system/ui/feedback.css?v=20261207">
+<script src="/design-system/ui/feedback.js?v=20261207" defer></script>
 <style>
 :root{--bg:#f5f0e8;--panel:#fbf8f2;--border:#d4cfbe;--text:#3a4a3e;--dim:#7a8a7e;--accent:#5a9e8f;--gold:#d4a840;--danger:#b3543f}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -428,7 +430,7 @@ async function faSubmit(e){
   return false;
 }
 async function faDelete(id){
-  if(!confirm('确定删除这张图吗？它在主册和副册的评论，以及点赞 / 喜欢 / 踩都会一起删除。')) return;
+  if(!await IridescentlyFeedback.confirmDialog({title:'删除图片',message:'确定删除这张图吗？它在主册和副册的评论，以及点赞 / 喜欢 / 踩都会一起删除。',confirmText:'删除',danger:true})) return;
   try{
     const r=await fetch('/api/official/fanart/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
     const d=await r.json();
@@ -465,7 +467,7 @@ async function faPostCmt(e,id){
   btn.disabled=false; return false;
 }
 async function faDelCmt(cid,id){
-  if(!confirm('删除这条评论？')) return;
+  if(!await IridescentlyFeedback.confirmDialog({title:'删除评论',message:'删除这条评论？',confirmText:'删除',danger:true})) return;
   try{
     const r=await fetch('/api/official/fanart/comment/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:cid})});
     const d=await r.json();
@@ -621,7 +623,7 @@ async function confirmDelImg(){
   if(d.ok){
     if(delId!=null) _charImages=_charImages.filter(x=>String(x.id)!==String(delId));
     renderImgMgr(); syncGallery();
-  } else alert(d.error||'删除失败');
+  } else IridescentlyFeedback.toast(d.error||'删除失败',{tone:'error'});
 }
 async function setImgType(imageId,type,idx,cid){
   const res=document.getElementById('editResult');
@@ -641,9 +643,9 @@ async function setAvatar(imageId, cid){
   try{
     const r=await fetch('/api/official/avatar/set',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({character_id:cid,image_id:imageId})});
     const d=await r.json();
-    if(d.ok){ alert('✔ 已设为头像，人物关系图将使用该图。'); }
-    else alert(d.error||'设置失败');
-  }catch(e){ alert('网络错误'); }
+    if(d.ok){ IridescentlyFeedback.toast('✔ 已设为头像，人物关系图将使用该图。',{tone:'success'}); }
+    else IridescentlyFeedback.toast(d.error||'设置失败',{tone:'error'});
+  }catch(e){ IridescentlyFeedback.toast('网络错误',{tone:'error'}); }
 }
 async function uploadImg(cid){
   const f=document.getElementById('imgUpload').files[0]; if(!f)return;
@@ -655,8 +657,8 @@ async function uploadImg(cid){
         _charImages.push({id:d.image_id, image_type:upType, description:f.name||'', image_path:''});
         renderImgMgr(); syncGallery();
         const up=document.getElementById('imgUpload'); if(up) up.value='';
-      } else alert(d.error||'上传失败');
-    }catch(err){ alert(err.message||'网络错误'); }
+      } else IridescentlyFeedback.toast(d.error||'上传失败',{tone:'error'});
+    }catch(err){ IridescentlyFeedback.toast(err.message||'网络错误',{tone:'error'}); }
 }
 // ---- 合并重复角色 ----
 function initMerge(keepName){
@@ -696,7 +698,7 @@ function pickMerge(id,name){
 }
 async function doMerge(){
   if(!_mergeTarget) return;
-  if(!confirm('确定把该角色合并进当前角色？被合并角色将被删除，不可恢复。'))return;
+  if(!await IridescentlyFeedback.confirmDialog({title:'合并角色',message:'确定把该角色合并进当前角色？被合并角色将被删除，不可恢复。',confirmText:'合并',danger:true}))return;
   const res=document.getElementById('mergeResult'); res.textContent='合并中…';
   try{
     const r=await fetch('/api/official/merge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keep_id:_editCharId,remove_id:_mergeTarget})});

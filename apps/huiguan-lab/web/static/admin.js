@@ -27,27 +27,54 @@
   $("snap").onclick = async () => { $("snapshot").hidden = false; $("snapshot").textContent = JSON.stringify(await api("/admin/api/snapshot?space=hall"), null, 1); };
 
   window.codeAction = async (id, action) => {
-    if (action === "revoke" && !confirm("撤销后该测试码永久失效，现有会话和联机立即断开。确定？")) return;
+    if (action === "revoke" && !await IridescentlyFeedback.confirmDialog({ title: "撤销测试码", message: "撤销后该测试码永久失效，现有会话和联机立即断开。确定？", confirmText: "撤销", danger: true })) return;
     const d = await post(`/admin/api/codes/${id}/${action}`);
-    alert(`完成：删除会话 ${d.sessions_removed}，断开连接 ${d.connections_closed}`); refresh();
+    IridescentlyFeedback.toast(`完成：删除会话 ${d.sessions_removed}，断开连接 ${d.connections_closed}`, { tone: "success" }); refresh();
   };
   window.spaceAction = async (sid, action, kind) => {
     const body = {};
     if (kind === "public" && ["pause", "resume"].includes(action)) {
-      if (prompt(`这会影响公共会馆的所有玩家。输入空间 ID「${sid}」确认`) !== sid) return;
+      const typed = await IridescentlyFeedback.promptDialog({ title: "公共空间操作确认", message: `这会影响公共会馆的所有玩家。输入空间 ID「${sid}」确认` });
+      if (typed !== sid) return;
       body.confirm = sid;
     }
-    if (action === "advance") body.ticks = +(prompt("推进多少个世界小时（1-30）", "6") || 0);
-    if (action === "spawn_npc") body.species = prompt("测试生物名称", "Spirit") || "Spirit";
-    try { await post(`/admin/api/space/${sid}/${action}`, body); } catch (e) { alert(e.message); }
+    if (action === "advance") {
+      const raw = await IridescentlyFeedback.promptDialog({ title: "推进世界时间", message: "推进多少个世界小时（1-30）", defaultValue: "6" });
+      if (raw === null) return;
+      const ticks = Number(raw.trim());
+      if (!Number.isInteger(ticks) || ticks < 1 || ticks > 30) {
+        IridescentlyFeedback.toast("请输入 1-30 的整数", { tone: "error" });
+        return;
+      }
+      body.ticks = ticks;
+    }
+    if (action === "spawn_npc") {
+      const raw = await IridescentlyFeedback.promptDialog({ title: "生成测试生物", message: "测试生物名称", defaultValue: "Spirit" });
+      if (raw === null) return;
+      body.species = raw || "Spirit";
+    }
+    try { await post(`/admin/api/space/${sid}/${action}`, body); } catch (e) { IridescentlyFeedback.toast(e.message, { tone: "error" }); }
     refresh();
   };
-  window.kick = async (pid) => { if (confirm("断开该玩家？")) { await post(`/admin/api/kick/${pid}`); refresh(); } };
+  window.kick = async (pid) => { if (await IridescentlyFeedback.confirmDialog({ title: "断开玩家", message: "断开该玩家？", confirmText: "断开", danger: true })) { await post(`/admin/api/kick/${pid}`); refresh(); } };
   window.art = async (id, d) => { await post(`/admin/api/art/${id}/${d}`); refresh(); };
   window.skills = async (pid, what) => {
-    const body = what === "all" ? { unlock_all: true } : what === "reset" ? { reset: true } : { points: +(prompt("发放多少技能点", "10") || 0) };
-    if (what === "reset" && !confirm("重置该玩家的技能树？")) return;
-    try { await post(`/admin/api/skills/${pid}`, body); } catch (e) { alert(e.message); }
+    let body;
+    if (what === "all") body = { unlock_all: true };
+    else if (what === "reset") {
+      if (!await IridescentlyFeedback.confirmDialog({ title: "重置技能树", message: "重置该玩家的技能树？", confirmText: "重置", danger: true })) return;
+      body = { reset: true };
+    } else {
+      const raw = await IridescentlyFeedback.promptDialog({ title: "发放技能点", message: "发放多少技能点", defaultValue: "10" });
+      if (raw === null) return;
+      const points = Number(raw.trim());
+      if (!Number.isInteger(points) || points <= 0) {
+        IridescentlyFeedback.toast("请输入正整数技能点", { tone: "error" });
+        return;
+      }
+      body = { points };
+    }
+    try { await post(`/admin/api/skills/${pid}`, body); } catch (e) { IridescentlyFeedback.toast(e.message, { tone: "error" }); }
   };
 
   let entityRows = [], entityCatalog = [], geometry = null, backdrop = null;
@@ -83,7 +110,7 @@
     const b = e.target.closest("button[data-entity]"); if (!b) return;
     const n = entityRows.find(n => n.id === b.dataset.entity); if (!n) return;
     if (b.dataset.remove) {
-      if (!confirm(`移除「${n.species}」？`)) return;
+      if (!await IridescentlyFeedback.confirmDialog({ title: "移除对象", message: `移除「${n.species}」？`, confirmText: "移除", danger: true })) return;
       await post(`/admin/api/entities/${encodeURIComponent(n.space)}`, {id:n.id, delete:true}); await refreshEntities();
     } else fillEntity(n);
   };
