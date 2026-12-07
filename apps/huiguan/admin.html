@@ -9,6 +9,8 @@
 <meta http-equiv="Expires" content="0">
 <title>用户管理 · 西木会馆</title>
 <link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="/design-system/ui/feedback.css">
+<script src="/design-system/ui/feedback.js" defer></script>
 <style>
   :root {
     --bg: #f5f0e8;
@@ -277,7 +279,7 @@ async function loadRequests() {
 }
 async function decideReq(id, approve) {
   const verb = approve ? '同意' : '驳回';
-  if (!confirm(`确定要${verb}该长老申请吗？`)) return;
+  if (!await IridescentlyFeedback.confirmDialog({ title: '长老申请', message: `确定要${verb}该长老申请吗？`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/elder/decide', { id, approve })) { loadRequests(); loadUsers(); }
 }
 
@@ -302,7 +304,8 @@ async function loadHonorRequests() {
   } catch(e) { box.innerHTML = ''; }
 }
 async function decideHonor(id, approve) {
-  if (!confirm(`确定要${approve ? '加冕' : '驳回'}该妖王申请吗？`)) return;
+  const verb = approve ? '加冕' : '驳回';
+  if (!await IridescentlyFeedback.confirmDialog({ title: '妖王申请', message: `确定要${verb}该妖王申请吗？`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/honor/decide', { id, approve })) loadHonorRequests();
 }
 
@@ -335,7 +338,7 @@ async function loadSupplements() {
 }
 async function decideSupplement(id, approve) {
   const verb = approve ? '批准' : '驳回';
-  if (!confirm(`确定${verb}这条补充吗？${approve?'批准后将直接写入数据库。':''}`)) return;
+  if (!await IridescentlyFeedback.confirmDialog({ title: '补充审核', message: `确定${verb}这条补充吗？${approve?'批准后将直接写入数据库。':''}`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/supplement/decide', { id, approve })) loadSupplements();
 }
 
@@ -363,7 +366,7 @@ async function decideScribe(id, approve, kind) {
   const verb = approve ? '批准' : '驳回';
   const what = kind === 'fan_reviewer' ? '同人画廊审核员' : '编辑';
   const effect = kind === 'fan_reviewer' ? '批准后该用户可审核同人画廊的公开申请。' : '批准后该用户可直接编辑角色设定。';
-  if (!confirm(`确定${verb}该${what}申请吗？${approve?effect:''}`)) return;
+  if (!await IridescentlyFeedback.confirmDialog({ title: '角色权限申请', message: `确定${verb}该${what}申请吗？${approve?effect:''}`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/scribe/decide', { id, approve })) loadScribeRequests();
 }
 
@@ -390,11 +393,11 @@ async function loadExemptRequests() {
 }
 async function decideExempt(id, approve) {
   const verb = approve ? '批准' : '驳回';
-  if (!confirm(`确定${verb}该豁免申请吗？${approve?'批准后该用户可在登记表勾选突破相应限制。':''}`)) return;
+  if (!await IridescentlyFeedback.confirmDialog({ title: '豁免申请', message: `确定${verb}该豁免申请吗？${approve?'批准后该用户可在登记表勾选突破相应限制。':''}`, confirmText: verb, danger: !approve })) return;
   if (await adminPost('/api/admin/exempt/decide', { id, approve })) loadExemptRequests();
 }
 async function delUser(kind, uid, name) {
-  if (!confirm(`确定要删除用户「${name}」吗？该用户的账号和角色卡数据将一并删除，无法恢复。`)) return;
+  if (!await IridescentlyFeedback.confirmDialog({ title: '删除用户', message: `确定要删除用户「${name}」吗？该用户的账号和角色卡数据将一并删除，无法恢复。`, confirmText: '删除', danger: true })) return;
   if (await adminPost('/api/admin/user/delete', { kind, uid })) loadUsers();
 }
 
