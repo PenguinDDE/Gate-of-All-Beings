@@ -8,6 +8,10 @@ const root = path.resolve(__dirname, '../../..');
 const huiguanDir = path.join(root, 'apps/huiguan');
 const cssText = fs.readFileSync(path.join(huiguanDir, 'archive-layout.css'), 'utf8');
 const indexHtml = fs.readFileSync(path.join(huiguanDir, 'index.html'), 'utf8');
+// UI 1.0 stays out of the real page; the harness injects it only for CSS coverage.
+const testHtml = indexHtml
+  .replace('<html lang="zh-CN">', '<html lang="zh-CN" class="archive-home">')
+  .replace('</head>', '<link rel="stylesheet" href="/archive-layout.css"></head>');
 
 // Static checks against real files
 assert.equal(cssText.includes('!important'), false, 'archive-layout.css must have zero !important declarations');
@@ -15,8 +19,8 @@ assert.equal(/\.archive-door-grid[^{]*\{[^}]*display\s*:\s*flex/.test(cssText), 
   '.archive-door-grid must not use flex layout');
 assert(cssText.includes('.home-character-grid > .archive-note {\n  grid-column: 1 / -1;'),
   '.archive-note must span full grid row');
-assert(indexHtml.includes('archive-layout.css'), 'index.html must link archive-layout.css');
-assert(indexHtml.includes('class="archive-home"'), 'index.html must have archive-home class');
+assert.equal(indexHtml.includes('archive-layout.css'), false, 'index.html must not inject archive-layout.css');
+assert.equal(indexHtml.includes('class="archive-home"'), false, 'index.html must not inject archive-home');
 
 let officialMode = 'ok'; // 'ok' | 'empty' | 'error'
 const sampleChars = [
@@ -42,7 +46,7 @@ const server = http.createServer((req, res) => {
     res.end(req.method === 'HEAD' ? undefined : body);
   };
 
-  if (p === '/' || p === '/index.html') return send(indexHtml, types['.html']);
+  if (p === '/' || p === '/index.html') return send(testHtml, types['.html']);
   if (p === '/api/official/characters') {
     if (officialMode === 'error') return send(JSON.stringify({ error: 'mock error' }), types['.json'], 500);
     if (officialMode === 'empty') return send(JSON.stringify({ characters: [], total: 0 }), types['.json']);
@@ -225,7 +229,7 @@ async function openArchive(page, base) {
     assert(mobileSelected.overflow <= 392, `390px selected must not overflow horizontally, got ${mobileSelected.overflow}`);
     await mobileCtx.close();
 
-    console.log('PASS archive-layout #271 (real index.html, 0 !important, hover, animated transition, 390px selected, real fetch empty/error)');
+    console.log('PASS archive-layout #271 (harness-injected CSS, production index clean, 0 !important, hover, animated transition, 390px selected, real fetch empty/error)');
   } finally {
     await browser?.close();
     server.close();
