@@ -102,7 +102,7 @@ func _initialize() -> void:
 	combined.encode_u8(26, 3)
 	combined.encode_u8(27, 12)
 	w.set_npcs([{"id": "n_1", "species": "Spirit", "x": 1.0, "z": 2.0, "slot": 4}])
-	var before_p := w.players["p_other"]["samples"].size()
+	var before_p: int = w.players["p_other"]["samples"].size()
 	w.apply_frame_bytes(combined)
 	check(w.players["p_other"]["samples"].size() == before_p + 1, "kind 4 updates player samples")
 	check(w.npc_view["n_1"].get("samples", []).size() == 1, "kind 4 updates npc motion samples")
