@@ -435,3 +435,10 @@ def test_life_guide_veteran_players_are_not_walked_through(gateway):
     db.close()
     _, w2 = enter(gateway, c, "老玩家")
     assert w2["guide"]["status"] == "veteran"
+
+
+def test_admin_static_serves_shared_feedback(gateway):
+    css = httpx.get(gateway.admin + "/static/feedback.css", timeout=5)
+    js = httpx.get(gateway.admin + "/static/feedback.js", timeout=5)
+    assert css.status_code == 200 and ".qc-dialog" in css.text
+    assert js.status_code == 200 and "IridescentlyFeedback" in js.text

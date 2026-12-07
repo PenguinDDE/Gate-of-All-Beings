@@ -15,6 +15,9 @@
 
 .qc-toast {
   pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   padding: 10px 16px;
   border-radius: 10px;
   border: 1px solid var(--qc-border, rgba(45, 76, 59, 0.22));
@@ -25,6 +28,26 @@
   max-width: min(480px, calc(100vw - 32px));
   word-break: break-word;
   animation: qc-toast-in 0.16s ease-out;
+}
+
+.qc-toast__close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 16px/1 system-ui, sans-serif;
+  padding: 4px 6px;
+  min-width: 28px;
+  min-height: 28px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.qc-toast__close:hover,
+.qc-toast__close:focus-visible {
+  opacity: 1;
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  border-radius: 4px;
 }
 
 .qc-toast--success {
@@ -72,11 +95,18 @@ dialog.qc-dialog::backdrop {
   word-break: break-word;
 }
 
+.qc-dialog__label {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--qc-muted, #6b5a4b);
+}
+
 .qc-dialog__input {
   display: block;
   width: 100%;
   min-height: 44px;
-  margin-top: 12px;
+  margin-top: 6px;
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--qc-border, rgba(45, 76, 59, 0.28));
@@ -129,7 +159,7 @@ dialog.qc-dialog::backdrop {
 .qc-dialog__btn--danger {
   background: var(--qc-danger, #b33b2e);
   border-color: var(--qc-danger, #b33b2e);
-  color: #fff;
+  color: var(--qc-on-danger, var(--qc-bg, #f7f4ec));
 }
 
 @media (prefers-reduced-motion: reduce) {

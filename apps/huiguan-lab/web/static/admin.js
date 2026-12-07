@@ -41,7 +41,12 @@
     if (action === "advance") {
       const raw = await IridescentlyFeedback.promptDialog({ title: "推进世界时间", message: "推进多少个世界小时（1-30）", defaultValue: "6" });
       if (raw === null) return;
-      body.ticks = +(raw || 0);
+      const ticks = Number(raw.trim());
+      if (!Number.isInteger(ticks) || ticks < 1 || ticks > 30) {
+        IridescentlyFeedback.toast("请输入 1-30 的整数", { tone: "error" });
+        return;
+      }
+      body.ticks = ticks;
     }
     if (action === "spawn_npc") {
       const raw = await IridescentlyFeedback.promptDialog({ title: "生成测试生物", message: "测试生物名称", defaultValue: "Spirit" });
@@ -62,7 +67,12 @@
     } else {
       const raw = await IridescentlyFeedback.promptDialog({ title: "发放技能点", message: "发放多少技能点", defaultValue: "10" });
       if (raw === null) return;
-      body = { points: +(raw || 0) };
+      const points = Number(raw.trim());
+      if (!Number.isInteger(points) || points <= 0) {
+        IridescentlyFeedback.toast("请输入正整数技能点", { tone: "error" });
+        return;
+      }
+      body = { points };
     }
     try { await post(`/admin/api/skills/${pid}`, body); } catch (e) { IridescentlyFeedback.toast(e.message, { tone: "error" }); }
   };

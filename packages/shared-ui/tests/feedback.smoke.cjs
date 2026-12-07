@@ -65,19 +65,24 @@ const server = http.createServer((req, res) => {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(base + '/');
 
-      // 1. Toast XSS safety & roles
+      // 1. Toast XSS safety, roles, error close button & duration:0 persistence
       await page.evaluate(() => {
         window.__xss = false;
         window.IridescentlyFeedback.toast('<img src=x onerror="window.__xss=true">', { tone: 'error', duration: 200 });
         window.IridescentlyFeedback.toast('已保存', { tone: 'success', duration: 200 });
+        window.IridescentlyFeedback.toast('常驻提示', { tone: 'info', duration: 0 });
       });
       assert.equal(await page.evaluate(() => window.__xss), false);
       assert.equal(await page.locator('.qc-toast--error[role="alert"]').count(), 1);
+      assert.equal(await page.locator('.qc-toast--error .qc-toast__close').count(), 1);
       assert.equal(await page.locator('.qc-toast--success[role="status"]').count(), 1);
       await page.waitForTimeout(300);
+      // Only the duration:0 persistent toast remains until manually closed
+      assert.equal(await page.locator('.qc-toast').count(), 1);
+      await page.locator('.qc-toast .qc-toast__close').click();
       assert.equal(await page.locator('.qc-toast').count(), 0);
 
-      // 2. Confirm dialog: Escape -> false + focus restore, Confirm -> true, >= 44px buttons
+      // 2. Confirm dialog: ARIA, Escape -> false + focus restore, padding click does NOT close, >= 44px buttons
       await page.locator('#btnConfirm').focus();
       const cancelPromise = page.evaluate(() => window.IridescentlyFeedback.confirmDialog({
         title: '删除确认',
@@ -85,7 +90,14 @@ const server = http.createServer((req, res) => {
         confirmText: '删除',
         danger: true,
       }));
-      await page.locator('dialog.qc-dialog[open]').waitFor();
+      const dlg = page.locator('dialog.qc-dialog[open]');
+      await dlg.waitFor();
+      assert.equal(await dlg.getAttribute('aria-labelledby'), 'qc-dialog-title');
+      assert.equal(await dlg.getAttribute('aria-describedby'), 'qc-dialog-body');
+      // Click inside dialog padding (top-left + 4px) must NOT dismiss the dialog
+      const box = await dlg.boundingBox();
+      await page.mouse.click(box.x + 4, box.y + 4);
+      assert.equal(await dlg.count(), 1);
       const btnHeights = await page.evaluate(() =>
         [...document.querySelectorAll('.qc-dialog__btn')].map((el) => el.getBoundingClientRect().height)
       );
@@ -94,18 +106,31 @@ const server = http.createServer((req, res) => {
       assert.equal(await cancelPromise, false);
       assert.equal(await page.evaluate(() => document.activeElement?.id), 'btnConfirm');
 
-      const okPromise = page.evaluate(() => window.IridescentlyFeedback.confirmDialog('继续？'));
-      await page.locator('dialog.qc-dialog[open]').waitFor();
+      // 3. Zero-delay back-to-back confirmDialog -> promptDialog chain (regression test for close race)
+      const chainPromise = page.evaluate(async () => {
+        const ok = await window.IridescentlyFeedback.confirmDialog('第一步确认');
+        if (!ok) return { ok, val: 'aborted' };
+        const val = await window.IridescentlyFeedback.promptDialog({
+          title: '第二步输入',
+          message: '请输入内容',
+          defaultValue: 'chain-ok',
+        });
+        return { ok, val };
+      });
+      await dlg.waitFor();
       await page.locator('dialog.qc-dialog [data-role="confirm"]').click();
-      assert.equal(await okPromise, true);
+      await page.locator('dialog.qc-dialog[open] .qc-dialog__input').waitFor();
+      assert.equal(await page.locator('label.qc-dialog__label[for="qc-dialog-input"]').count(), 1);
+      await page.locator('dialog.qc-dialog [data-role="confirm"]').click();
+      assert.deepEqual(await chainPromise, { ok: true, val: 'chain-ok' });
 
-      // 3. Prompt dialog: Escape -> null, Submit -> value, DOM input cleared on close
+      // 4. Prompt dialog: Escape -> null, Submit -> value, DOM input cleared on close
       const promptCancel = page.evaluate(() => window.IridescentlyFeedback.promptDialog({
         title: '输入',
         message: '请输入',
         defaultValue: 'secret-val',
       }));
-      await page.locator('dialog.qc-dialog[open]').waitFor();
+      await dlg.waitFor();
       await page.keyboard.press('Escape');
       assert.equal(await promptCancel, null);
       assert.equal(await page.locator('dialog.qc-dialog .qc-dialog__input').inputValue(), '');
@@ -115,7 +140,7 @@ const server = http.createServer((req, res) => {
         message: '请输入',
         defaultValue: '6',
       }));
-      await page.locator('dialog.qc-dialog[open]').waitFor();
+      await dlg.waitFor();
       await page.locator('dialog.qc-dialog .qc-dialog__input').fill('12');
       await page.locator('dialog.qc-dialog [data-role="confirm"]').click();
       assert.equal(await promptOk, '12');

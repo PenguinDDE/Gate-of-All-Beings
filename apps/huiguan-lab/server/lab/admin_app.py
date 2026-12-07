@@ -11,6 +11,7 @@ import json
 import secrets
 import shutil
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -69,7 +70,7 @@ def create_admin_app(lab, supervisor_status=None) -> FastAPI:
     @app.get("/static/{name}")
     async def page_static(name: str):
         if name in ("feedback.css", "feedback.js"):
-            shared_file = Path(__file__).resolve().parents[4] / "packages" / "shared-ui" / name
+            shared_file = config_mod.SOURCE_ROOT.parents[1] / "packages" / "shared-ui" / name
             if shared_file.is_file():
                 return FileResponse(shared_file, media_type="text/javascript" if name.endswith(".js") else "text/css")
         if name not in ("admin.js", "art.js", "lab.css"):
