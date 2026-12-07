@@ -4,7 +4,8 @@ import json
 from collections import Counter
 from contextlib import closing
 
-from lab.world import BYTES_PER_SECOND, LAG_LIMIT_MS, MSGS_PER_SECOND, Conn, Hub
+from lab import snapcodec
+from lab.world import BYTES_PER_SECOND, LAG_LIMIT_MS, MAX_STALE_TICKS, MSGS_PER_SECOND, Conn, Hub
 from test_gateway import enter, recv_until
 
 
@@ -107,3 +108,110 @@ def test_test_npcs_ride_the_ten_hz_motion_stream():
     assert rows[0][4] == "walk" and rows[0][5] > 0
     assert rows[1][4] == "retreat" and rows[1][5] == 1.2
     assert rows[2][3] == 0.0                             # heading defaults instead of crashing
+
+
+def test_per_connection_entity_merge_preserves_stop_and_overwrites_npc():
+    hub, c = FakeHub(), conn()
+    c.packed = True
+    # Tick 1: player slot 1 walks, NPC slot 0 at x=1.0
+    Hub._queue_state(hub, c, 1, 100, [(1, 1.0, 0.0, 0.0, "walk")], [(0, 1.0, 0.0, 0.0, "walk", 0.8)])
+    # Reliable control message queued in between
+    Hub._queue(hub, c, '{"t":"pickup_ack","id":1}', False)
+    # Tick 2: player slot 1 stops (idle), NPC slot 0 advances to x=2.0
+    Hub._queue_state(hub, c, 2, 200, [(1, 1.5, 0.0, 0.0, "idle")], [(0, 2.0, 0.0, 0.0, "walk", 0.8)])
+    # Tick 3: player slot 2 walks (slot 1 unchanged), NPC slot 0 advances to x=3.0
+    Hub._queue_state(hub, c, 3, 300, [(2, 4.0, 1.0, 1.0, "walk")], [(0, 3.0, 0.0, 0.0, "walk", 0.8)])
+
+    # Only 1 _SNAPSHOT marker + 1 reliable control message; NPC motion never bloats c.queue
+    assert c.queue.qsize() == 2
+    assert c.pending_seq == 3 and c.pending_ms == 300
+    assert set(c.pending_players.keys()) == {1, 2}
+    assert c.pending_players[1][4] == "idle"
+    assert c.pending_players[2][4] == "walk"
+    assert list(c.pending_motions.keys()) == [0]
+    assert c.pending_motions[0][1] == 3.0
+
+
+def test_stalled_packed_client_dropped_after_max_stale_ticks():
+    hub, c = FakeHub(), conn()
+    c.packed = True
+
+    async def run():
+        for i in range(MAX_STALE_TICKS + 1):
+            Hub._queue_state(hub, c, i + 1, (i + 1) * 100, [(0, float(i), 0.0, 0.0, "walk")], [])
+        await asyncio.sleep(0.01)
+
+    asyncio.run(run())
+    assert c.closed and hub.counters["lag_dropped"] == 1
+    assert hub.detached == [("p_test", "lagging")]
+
+
+def test_24_players_24_npcs_with_slow_connection_isolation():
+    class FakeWS:
+        def __init__(self, delay: float = 0.0):
+            self.delay = delay
+            self.frames: list[bytes] = []
+            self.texts: list[str] = []
+
+        async def send_bytes(self, data: bytes) -> None:
+            if self.delay:
+                await asyncio.sleep(self.delay)
+            self.frames.append(data)
+
+        async def send_text(self, data: str) -> None:
+            if self.delay:
+                await asyncio.sleep(self.delay)
+            self.texts.append(data)
+
+    async def run():
+        hub = FakeHub()
+        conns = []
+        wss = []
+        for idx in range(24):
+            ws = FakeWS(delay=0.04 if idx == 23 else 0.0)
+            c = Conn(ws=ws, pid=f"p_{idx}", code_id="c", token="t", nick=f"n{idx}",
+                     space="hall", x=0.0, z=0.0, packed=True)
+            conns.append(c)
+            wss.append(ws)
+
+        writers = [asyncio.create_task(Hub.writer(hub, c)) for c in conns]
+        try:
+            npc_rows = [(s, float(s), 0.0, 0.0, "walk", 0.8) for s in range(24)]
+            for tick in range(1, 11):
+                p_rows = [(s, float(tick) * 0.1, float(s), 0.0, "idle" if tick == 5 and s == 0 else "walk")
+                          for s in range(24)]
+                m_rows = [(s, float(s) + tick * 0.05, 0.0, 0.0, "walk", 0.8) for s in range(24)]
+                for c in conns:
+                    Hub._queue_state(hub, c, tick, tick * 100, p_rows, m_rows)
+                    if tick == 5:
+                        Hub._queue(hub, c, json.dumps({"t": "pickup_ack", "tick": 5}), False)
+                await asyncio.sleep(0.005)
+            await asyncio.sleep(0.15)
+        finally:
+            for c in conns:
+                c.closed = True
+                try:
+                    c.queue.put_nowait("")
+                except asyncio.QueueFull:
+                    pass
+            await asyncio.gather(*writers, return_exceptions=True)
+
+        # Fast connections: every tick merged cleanly or flushed, at most 10 combined STATE frames,
+        # reliable pickup_ack preserved, and stop (idle) on slot 0 observed.
+        for ws in wss[:23]:
+            assert 1 <= len(ws.frames) <= 10
+            assert len(ws.texts) == 1 and json.loads(ws.texts[0])["t"] == "pickup_ack"
+            for raw in ws.frames:
+                kind, _seq, _ms, (p_decoded, m_decoded) = snapcodec.unpack(raw)
+                assert kind == snapcodec.STATE
+                assert len(p_decoded) == 24 and len(m_decoded) == 24
+
+        # Slow connection: never overflowed c.queue, preserved reliable ack, and received merged frames.
+        slow_ws = wss[23]
+        assert hub.counters["send_overflow"] == 0
+        assert len(slow_ws.texts) == 1 and json.loads(slow_ws.texts[0])["t"] == "pickup_ack"
+        assert len(slow_ws.frames) >= 1 and len(slow_ws.frames) < 10
+        kind, _seq, _ms, (p_last, m_last) = snapcodec.unpack(slow_ws.frames[-1])
+        assert kind == snapcodec.STATE and len(p_last) == 24 and len(m_last) == 24
+
+    asyncio.run(run())

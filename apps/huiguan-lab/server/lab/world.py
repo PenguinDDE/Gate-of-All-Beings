@@ -37,8 +37,10 @@ FULL_EVERY = 20          # full snapshot every 2 s heals any lost delta
 MSGS_PER_SECOND = 60
 BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
 
-_SNAPSHOT = object()     # queue marker: flush `Conn.snap`, older snapshots were already dropped
+_SNAPSHOT = object()     # queue marker: flush `Conn.snap` or merged pending state, older snapshots were already dropped
 LAG_LIMIT_MS = 15000     # a client reporting more than this round trip is 15 s behind: drop it so it reconnects
+WRITE_TIMEOUT_S = 10.0   # max single WebSocket write block before dropping a stalled connection
+MAX_STALE_TICKS = 50     # 5 s at 10 Hz of consecutive unflushed ticks -> drop so client reconnects cleanly
 
 # A snapshot frame is one binary WebSocket message instead of a JSON object: see lab/snapcodec.py.
 
@@ -151,6 +153,12 @@ class Conn:
     snap: object = ""          # str (JSON) or bytes (packed), whichever this client declared
     snap_queued: bool = False
     packed: bool = False        # client asked for binary snapshot frames in hello
+    pending_players: dict[int, tuple] = field(default_factory=dict)  # slot -> (slot, x, z, dir, anim)
+    pending_motions: dict[int, tuple] = field(default_factory=dict)  # slot -> (slot, x, z, dir, action, speed)
+    pending_seq: int = 0
+    pending_ms: int = 0
+    write_blocked_s: float = 0.0
+    write_lag_ticks: int = 0
     sent_bytes: int = 0
     recv_bytes: int = 0
     rtt_ms: float = 0.0
@@ -187,7 +195,7 @@ class Hub:
         self.tick_ms = deque(maxlen=300)
         self.counters = {"connects": 0, "disconnects": 0, "kicks": 0, "rejected_moves": 0, "chat": 0,
                          "oc_accepted": 0, "oc_rejected": 0, "send_overflow": 0, "lag_dropped": 0,
-                         "errors": 0, "reconnects": 0}
+                         "write_timeouts": 0, "errors": 0, "reconnects": 0}
         self.slots: dict[str, dict[str, int]] = {}
         self.npc_slots: dict[str, dict[str, int]] = {}
         self.errors: deque = deque(maxlen=200)
@@ -258,7 +266,10 @@ class Hub:
         return snapcodec.assign_slot(self.npc_slots.setdefault(sid, {}), nid)
 
     def free_slot(self, sid: str, pid: str) -> None:
-        self.slots.get(sid, {}).pop(pid, None)
+        slot = self.slots.get(sid, {}).pop(pid, None)
+        if slot is not None:
+            for m in self.members(sid):
+                m.pending_players.pop(slot, None)
 
     def snapshot_row(self, c: Conn) -> tuple:
         return (self.slot_of(c.space, c.pid), c.x, c.z, c.dir, c.anim)
@@ -447,6 +458,39 @@ class Hub:
             self.counters["send_overflow"] += 1
             c.closed = True                 # a client that cannot keep up is dropped, then reconnects
 
+    def _queue_state(self, c: Conn, seq: int, stamp_ms: int,
+                     player_rows: list[tuple], motion_rows: list[tuple]) -> None:
+        if c.closed or (not player_rows and not motion_rows):
+            return
+        if c.rtt_ms > LAG_LIMIT_MS:
+            self.counters["lag_dropped"] += 1
+            self.note("lagging", pid=c.pid, rtt_ms=c.rtt_ms)
+            c.closed = True
+            asyncio.create_task(self.detach(c, "lagging"))
+            return
+        if c.snap_queued:
+            c.write_lag_ticks += 1
+            if c.write_lag_ticks >= MAX_STALE_TICKS:
+                self.counters["lag_dropped"] += 1
+                self.note("lagging", pid=c.pid, lag_ticks=c.write_lag_ticks)
+                c.closed = True
+                asyncio.create_task(self.detach(c, "lagging"))
+                return
+        for row in player_rows:
+            c.pending_players[row[0]] = row
+        for row in motion_rows:
+            c.pending_motions[row[0]] = row
+        c.pending_seq = seq
+        c.pending_ms = stamp_ms
+        if c.snap_queued:
+            return
+        c.snap_queued = True
+        try:
+            c.queue.put_nowait(_SNAPSHOT)
+        except asyncio.QueueFull:
+            self.counters["send_overflow"] += 1
+            c.closed = True
+
     def send(self, c: Conn, msg: dict) -> None:
         if c.closed:
             return
@@ -465,7 +509,17 @@ class Hub:
                 item = await c.queue.get()
                 if item is _SNAPSHOT:
                     c.snap_queued = False
-                    text, c.snap = c.snap, ""
+                    c.write_lag_ticks = 0
+                    if c.packed and (c.pending_players or c.pending_motions):
+                        players = list(c.pending_players.values())
+                        motions = list(c.pending_motions.values())
+                        seq = c.pending_seq
+                        ms = c.pending_ms
+                        c.pending_players.clear()
+                        c.pending_motions.clear()
+                        text = snapcodec.pack_state(seq, ms, players, motions)
+                    else:
+                        text, c.snap = c.snap, ""
                     if not text:
                         continue
                 elif item:
@@ -473,10 +527,19 @@ class Hub:
                 else:
                     continue
                 c.sent_bytes += len(text)
-                if isinstance(text, bytes):
-                    await c.ws.send_bytes(text)
-                else:
-                    await c.ws.send_text(text)
+                t_send = time.perf_counter()
+                try:
+                    if isinstance(text, bytes):
+                        await asyncio.wait_for(c.ws.send_bytes(text), timeout=WRITE_TIMEOUT_S)
+                    else:
+                        await asyncio.wait_for(c.ws.send_text(text), timeout=WRITE_TIMEOUT_S)
+                except asyncio.TimeoutError:
+                    self.counters["write_timeouts"] += 1
+                    self.note("write_timeout", pid=c.pid)
+                    c.closed = True
+                    break
+                finally:
+                    c.write_blocked_s = time.perf_counter() - t_send
         except Exception:
             c.closed = True
 
@@ -996,6 +1059,10 @@ class Hub:
         old = c.space
         self.broadcast(old, {"t": "leave", "pid": c.pid, "nick": c.nick, "reason": "space"}, exclude=c.pid)
         self.free_slot(old, c.pid)
+        c.pending_players.clear()
+        c.pending_motions.clear()
+        c.snap = ""
+        c.write_lag_ticks = 0
         c.space = sid
         c.x, c.z = self.geometry(sid).spawn()
         c.last_move = time.time()
@@ -1163,17 +1230,14 @@ class Hub:
                     continue
                 by_space.setdefault(c.space, []).append(c)
             for sid, members in by_space.items():
+                stamp = time.monotonic()
+                stamp_ms = int(stamp * 1000)
                 changed = [c for c in members if c.dirty or full]
+                player_rows = [self.snapshot_row(m) for m in changed] if changed else []
                 if changed:
-                    stamp = time.monotonic()
-                    frame = None
                     legacy = None
                     for c in members:
                         if c.packed:
-                            if frame is None:
-                                frame = snapcodec.pack_players(self.seq, int(stamp * 1000),
-                                                               [self.snapshot_row(m) for m in changed])
-                            self._queue(c, frame, True)
                             continue
                         if legacy is None:
                             legacy = json.dumps({"t": "s", "seq": self.seq, "time": stamp, "full": full,
@@ -1186,23 +1250,20 @@ class Hub:
                             c.anim = "idle"
                             c.dirty = True
                 npcs = self.npcs(sid)
-                now = time.monotonic()
                 motion = self.npc_motion_rows(npcs)
-                if motion:
-                    if any(not c.packed for c in members):
-                        payload = json.dumps({"t": "npc_motion", "space": sid, "seq": self.seq,
-                                              "time": now, "motions": motion},
-                                             ensure_ascii=False, separators=(",", ":"))
-                        for c in members:
-                            if not c.packed:
-                                self._queue(c, payload, False)
-                    if any(c.packed for c in members):
-                        frame = snapcodec.pack_motion(self.seq, int(now * 1000), [
-                            (self.npc_slot(sid, row[0]), row[1], row[2], row[3], row[4], row[5])
-                            for row in motion])
-                        for c in members:
-                            if c.packed:
-                                self._queue(c, frame, False)
+                motion_rows = [(self.npc_slot(sid, row[0]), row[1], row[2], row[3], row[4], row[5])
+                               for row in motion] if motion else []
+                if motion and any(not c.packed for c in members):
+                    payload = json.dumps({"t": "npc_motion", "space": sid, "seq": self.seq,
+                                          "time": stamp, "motions": motion},
+                                         ensure_ascii=False, separators=(",", ":"))
+                    for c in members:
+                        if not c.packed:
+                            self._queue(c, payload, False)
+                if player_rows or motion_rows:
+                    for c in members:
+                        if c.packed:
+                            self._queue_state(c, self.seq, stamp_ms, player_rows, motion_rows)
                 if n % 10 == 0:
                     # Bodies that stream their position (they carry a slot) are named here only; their
                     # coordinates travel in the packed motion frame, so they must not keep this list
