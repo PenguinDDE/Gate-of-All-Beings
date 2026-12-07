@@ -56,6 +56,17 @@ select.ctl{font-family:inherit;font-size:12px;padding:3px 6px;border:1px solid v
 .poster-chip .p-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
 .poster-chip .p-sub{font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
 @media (max-width:760px){table{display:block;overflow-x:auto}}
+.member-action-dialog{width:min(480px,calc(100% - 32px));max-height:calc(100% - 32px);margin:auto;padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);box-shadow:0 8px 32px rgba(0,0,0,.14);overflow:auto}
+.member-action-dialog::backdrop{background:rgba(0,0,0,.45)}
+.member-action-dialog h2{font-size:18px;margin-bottom:12px}
+.member-action-dialog p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.member-action-dialog label{display:block;margin-top:12px;font-size:13px}
+.member-action-dialog input{display:block;width:100%;min-height:44px;margin-top:6px;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+.member-action-dialog .action-buttons{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}
+.member-action-dialog .op{min-height:44px;padding:8px 16px;color:var(--text)}
+.member-action-dialog .op.danger{color:var(--danger);border-color:var(--danger)}
+.member-action-dialog :focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.member-action-dialog [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -63,7 +74,7 @@ select.ctl{font-family:inherit;font-size:12px;padding:3px 6px;border:1px solid v
   <a class="back" href="/">← 返回会馆</a>
   <h1>成员管理<small>西木会馆 · iridescently.xyz</small></h1>
   <div class="scope-note" id="scopeNote"></div>
-  <div class="err" id="err"></div>
+  <div class="err" id="err" role="alert"></div>
   <div class="toolbar" id="toolbar" style="display:none;">
     <input id="q" placeholder="搜索昵称 / 用户名…" oninput="state.q=this.value;render()">
     <select id="fRole" onchange="state.fRole=this.value;render()"><option value="">角色·全部</option><option value="executor">执行者</option><option value="elder">长老</option><option value="admin">管理员</option></select>
@@ -82,6 +93,19 @@ select.ctl{font-family:inherit;font-size:12px;padding:3px 6px;border:1px solid v
     <button class="op" onclick="document.getElementById('auditDlg').close()" style="margin-left:auto;">关闭</button>
   </div>
   <div id="auditBody" style="padding:14px 18px;max-height:70vh;overflow:auto;font-size:13px;line-height:1.7;"></div>
+</dialog>
+<dialog class="member-action-dialog" id="memberActionDlg" aria-labelledby="memberActionTitle" aria-describedby="memberActionMessage">
+  <form method="dialog">
+    <h2 id="memberActionTitle"></h2>
+    <p id="memberActionMessage"></p>
+    <label id="memberActionPasswordLabel" hidden>新密码（留空则自动生成）
+      <input id="memberActionPassword" type="password" autocomplete="new-password" disabled>
+    </label>
+    <div class="action-buttons">
+      <button class="op" id="memberActionCancel" value="cancel" autofocus>取消</button>
+      <button class="op" id="memberActionAccept" value="accept">确定</button>
+    </div>
+  </form>
 </dialog>
 <script src="/shared/shared-ui/site-nav.js?v=ui-1-20261129"></script>
 <script>
@@ -215,26 +239,61 @@ memberContent.addEventListener('click', event => {
   if (!el) return;
   const {kind, uid, memberAction, key, name} = el.dataset;
   if (memberAction === 'sheets') toggleSheets(key);
-  else if (memberAction === 'reset') resetPwd(kind, uid, name);
-  else if (memberAction === 'delete-poster') delPoster(el.dataset.id, el.dataset.title);
-  else if (memberAction === 'delete-sheet') delSheet(key, el.dataset.code, name, el.dataset.version);
+  else if (memberAction === 'reset') runMemberMutation(() => resetPwd(kind, uid, name));
+  else if (memberAction === 'delete-poster') runMemberMutation(() => delPoster(el.dataset.id, el.dataset.title));
+  else if (memberAction === 'delete-sheet') runMemberMutation(() => delSheet(key, el.dataset.code, name, el.dataset.version));
   else if (memberAction === 'audit-sheet') auditSheet(key, el.dataset.code, name);
   else if (el.dataset.memberField === 'status') upd(kind, uid, 'status', el.value);
 });
-function resetPwd(kind,uid,name){
-  const p=prompt(`为「${name||uid}」设置新密码\n留空则自动生成 16 位临时密码\n（至少 12 位）`,'');
+// Keep the confirmation and any password result in the modal, not a toast or HTML string.
+let memberMutationBusy = false;
+async function runMemberMutation(action){
+  if(memberMutationBusy) return;
+  memberMutationBusy = true;
+  try { await action(); } finally { memberMutationBusy = false; }
+}
+function showMemberAction({title, message, mode='notice', destructive=false}){
+  const dlg=document.getElementById('memberActionDlg');
+  if(typeof dlg.showModal!=='function'||dlg.open){
+    document.getElementById('err').textContent='当前浏览器无法打开操作提示，请使用支持对话框的浏览器。';
+    return Promise.resolve(null);
+  }
+  const heading=document.getElementById('memberActionTitle');
+  const detail=document.getElementById('memberActionMessage');
+  const label=document.getElementById('memberActionPasswordLabel');
+  const input=document.getElementById('memberActionPassword');
+  const cancel=document.getElementById('memberActionCancel');
+  const accept=document.getElementById('memberActionAccept');
+  heading.textContent=title; detail.textContent=message;
+  label.hidden=mode!=='password'; input.disabled=label.hidden; input.value='';
+  cancel.hidden=mode==='notice';
+  accept.textContent=mode==='notice'?'关闭':destructive?'确认删除':'确定';
+  accept.classList.toggle('danger',destructive);
+  dlg.returnValue='';
+  const previous=document.activeElement;
+  return new Promise(resolve=>{
+    dlg.addEventListener('close',()=>{
+      const result=dlg.returnValue==='accept'?(mode==='password'?input.value:true):null;
+      input.value=''; detail.textContent=''; heading.textContent='';
+      if(previous?.isConnected) previous.focus({preventScroll:true});
+      resolve(result);
+    },{once:true});
+    dlg.showModal();
+    (mode==='password'?input:mode==='notice'?accept:cancel).focus();
+  });
+}
+async function resetPwd(kind,uid,name){
+  const p=await showMemberAction({title:'重置密码',message:`为「${name||uid}」设置新密码\n留空则自动生成 16 位临时密码\n（至少 12 位）`,mode:'password'});
   if(p===null) return;
   const body={kind,uid};
   if(p.trim()) body.new_password=p.trim();
-  fetch('/api/admin/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-    .then(r=>r.json().then(d=>({s:r.status,d})))
-    .then(({s,d})=>{
-      if(s!==200){ alert(d.error||'重置失败'); return; }
-      if(d.password){ alert(`已重置「${d.username}」的密码\n\n临时密码：${d.password}\n\n请告知用户并提醒其登录后立即修改。`); }
-      else { alert(`已重置「${d.username}」的密码，该用户需重新登录。`); }
-      render();
-    })
-    .catch(()=>alert('网络错误，请稍后再试'));
+  try{
+    const r=await fetch('/api/admin/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(r.status!==200){ await showMemberAction({title:'重置失败',message:d.error||'重置失败'}); return; }
+    await showMemberAction({title:'密码已重置',message:d.password?`已重置「${d.username}」的密码\n\n临时密码：${d.password}\n\n请告知用户并提醒其登录后立即修改。`:`已重置「${d.username}」的密码，该用户需重新登录。`});
+    render();
+  }catch(e){document.getElementById('err').textContent='网络错误，请稍后再试';}
 }
 // 拍平后按「字段.子字段」展示：0、false 也要显示，嵌套细表不能整段丢掉。
 function auditRows(value, prefix){
@@ -259,18 +318,18 @@ async function auditSheet(key, code, name){
 function toggleSheets(key){ if(expanded.has(key))expanded.delete(key);else expanded.add(key); render(); }
 function escAttr(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 async function delSheet(key,code,name,version){
-  if(!confirm('确定删除「'+(name||code)+'」的这张人设表？此操作不可恢复。'))return;
+  if(!await showMemberAction({title:'删除人设表',message:'确定删除「'+(name||code)+'」的这张人设表？此操作不可恢复。',mode:'confirm',destructive:true}))return;
   const err=document.getElementById('err'); err.textContent='';
   try{
     const r=await fetch('/api/admin/delete-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,code,version:version===''||version==null?undefined:Number(version)})});
     const d=await r.json();
     if(!d.ok){err.textContent=d.error==='oc_version_conflict'||r.status===428?'这张设表刚被修改过，已重新读取，请确认后再删除。':(d.error||'删除失败');loadedChars=false;loadUsers();return;}
-    alert('✔ 已删除 '+d.removed+' 张设表');
+    await showMemberAction({title:'删除成功',message:'已删除 '+d.removed+' 张设表'});
     loadedChars=false; loadUsers();
   }catch(e){err.textContent='网络错误';}
 }
 async function delPoster(id,title){
-  if(!confirm('确定删除海报「'+(title||id)+'」？将同时从同人画廊移除，此操作不可恢复。'))return;
+  if(!await showMemberAction({title:'删除海报',message:'确定删除海报「'+(title||id)+'」？将同时从同人画廊移除，此操作不可恢复。',mode:'confirm',destructive:true}))return;
   const err=document.getElementById('err'); err.textContent='';
   try{
     const r=await fetch('/api/admin/poster/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:Number(id)})});
