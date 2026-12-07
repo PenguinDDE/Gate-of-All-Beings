@@ -11,7 +11,7 @@
 | 众生牌录 `cards`（嵌入） | 门庭出行，完成一局；确认当前账户、牌录和续档按 Cards 本地/已授权存档规则恢复。比较一次结算与纯重入的进度上报 | PASS：林间小径首场战斗经往返后恢复；败北只写一条见闻、发一次结算；换到 B 后形象更新，设备旅途保留 |
 | 灵境会馆 `management`（嵌入） | 改建一处或推进一步；按 `saveGame.js` 核对本机作用域及已登录时云存档，单纯重入不可算作再次建造 | PASS：真实构建与临时西木会馆 SQLite，冷后退和 BFCache 均实测 A → B → A。地图宽度分别为 25、24、25，只有两次主动保存及进度上报。 |
 | 生态进化 `ecology`（嵌入） | 暂停模拟，记录世界 ID 和 tick；检查 `persistence.js` 的本机生态存档，重入不重建已保存世界 | PASS：真实构建，运行后暂停，冷重入保持同一个世界 ID、暂停状态和已运行时间；SKIP：未确认云端结算契约 |
-| 聚灵 `juling`（嵌入） | 进行一次可保存的修炼；核对 `README` 所述 SQLite 进度与前端镜像，重入不可重复领同一次收益 | 待测：真实修炼、结算与跨局魂灵保留；SKIP（仅局中续玩）：开场只提供新局，服务持久化的魂灵是全服共享，不是账号存档 |
+| 聚灵 `juling`（嵌入） | 进行一次可保存的修炼；核对 `README` 所述 SQLite 进度与前端镜像，重入不可重复领同一次收益 | PASS：真实后端与临时 SQLite，完成一世修炼结算并持久化跨局魂灵与前端镜像 `m:juling:summary`；冷后退、前进与重入不重置魂灵且不重复上报（仅一次结算上报）；SKIP（仅局中续玩）：开场只提供新局，服务持久化的魂灵是全服共享，不是账号存档 |
 | 重生之门 `slay`（嵌入） | 进行新局、暂停或结算，核对本地统一存档及待同步队列；纯重入不重复上报 | PASS：进入第一层战斗、确认本地待写队列落盘，往返后用「继续游戏」恢复同一局；败北一次上报，重入无续档残留及重复结算 |
 | 灵体互动 `softie`（iframe） | 可用 WebGPU 浏览器更改一个偏好再重入，核对统一存档；不支持者验证兼容性提示另记 | PASS：隔离浏览器真实构建，Spirit 默认入口冷后退及重入均重新挂载；未测 WebGPU、联机和偏好；SKIP：战斗/结算不适用 |
 | AEON `aeon`（iframe） | 启动、暂停模拟再回门庭；已见源码记录教程和 2D/3D 选择，不把世界跑局续档当作已实现 | PASS：真实 Creative 模式暂停、2D/3D 切换并往返后偏好保留；SKIP：世界存档未实现，5 分钟限流的进度心跳不等于结算 |
@@ -53,6 +53,8 @@ Windows Chrome 158：同一个 Shell 入口，启动隔离浏览器资料及随�
 
 本轮新增 `navigation-real-cards-slay.cjs`：使用真实模块构建、Shell、共享存档实现和临时 Chromium 上下文，拦截外网，只模拟账户、经营云档、数值读取及上报接口。验证 Cards 与 Slay 的**败北**路径，不代表通关路径已测；Slay 的待写队列测试覆盖正常落盘，不覆盖浏览器崩溃或写入失败。旧 Slay 测试未能进入开局，是隔离测试没有提供 Portal 的 `/design-system/game-nav.js` 路由；新测试提供仓库中的真实文件，未改游戏。
 
+另新增 `navigation-real-juling.cjs`：在临时 `IRIDESCENTLY_STORAGE_ROOT` 下拉起真实 `apps/juling/server.js`（SQLite `save.db`）与本地 Shell 代理，完成一世修炼结算并验证跨局魂灵、`m:juling:summary` 镜像与单次结算上报在冷后退、前进及重入后保持一致。
+
 安装工作区的构建依赖（如使用现有本地缓存，保证工作区包别名指向当前检出），从仓库根目录运行：
 
 ~~~powershell
@@ -63,6 +65,7 @@ npm run build:modules
 node apps/shell/tests/navigation-save-smoke.cjs
 node apps/shell/tests/navigation-real-save-smoke.cjs
 node apps/shell/tests/navigation-real-cards-slay.cjs
+node apps/shell/tests/navigation-real-juling.cjs
 ~~~
 
 merge-gate / regression 已构建八个候选模块，现有测试步骤直接读取 test 候选目录（#234）。无需引用生产应用、生产 SQLite 或真实存档。

@@ -201,19 +201,25 @@ function appendScript(context, source, base) {
     const type = (source.getAttribute('type') || '').toLowerCase();
     if (type) script.type = type;
     const src = source.getAttribute('src');
+    let doneKey = null;
     const finish = (error) => {
       context.controller.signal.removeEventListener('abort', cancel);
       script.onload = script.onerror = null;
+      if (doneKey) { delete window[doneKey]; doneKey = null; }
       if (error) { script.remove(); reject(error); } else resolve();
     };
     const cancel = () => finish(new DOMException('Module route changed', 'AbortError'));
     script.onload = () => finish();
     script.onerror = () => finish(new Error('脚本无法载入：' + (src || '内联模块')));
     if (src) script.src = new URL(src, base).href;
-    else script.textContent = source.textContent;
+    else if (type === 'module') {
+      doneKey = '__modDone_' + context.version + '_' + Math.random().toString(36).slice(2);
+      window[doneKey] = () => finish();
+      script.textContent = source.textContent + `\n;window[${JSON.stringify(doneKey)}]?.();`;
+    } else script.textContent = source.textContent;
     context.controller.signal.addEventListener('abort', cancel, { once: true });
     context.box.appendChild(script);
-    // Classic inline scripts execute synchronously; inline modules emit load.
+    // Classic inline scripts execute synchronously; inline modules invoke their trailing hook.
     if (!src && type !== 'module') finish();
   });
 }
