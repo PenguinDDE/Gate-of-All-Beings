@@ -1,147 +1,17 @@
-.archive-home .archive-room {
-  background: var(--ds-paper);
-  color: var(--ds-ink);
-  padding-inline: clamp(20px,4vw,64px);
-}
+/*
+ * 会馆档案室三栏布局（#271 表面 1 修复版）
+ * - 单一 CSS Grid 布局（零强制覆盖声明、无布局模式混用）
+ * - 保留悬停展开（1.8fr / opacity: 0.42），选中时通过可插值 0.0001fr 平滑收拢且不残留侧缝文字
+ * - 不折叠 .home-hero-area，避免 archiveTop 测量跳变
+ * - 隐藏悬空 .door-sub（副册入口已由 .archive-links 提供）
+ * - #homeOfficialGrid / #homeFanGrid 内的 .archive-note 跨满整行
+ *
+ * 动态由 homepage.js / homepage-content.js 生成的类名标注：
+ *   .home-character, .home-my-character, .my-character-prompt,
+ *   .registration-preview, .archive-note, .empty-tip, .fan-public-heading
+ */
 
-.archive-home .archive-door-grid {
-  gap: 36px;
-}
-
-.archive-home .archive-door {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.archive-home .door-main {
-  padding: 22px 18px;
-}
-
-.archive-home .archive-room-heading h2 {
-  font: 600 clamp(32px,3vw,46px)/1.18 var(--ds-serif);
-}
-
-.archive-home .archive-links a {
-  line-height: 1.6;
-}
-
-@media (min-width:900px) {
-  .archive-home .home-flow-stage:has(.archive-room[aria-hidden=false]) {
-    display: grid;
-    grid-template-columns: minmax(310px,.85fr) minmax(0,1.55fr);
-    align-items: start;
-    background: var(--binding);
-  }
-
-  .archive-home .home-flow-stage:has(.archive-room[aria-hidden=false]) .home-hero-area {
-    position: sticky;
-    top: var(--qc-nav-h,48px);
-    height: calc(100dvh - var(--qc-nav-h,48px));
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .archive-home .home-flow-stage:has(.archive-room[aria-hidden=false]) :is(#gateHero,.gate-ui) {
-    width: 96% !important;
-    height: auto !important;
-    aspect-ratio: 16/9;
-    top: 45% !important;
-  }
-
-  .archive-home #archiveRoom {
-    padding: 34px 26px 48px;
-    --home-ink: var(--ink);
-    --home-muted: var(--copy);
-    --home-gold: var(--copy);
-    --home-accent: #3d5a47;
-    background: var(--sheet);
-    min-height: 75vh;
-  }
-
-  .archive-home .archive-room-heading h2 {
-    font: 600 44px/1.16 var(--writing);
-  }
-
-  .archive-home .archive-room-tools {
-    position: static;
-    margin: 0 0 12px;
-  }
-
-  .archive-home .archive-door-grid {
-    display: flex;
-    flex-flow: column;
-    gap: 18px;
-  }
-
-  .archive-home .archive-door-grid .archive-door {
-    width: 100%;
-    box-sizing: border-box;
-    background: none;
-    padding: 12px 0;
-    min-height: 0;
-    max-width: none;
-    color: var(--ink);
-  }
-
-  .archive-home .archive-door .door-main {
-    display: grid;
-    align-items: center;
-    grid-template-columns: 36px minmax(120px,1fr) auto;
-    gap: 6px;
-    padding: 4px 0;
-  }
-
-  .archive-home .archive-door .door-title {
-    grid-column: 2;
-    font: 600 28px/1.2 var(--writing);
-  }
-
-  .archive-home .archive-door .door-english {
-    grid-column: 2;
-  }
-
-}
-.archive-home #archiveRoom :is(.door-main,.door-title,.character-name,.door-main:hover .door-title) {
-  color: var(--ink) !important;
-  text-shadow: none;
-}
-
-.archive-home #archiveRoom :is(.door-number,.door-english,.door-arrow,.home-character small) {
-  color: var(--copy) !important;
-}
-
-@media (min-width:900px) {
-  .archive-home #archiveRoom .door-main .door-number {
-    grid-row: 1;
-    grid-column: 1;
-  }
-
-  .archive-home #archiveRoom .door-main .door-title {
-    grid-row: 1;
-    grid-column: 2;
-  }
-
-  .archive-home #archiveRoom .door-main .door-arrow {
-    grid-row: 1;
-    grid-column: 3;
-  }
-
-  .archive-home #archiveRoom .door-main .door-english {
-    grid-row: 2;
-    grid-column: 2;
-  }
-
-  .archive-home #archiveRoom .home-character-grid {
-    grid-template-columns: repeat(3,minmax(0,1fr));
-  }
-
-  .archive-home #archiveRoom .home-character figure {
-    background: var(--leaf);
-  }
-
-}
-html:is(.archive-home,.character-index,.works-page:where(:has(#listView:not([hidden]))),.sticker-collection,.hall-information,.character-record,.account-page,.account-security) {
+html.archive-home {
   --archive-accent: #783e38;
   --archive-sheet: #f7f3eb;
   --archive-mount: #e8e1d7;
@@ -157,7 +27,7 @@ html:is(.archive-home,.character-index,.works-page:where(:has(#listView:not([hid
   --ds-on: #fffaf1;
 }
 
-html:is(.archive-home,.character-index,.works-page:where(:has(#listView:not([hidden]))),.sticker-collection,.hall-information,.character-record,.account-page,.account-security)[data-theme=dark] {
+html.archive-home[data-theme=dark] {
   --archive-accent: #dec2b6;
   --archive-sheet: #292723;
   --archive-mount: #38332e;
@@ -166,82 +36,17 @@ html:is(.archive-home,.character-index,.works-page:where(:has(#listView:not([hid
   --ds-on: #271d18;
 }
 
-@media (min-width:900px) {
-  .archive-home .archive-room .archive-door .door-title {
-    font: 600 clamp(24px,2.4vw,36px)/1.2 var(--writing);
+.archive-home .home-flow-stage {
+  overflow-x: clip;
+}
+
+@supports selector(:has(*)) {
+  .archive-home #homeFlow .home-flow-stage:has(#archiveRoom[aria-hidden=false]) {
+    background: var(--archive-sheet);
   }
-
-  .archive-home .archive-room .archive-door .door-number {
-    font-variant-numeric: tabular-nums;
-  }
-
-}
-.archive-home #homeFlow .home-flow-stage:has(#archiveRoom[aria-hidden=false]) {
-  display: block;
-  background: var(--archive-sheet);
 }
 
-.archive-home #homeFlow:not([data-replaying]) .home-flow-stage:has(#archiveRoom[aria-hidden=false])>.home-hero-area {
-  position: absolute;
-  inset: 0 0 auto;
-  visibility: hidden;
-  pointer-events: none;
-  width: 100%;
-  height: calc(100dvh - var(--qc-nav-h,48px));
-  overflow: hidden;
-}
-
-.archive-home #homeFlow[data-replaying] .home-flow-stage>.home-hero-area {
-  position: relative;
-  inset: auto;
-  display: block;
-  width: 100%;
-  height: calc(100dvh - var(--qc-nav-h,48px));
-  background: #101511;
-}
-
-.archive-home #homeFlow[data-replaying] .home-hero-area :is(#gateHero,.gate-ui) {
-  width: min(96vw,130dvh,1180px) !important;
-  height: auto !important;
-  top: 50% !important;
-  aspect-ratio: 16/9;
-}
-
-.archive-home #homeFlow #archiveRoom {
-  scroll-margin-top: var(--qc-nav-h,48px);
-}
-
-.archive-home #homeFlow #archiveRoom {
-  --ink: var(--page-ink);
-  --copy: var(--page-copy);
-  --home-ink: var(--page-ink);
-  --home-muted: var(--page-copy);
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none;
-  color: var(--page-ink);
-  padding: clamp(22px,3vw,48px) max(18px,calc((100% - 1160px)/2)) 56px;
-}
-
-.archive-home #archiveRoom :is(.archive-room-heading h2,.door-main,.door-main .door-title,.home-character strong,.home-my-character strong) {
-  color: var(--page-ink) !important;
-  text-shadow: none;
-}
-
-.archive-home #archiveRoom :is(.archive-room-heading p,.archive-room-kicker,.door-main .door-english,.archive-room-tools button,.home-character small) {
-  color: var(--page-copy) !important;
-}
-
-.archive-home #archiveRoom .archive-room-heading {
-  max-width: 56em;
-  text-align: left;
-}
-
-.archive-home #archiveRoom .home-character figure {
-  background: var(--archive-mount);
-}
-
-html.archive-home #archiveRoom {
+html.archive-home #homeFlow #archiveRoom {
   --archive-desk: #f7f3eb;
   --archive-field: #fffdf7;
   --archive-type: #302e29;
@@ -250,11 +55,24 @@ html.archive-home #archiveRoom {
   --archive-mark: #753e36;
   --archive-current: #fffaf2;
   --archive-bed: #eae5d9;
+  --archive-error: #a03534;
+  --archive-success: #2d4c3b;
+  --ink: var(--archive-type);
+  --copy: var(--archive-sub);
+  --home-ink: var(--archive-type);
+  --home-muted: var(--archive-sub);
+  --home-gold: var(--archive-mark);
+  --home-line: rgba(48, 46, 41, 0.16);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  scroll-margin-top: var(--qc-nav-h, 48px);
+  padding: clamp(20px, 3vw, 44px) max(18px, calc((100% - 1160px) / 2)) 56px;
   background: var(--archive-desk);
   color: var(--archive-type);
 }
 
-html.archive-home[data-theme=dark] #archiveRoom {
+html.archive-home[data-theme=dark] #homeFlow #archiveRoom {
   --archive-desk: #292823;
   --archive-field: #34342e;
   --archive-type: #f4f0e5;
@@ -263,56 +81,34 @@ html.archive-home[data-theme=dark] #archiveRoom {
   --archive-mark: #e6b7a6;
   --archive-current: #32261f;
   --archive-bed: #3b3a32;
-}
-
-html.archive-home body.huiguan-homepage #qc-nav {
-  --qc-fg: var(--page-ink);
-  --qc-fg-soft: var(--page-copy);
-  --qc-nav-paper: var(--archive-sheet);
-  color: var(--page-ink) !important;
-}
-
-html.archive-home body #qc-nav :is(a.qc-brand,.qc-brand span,.site-language-toggle,.fan-corner-btn,.cream-corner-btn::before) {
-  color: var(--page-ink) !important;
-  text-shadow: none;
-}
-
-html.archive-home body #qc-nav .qc-brand {
-  opacity: 1;
-  filter: none;
-}
-
-html.archive-home body #qc-nav .qc-brand img {
-  background: #e6e1d4;
-  border-radius: 4px;
-  opacity: 1;
-  filter: none;
-}
-
-html.archive-home body.huiguan-homepage #qc-nav .cream-corner-btn::before {
-  color: var(--page-ink);
-}
-
-html.archive-home #homeFlow #archiveRoom {
-  padding-block: clamp(20px,3vw,44px) 56px;
+  --home-line: rgba(244, 240, 229, 0.16);
 }
 
 .archive-home #archiveRoom .archive-room-heading {
+  max-width: 56em;
+  text-align: left;
   padding: 0;
   margin: 0 0 12px;
 }
 
-.archive-home #archiveRoom .archive-room-heading :is(h2,p) {
-  color: var(--archive-type) !important;
+.archive-home #archiveRoom .archive-room-heading h2 {
+  font: 600 clamp(32px, 3vw, 46px)/1.18 var(--ds-serif);
+  color: var(--archive-type);
+  text-shadow: none;
 }
 
 .archive-home #archiveRoom .archive-room-heading p {
   max-width: 48em;
   font: 15px/1.7 var(--ds-ui);
-  color: var(--archive-sub) !important;
+  color: var(--archive-sub);
+}
+
+.archive-home #archiveRoom .archive-room-kicker {
+  color: var(--archive-sub);
 }
 
 .archive-home #archiveRoom .archive-room-tools {
+  position: static;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -322,7 +118,7 @@ html.archive-home #homeFlow #archiveRoom {
 }
 
 .archive-home #archiveRoom .archive-room-tools button {
-  color: var(--archive-sub) !important;
+  color: var(--archive-sub);
   font: 14px/1.45 var(--ds-ui);
   min-height: 36px;
 }
@@ -331,12 +127,16 @@ html.archive-home #homeFlow #archiveRoom {
   display: none;
 }
 
+/* 统一三栏 Grid：使用可插值 fr 变量支持悬停放大与选中收拢（A1/A2/A6） */
 .archive-home #archiveRoom .archive-door-grid {
+  --left: 1fr;
+  --middle: 1fr;
+  --right: 1fr;
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-columns: minmax(0, var(--left)) minmax(0, var(--middle)) minmax(0, var(--right));
   align-items: start;
-  gap: clamp(16px,2.4vw,40px);
-  transition: none;
+  gap: clamp(16px, 2.4vw, 40px);
+  transition: grid-template-columns 0.45s cubic-bezier(.22, .61, .36, 1), gap 0.45s ease;
 }
 
 .archive-home #archiveRoom .archive-door-grid .archive-door {
@@ -350,72 +150,124 @@ html.archive-home #homeFlow #archiveRoom {
   padding: 0;
   background: none;
   border: 0;
+  border-radius: 0;
   box-shadow: none;
   opacity: 1;
-  transition: none;
+  visibility: visible;
   transform: none;
   overflow: visible;
+  transition: opacity 0.25s ease, visibility 0s linear 0s;
 }
 
-.archive-home #archiveRoom .archive-door-grid[data-focus] .archive-door {
-  opacity: 1;
+.archive-home #archiveRoom .archive-door-grid[data-focus="official"] { --left: 1.8fr; }
+.archive-home #archiveRoom .archive-door-grid[data-focus="character"] { --middle: 1.8fr; }
+.archive-home #archiveRoom .archive-door-grid[data-focus="fan"] { --right: 1.8fr; }
+
+.archive-home #archiveRoom .archive-door-grid[data-focus="official"] .archive-door[data-door]:not([data-door="official"]),
+.archive-home #archiveRoom .archive-door-grid[data-focus="character"] .archive-door[data-door]:not([data-door="character"]),
+.archive-home #archiveRoom .archive-door-grid[data-focus="fan"] .archive-door[data-door]:not([data-door="fan"]) {
+  opacity: 0.42;
+}
+
+.archive-home #archiveRoom .archive-door-grid[data-selected="official"] {
+  --left: 1fr;
+  --middle: 0.0001fr;
+  --right: 0.0001fr;
+  gap: 0;
+}
+
+.archive-home #archiveRoom .archive-door-grid[data-selected="character"] {
+  --left: 0.0001fr;
+  --middle: 1fr;
+  --right: 0.0001fr;
+  gap: 0;
+}
+
+.archive-home #archiveRoom .archive-door-grid[data-selected="fan"] {
+  --left: 0.0001fr;
+  --middle: 0.0001fr;
+  --right: 1fr;
+  gap: 0;
+}
+
+.archive-home #archiveRoom .archive-door-grid[data-selected="official"] > .archive-door[data-door]:not([data-door="official"]),
+.archive-home #archiveRoom .archive-door-grid[data-selected="character"] > .archive-door[data-door]:not([data-door="character"]),
+.archive-home #archiveRoom .archive-door-grid[data-selected="fan"] > .archive-door[data-door]:not([data-door="fan"]) {
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  max-height: 0;
+  padding: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+}
+
+/* 隐藏悬空的“同人画廊”竖排副标签（A3） */
+.archive-home #archiveRoom .archive-door .door-sub {
+  display: none;
+}
+
+.archive-home #archiveRoom .archive-door .door-head {
+  align-items: start;
 }
 
 .archive-home #archiveRoom .archive-door-grid .door-main {
-  display: grid !important;
-  grid-template-columns: auto minmax(0,1fr) auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   align-items: baseline;
   justify-content: start;
   gap: 3px 8px;
   width: 100%;
-  min-height: 46px !important;
-  height: auto !important;
+  min-height: 46px;
+  height: auto;
   padding: 2px 0 12px;
   margin: 0;
-  writing-mode: horizontal-tb !important;
-  transition: none;
+  writing-mode: horizontal-tb;
+  color: var(--archive-type);
+  text-shadow: none;
+  transition: color 0.16s ease;
   transform: none;
 }
 
-.archive-home #archiveRoom .archive-door .door-main .door-title {
-  grid-area: 1/2;
-  font: 600 clamp(21px,1.7vw,28px)/1.25 var(--writing);
-  letter-spacing: 0;
+.archive-home #archiveRoom .archive-door-grid[data-selected] .archive-door .door-main {
+  display: none;
 }
 
-.archive-home #archiveRoom .door-main .door-number {
-  grid-area: 1/1;
+.archive-home #archiveRoom .archive-door .door-main .door-number {
+  grid-area: 1 / 1;
   font: 600 12px/1.5 var(--ds-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--archive-sub);
 }
 
-.archive-home #archiveRoom .door-main .door-english {
-  grid-area: 2/2;
+.archive-home #archiveRoom .archive-door .door-main .door-title {
+  grid-area: 1 / 2;
+  font: 600 clamp(21px, 1.7vw, 28px)/1.25 var(--writing);
+  letter-spacing: 0;
+  color: var(--archive-type);
+}
+
+.archive-home #archiveRoom .archive-door .door-main .door-english {
+  grid-area: 2 / 2;
   display: block;
   white-space: normal;
   letter-spacing: .02em;
   font: 12px/1.4 var(--ds-ui);
+  color: var(--archive-sub);
 }
 
-.archive-home #archiveRoom .door-main .door-arrow {
-  grid-area: 1/3;
+.archive-home #archiveRoom .archive-door .door-main .door-arrow {
+  grid-area: 1 / 3;
   display: block;
   position: static;
   transform: none;
+  color: var(--archive-sub);
 }
 
-.archive-home #archiveRoom .door-head {
-  align-items: start;
-}
-
-.archive-home #archiveRoom .door-sub {
-  align-self: start;
-  margin: 0 0 0 8px;
-}
-
-.archive-home #archiveRoom .door-sub-spine {
-  min-height: 52px;
-  box-shadow: none;
+.archive-home #archiveRoom .archive-door .door-main:hover .door-title,
+.archive-home #archiveRoom .archive-door .door-main:hover .door-arrow {
+  color: var(--archive-mark);
 }
 
 .archive-home #archiveRoom .archive-body {
@@ -423,28 +275,64 @@ html.archive-home #homeFlow #archiveRoom {
   transform: none;
 }
 
-.archive-home #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid {
+.archive-home #archiveRoom .archive-door-grid[data-selected] .archive-body {
+  max-height: none;
+  opacity: 1;
+  visibility: visible;
+  overflow: visible;
+  transform: none;
+  padding-top: 0;
+}
+
+.archive-home #archiveRoom .home-character-grid {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px 8px;
 }
 
-.archive-home #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid > :nth-child(n/**/+7) {
+/* 空状态 / 接口失败提示跨满 3 列网格（A4） */
+.archive-home #archiveRoom .home-character-grid > .archive-note {
+  grid-column: 1 / -1;
+}
+
+.archive-home #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid > :nth-child(n + 7) {
   display: none;
 }
 
+.archive-home #archiveRoom .home-character figure {
+  background: var(--archive-mount);
+}
+
 .archive-home #archiveRoom .archive-door-grid:not([data-selected]) .home-character figure {
-  height: clamp(74px,7.5vw,106px);
+  height: clamp(74px, 7.5vw, 106px);
   border: 0;
   background: var(--archive-bed);
 }
 
-.archive-home #archiveRoom .home-character :is(img,figure) {
+.archive-home #archiveRoom .home-character :is(img, figure) {
   transition: none;
 }
 
-.archive-home #archiveRoom .home-character:is(:hover,:focus) img {
+.archive-home #archiveRoom .home-character:is(:hover, :focus) img {
   transform: none;
+}
+
+.archive-home #archiveRoom .home-character strong,
+.archive-home #archiveRoom .home-my-character strong {
+  color: var(--archive-type);
+}
+
+.archive-home #archiveRoom .home-character small {
+  color: var(--archive-sub);
+}
+
+.archive-home #archiveRoom .archive-door-grid[data-selected] .home-character-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(146px, 100%), 1fr));
+  gap: 16px;
+}
+
+.archive-home #archiveRoom .archive-door-grid[data-selected] .home-character-grid figure {
+  height: 148px;
 }
 
 .archive-home #archiveRoom .archive-door-grid .registration-preview {
@@ -454,7 +342,7 @@ html.archive-home #homeFlow #archiveRoom {
   color: var(--archive-type);
 }
 
-.archive-home #archiveRoom .registration-preview :is(p,span) {
+.archive-home #archiveRoom .registration-preview :is(p, span) {
   color: var(--archive-type);
 }
 
@@ -463,7 +351,7 @@ html.archive-home #homeFlow #archiveRoom {
   align-self: start;
   margin: 6px 0 0;
   padding: 7px 14px;
-  min-height: 42px;
+  min-height: 44px;
   border: 0;
   border-radius: 4px;
   background: var(--archive-mark);
@@ -476,17 +364,21 @@ html.archive-home #homeFlow #archiveRoom {
   gap: 4px 12px;
 }
 
-.archive-home #archiveRoom :is(.archive-links a,.archive-links button,.registration-poster,.archive-more) {
+.archive-home #archiveRoom .archive-links a {
+  line-height: 1.6;
+}
+
+.archive-home #archiveRoom :is(.archive-links a, .archive-links button, .registration-poster, .archive-more) {
   color: var(--archive-mark);
   font: 14px/1.55 var(--ds-ui);
   text-underline-offset: .22em;
 }
 
-.archive-home #archiveRoom :is(.archive-search input,.archive-search input::placeholder,.archive-note,.my-character-prompt p,.fan-public-heading) {
+.archive-home #archiveRoom :is(.archive-search input, .archive-search input::placeholder, .archive-note, .my-character-prompt p, .fan-public-heading) {
   color: var(--archive-sub);
 }
 
-.archive-home #archiveRoom :is(.my-character-prompt h3,.my-character-prompt strong,.character-name) {
+.archive-home #archiveRoom :is(.my-character-prompt h3, .my-character-prompt strong, .character-name) {
   color: var(--archive-type);
 }
 
@@ -498,66 +390,6 @@ html.archive-home #homeFlow #archiveRoom {
 .archive-home #archiveRoom .archive-search input {
   background: var(--archive-field);
   border: 1px solid var(--archive-edge);
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] {
-  display: block;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected=official] > :not([data-door=official]),
-.archive-home #archiveRoom .archive-door-grid[data-selected=character] > :not([data-door=character]),
-.archive-home #archiveRoom .archive-door-grid[data-selected=fan] > :not([data-door=fan]) {
-  display: none;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .door-main {
-  display: none !important;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .door-head {
-  justify-content: end;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .door-head .door-sub {
-  width: auto;
-  margin: 0 0 8px;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .door-sub-spine {
-  min-height: 0;
-  position: static;
-  border: 0;
-  background: none;
-  color: var(--archive-mark);
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .door-sub-spine>span {
-  position: static;
-  writing-mode: horizontal-tb;
-  transform: none;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .door-sub-face {
-  display: none;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .archive-body {
-  max-height: none;
-  opacity: 1;
-  visibility: visible;
-  overflow: visible;
-  transform: none;
-  padding-top: 0;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .home-character-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill,minmax(min(146px,100%),1fr));
-  gap: 16px;
-}
-
-.archive-home #archiveRoom .archive-door-grid[data-selected] .home-character-grid figure {
-  height: 148px;
 }
 
 .archive-home #archiveRoom .archive-sections,
@@ -613,7 +445,7 @@ html.archive-home #homeFlow #archiveRoom {
   font-weight: 700;
 }
 
-.archive-home #archiveRoom :is(.archive-sections,.registration-modes) button:focus-visible {
+.archive-home #archiveRoom :is(.archive-sections, .registration-modes) button:focus-visible {
   outline: 2px solid var(--archive-mark);
   outline-offset: 2px;
 }
@@ -630,15 +462,17 @@ html.archive-home #homeFlow #archiveRoom {
   --accent: var(--archive-mark);
   --gold: var(--archive-mark);
   --gold-dim: var(--archive-sub);
-  --error: #a03534;
-  --success: var(--page-action);
+  --error: var(--archive-error);
+  --success: var(--archive-success);
   color: var(--text);
   font: 15px/1.65 var(--ds-ui);
 }
 
-.archive-home #archiveRoom .archive-door[data-door=character] .archive-body:has(#characterRegistration:not([hidden])) {
-  width: min(100%,880px);
-  margin: 0 auto;
+@supports selector(:has(*)) {
+  .archive-home #archiveRoom .archive-door[data-door=character] .archive-body:has(#characterRegistration:not([hidden])) {
+    width: min(100%, 880px);
+    margin: 0 auto;
+  }
 }
 
 .archive-home #archiveRoom #characterRegistration .container {
@@ -648,15 +482,15 @@ html.archive-home #homeFlow #archiveRoom {
   padding: 0;
 }
 
-.archive-home #archiveRoom #characterRegistration :is(form,#savedSection)[hidden] {
-  display: none !important;
+.archive-home #archiveRoom #characterRegistration :is(form, #savedSection)[hidden] {
+  display: none;
 }
 
 .archive-home #archiveRoom #charForm .section {
   width: 100%;
   max-width: none;
   margin: 0 0 22px;
-  padding: clamp(16px,2.7vw,30px);
+  padding: clamp(16px, 2.7vw, 30px);
   background: var(--archive-field);
   border: 0;
   box-shadow: none;
@@ -670,12 +504,12 @@ html.archive-home #homeFlow #archiveRoom {
   transition: none;
 }
 
-.archive-home #archiveRoom #characterRegistration :is(.section h2,.saved-section h2) {
+.archive-home #archiveRoom #characterRegistration :is(.section h2, .saved-section h2) {
   margin: 0 0 16px;
   padding: 0;
   color: var(--archive-type);
   border: 0;
-  font: 600 clamp(21px,2vw,28px)/1.35 var(--writing);
+  font: 600 clamp(21px, 2vw, 28px)/1.35 var(--writing);
   letter-spacing: 0;
 }
 
@@ -693,7 +527,7 @@ html.archive-home #homeFlow #archiveRoom {
   letter-spacing: 0;
 }
 
-.archive-home #archiveRoom #charForm :is(textarea,select,input:not([type=checkbox],[type=radio],[type=file],[type=range],[type=color])) {
+.archive-home #archiveRoom #charForm :is(textarea, select, input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=color])) {
   min-width: 0;
   max-width: 100%;
   color: var(--archive-type);
@@ -704,12 +538,12 @@ html.archive-home #homeFlow #archiveRoom {
   min-height: 42px;
 }
 
-.archive-home #archiveRoom #charForm :is(input,textarea)::placeholder {
+.archive-home #archiveRoom #charForm :is(input, textarea)::placeholder {
   color: var(--archive-sub);
   opacity: 1;
 }
 
-.archive-home #archiveRoom #charForm :is(.hint,.registration-submit-hint,.section h2 span) {
+.archive-home #archiveRoom #charForm :is(.hint, .registration-submit-hint, .section h2 span) {
   color: var(--archive-sub);
   font: 13px/1.65 var(--ds-ui);
 }
@@ -739,33 +573,45 @@ html.archive-home #homeFlow #archiveRoom {
   font-size: 15px;
 }
 
-.archive-home #archiveRoom #characterRegistration :is(.oc-legal a,.req,.pal-cta,.registration-submit-hint a) {
+.archive-home #archiveRoom #characterRegistration :is(.oc-legal a, .req, .pal-cta, .registration-submit-hint a) {
   color: var(--archive-mark);
 }
 
-@media (max-width:900px) {
+@media (max-width: 900px) {
   .archive-home #archiveRoom .archive-door-grid:not([data-selected]) {
     grid-template-columns: 1fr;
     gap: 32px;
   }
 
-  .archive-home #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid {
-    grid-template-columns: repeat(auto-fit,minmax(min(100px,30%),1fr));
+  .archive-home #archiveRoom .archive-door-grid[data-selected] {
+    grid-template-columns: 1fr;
+    gap: 0;
   }
 
+  .archive-home #archiveRoom .archive-door-grid[data-selected] .archive-door {
+    padding: 0;
+  }
+
+  .archive-home #archiveRoom .archive-door-grid[data-selected="official"] > .archive-door[data-door]:not([data-door="official"]),
+  .archive-home #archiveRoom .archive-door-grid[data-selected="character"] > .archive-door[data-door]:not([data-door="character"]),
+  .archive-home #archiveRoom .archive-door-grid[data-selected="fan"] > .archive-door[data-door]:not([data-door="fan"]) {
+    display: none;
+  }
+
+  .archive-home #archiveRoom .archive-door-grid:not([data-selected]) .home-character-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100px, 30%), 1fr));
+  }
 }
-@media (max-width:600px) {
+
+@media (max-width: 600px) {
   .archive-home #archiveRoom .archive-sections {
     gap: 4px;
   }
 
-  .archive-home #archiveRoom .archive-sections button {
+  .archive-home #archiveRoom .archive-sections button,
+  .archive-home #archiveRoom .registration-modes button {
     padding-inline: 9px;
     font-size: 14px;
-    min-height: 44px;
-  }
-
-  .archive-home #archiveRoom .registration-modes button {
     min-height: 44px;
   }
 
@@ -774,10 +620,16 @@ html.archive-home #homeFlow #archiveRoom {
     gap: 14px;
   }
 
-  .archive-home #archiveRoom #charForm .row-flex>.form-row {
+  .archive-home #archiveRoom #charForm .row-flex > .form-row {
     width: 100%;
     margin-bottom: 0;
   }
-
 }
-.archive-home .home-flow-stage { overflow-x: clip; }
+
+@media (prefers-reduced-motion: reduce) {
+  .archive-home #archiveRoom .archive-door-grid,
+  .archive-home #archiveRoom .archive-door-grid .archive-door,
+  .archive-home #archiveRoom .archive-door-grid .door-main {
+    transition: none;
+  }
+}

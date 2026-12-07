@@ -34,5 +34,6 @@
 - 已移除页面对 `*-layout.css`、`reading-controls.css`、`publication.css`、`choice-navigation.js` 的 `<link>`／`<script>`／`import` 引用，共 46 个文件、95 行。
 - 样式文件本身（`archive-layout.css`、`gallery-layout.css`、`travel-layout.css` 等 19 个）与设计文档保持原样。
 - 没有改动各页原有的 DOM 与老样式，页面回到 1.0 之前的观感。
+- 2026-12-07：PR #310 的布局代码修正保留在仓库，但会馆首页的 `archive-layout.css` 与 `archive-home` 注入再次移除；1.0 继续不进入生产或会馆主页。
 
 原因与待修项见 [#271](https://github.com/iridescent1208234593-debug/Gate-of-All-Beings/issues/271)。重新启用前，请先按该 issue 的 7 态验收清单逐页通过。
