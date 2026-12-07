@@ -154,6 +154,10 @@ jobs:
       - name: Build every module candidate
         if: steps.scope.outputs.full != 'true' && steps.scope.outputs.build_modules == 'all'
         run: npm run build:modules
+      - name: Real-build Juling navigation
+        if: steps.scope.outputs.shell_tests == 'true'
+        # Real juling SQLite save and inline-module mount through the Shell (#95).
+        run: node apps/shell/tests/navigation-real-juling.cjs
       - name: Build homepage candidate
         if: steps.scope.outputs.full != 'true' && steps.scope.outputs.build_homepage == 'true'
         # Gallery engine dependencies are installed above; skip the prepare step's second npm ci.

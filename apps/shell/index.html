@@ -198,13 +198,15 @@ function captureDispose(context) {
 function appendScript(context, source, base) {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    const type = (source.getAttribute('type') || '').toLowerCase();
+    const type = (source.getAttribute('type') || '').trim().toLowerCase();
     if (type) script.type = type;
     const src = source.getAttribute('src');
     let doneKey = null;
+    let hookTimer = null;
     const finish = (error) => {
       context.controller.signal.removeEventListener('abort', cancel);
       script.onload = script.onerror = null;
+      if (hookTimer) { clearTimeout(hookTimer); hookTimer = null; }
       if (doneKey) { delete window[doneKey]; doneKey = null; }
       if (error) { script.remove(); reject(error); } else resolve();
     };
@@ -216,6 +218,8 @@ function appendScript(context, source, base) {
       doneKey = '__modDone_' + context.version + '_' + Math.random().toString(36).slice(2);
       window[doneKey] = () => finish();
       script.textContent = source.textContent + `\n;window[${JSON.stringify(doneKey)}]?.();`;
+      // A throwing or top-level-await-stalled module never reaches the hook; do not hang the queue.
+      hookTimer = setTimeout(() => finish(new Error('内联模块没有完成挂载')), 15000);
     } else script.textContent = source.textContent;
     context.controller.signal.addEventListener('abort', cancel, { once: true });
     context.box.appendChild(script);

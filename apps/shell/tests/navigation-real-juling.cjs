@@ -1,3 +1,4 @@
+// Requires Node >=22.13 for node:sqlite.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -12,6 +13,7 @@ const root = path.resolve(__dirname, '../../..');
 const modulesDir = process.env.MODULES_DIR || (process.env.IRIDESCENTLY_STORAGE_ROOT &&
   path.join(process.env.IRIDESCENTLY_STORAGE_ROOT, 'test', 'releases/candidate/modules'));
 const built = (key) => modulesDir && fs.existsSync(path.join(modulesDir, key, 'index.html'));
+if (!built('juling')) throw new Error('juling build missing: run `npm run build:modules -- juling` with a test storage root first');
 
 const home = '<main id="home"><a id="juling" href="/app/shell/m/juling">juling</a></main>';
 const shared = {
@@ -156,7 +158,7 @@ function readDbSoul(dbPath) {
     else {
       const match = p.match(/^\/app\/modules\/juling\/([A-Za-z0-9_./-]*)$/);
       if (match && !match[1].split('/').includes('..')) {
-        const baseDir = built('juling') ? path.join(modulesDir, 'juling') : path.join(root, 'apps/juling/public');
+        const baseDir = path.join(modulesDir, 'juling');
         file = path.join(baseDir, match[1] || 'index.html');
       }
     }
@@ -171,7 +173,7 @@ function readDbSoul(dbPath) {
     await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
     const base = 'http://127.0.0.1:' + server.address().port;
 
-    const launchOpts = { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] };
+    const launchOpts = { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-features=BackForwardCache'] };
     if (process.env.CHROMIUM_EXECUTABLE) launchOpts.executablePath = process.env.CHROMIUM_EXECUTABLE;
     browser = await chromium.launch(launchOpts);
     const context = await browser.newContext({ serviceWorkers: 'block', locale: 'zh-CN' });
@@ -258,7 +260,7 @@ function readDbSoul(dbPath) {
         page.waitForFunction((m) => document.querySelector('#phaseMeta')?.textContent !== m, prevMeta, { timeout: 5000 }).catch(() => {}),
       ]);
     }
-    assert(settled, 'Juling run 1 did not reach settlement within 150 turns');
+    assert(settled, 'Juling run 1 did not reach settlement within 300 turns');
     await page.waitForFunction(() => {
       const rootStore = JSON.parse(localStorage.getItem('iridescently.save.v1') || '{}');
       const summary = JSON.parse(rootStore['m:juling:summary'] || 'null');
@@ -269,6 +271,7 @@ function readDbSoul(dbPath) {
     while (progressWrites.length === 0 && Date.now() < reportDeadline) {
       await page.waitForTimeout(50);
     }
+    await page.waitForTimeout(1000);
     assert.equal(progressWrites.length, 1, 'Expected exactly 1 progress report on settlement');
     assert.equal(progressWrites[0].game, 'juling');
     assert.equal(progressWrites[0].finished, true);
@@ -284,6 +287,10 @@ function readDbSoul(dbPath) {
     await page.goBack({ waitUntil: 'commit' });
     await navReady();
     await page.getByRole('button', { name: '降临森林，开始聚灵' }).waitFor();
+    const summaryAfterBack = await julingSummary();
+    assert.equal(summaryAfterBack.soul, summaryAfterSettle.soul, 'Cold Back must keep m:juling:summary soul');
+    assert.equal(summaryAfterBack.status, summaryAfterSettle.status, 'Cold Back must keep m:juling:summary status');
+    await page.waitForTimeout(1000);
     assert.equal(progressWrites.length, 1, 'Cold Back must not trigger duplicate progress report');
     assert.equal(readDbSoul(dbPath), dbSoul, 'Cold Back must not reset persisted SQLite soul');
 
@@ -291,10 +298,14 @@ function readDbSoul(dbPath) {
     await page.waitForURL(base + '/#home', { waitUntil: 'commit' });
     await page.locator('#juling').click();
     await navReady();
+    const summaryAfterReentry = await julingSummary();
+    assert.equal(summaryAfterReentry.soul, summaryAfterSettle.soul, 'Re-entry must keep m:juling:summary soul');
+    assert.equal(summaryAfterReentry.status, summaryAfterSettle.status, 'Re-entry must keep m:juling:summary status');
     await page.getByRole('button', { name: '降临森林，开始聚灵' }).click();
-    await page.locator('#soulTag').waitFor();
+    await page.waitForFunction((soul) => document.querySelector('#soulTag')?.textContent.includes(`魂灵 ${soul}`), dbSoul, { timeout: 20000 });
     const soulText = await page.locator('#soulTag').textContent();
     assert(soulText && soulText.includes(`魂灵 ${dbSoul}`), `Expected persisted soul ${dbSoul} in #soulTag, got "${soulText}"`);
+    await page.waitForTimeout(1000);
     assert.equal(progressWrites.length, 1, 'Re-entry and starting run 2 must not trigger duplicate report');
     assert.equal(errors.length, 0, `Unexpected page errors: ${errors.join('; ')}`);
 
