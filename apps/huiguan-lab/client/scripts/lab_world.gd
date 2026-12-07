@@ -235,18 +235,52 @@ func forget_player(pid: String) -> void:
 
 func apply_frame_bytes(data: PackedByteArray) -> void:
 	# Packed frame from the gateway (server/lab/snapcodec.py): "S2", kind u8, seq u16, server ms u32,
-	# count u16 -> 11 byte header, then 7 bytes per player or 8 per moving body. Positions are 5 cm
-	# steps, dir is 1/256 turn.
+	# count u16 -> 11 byte header (plus motion_count u16 for kind 4 state), then 7 bytes per player or
+	# 8 per moving body. Positions are 5 cm steps, dir is 1/256 turn.
 	if data.size() < 11 or data[0] != 0x53 or data[1] != 0x32:
 		return
 	var kind := data[2]
+	var ms := int(data.decode_u32(5))
+	if kind == 4:
+		if data.size() < 13:
+			return
+		var player_count := data.decode_u16(9)
+		var motion_count := data.decode_u16(11)
+		if data.size() != 13 + player_count * 7 + motion_count * 8:
+			return
+		var offset := 13
+		if player_count > 0:
+			var player_rows := []
+			for i in player_count:
+				var at := offset + i * 7
+				var pid: String = slot_pids.get(data[at], "")
+				if pid != "":
+					var x: float = data.decode_s16(at + 1) / 20.0
+					var z: float = data.decode_s16(at + 3) / 20.0
+					player_rows.append([pid, x, z, data[at + 5] * TAU / 256.0, SNAP_ANIMS[mini(data[at + 6], 2)]])
+			if not player_rows.is_empty():
+				apply_snapshot(player_rows, frame_seconds("players", ms))
+		offset += player_count * 7
+		if motion_count > 0:
+			var motion_rows := []
+			for i in motion_count:
+				var at := offset + i * 8
+				var nid: String = npc_slot_ids.get(data[at], "")
+				if nid != "":
+					var x: float = data.decode_s16(at + 1) / 20.0
+					var z: float = data.decode_s16(at + 3) / 20.0
+					motion_rows.append([nid, x, z, data[at + 5] * TAU / 256.0,
+						SNAP_ACTIONS[mini(data[at + 6], 5)], data[at + 7] / 10.0])
+			if not motion_rows.is_empty():
+				push_npc_motion(motion_rows, frame_seconds("motion", ms))
+		return
 	if kind != 1 and kind != 2:
 		return
 	var record := 7 if kind == 1 else 8
 	var count := data.decode_u16(9)
 	if data.size() != 11 + count * record:
 		return
-	var stamp := frame_seconds("players" if kind == 1 else "motion", int(data.decode_u32(5)))
+	var stamp := frame_seconds("players" if kind == 1 else "motion", ms)
 	var rows := []
 	for i in count:
 		var at := 11 + i * record

@@ -92,14 +92,35 @@ def test_frame_wraps_and_clamps():
 
 
 def test_bad_frame_is_rejected():
-    for bad in (b"", b"XX" + bytes(12), snapcodec.pack_players(1, 1, [(0, 0, 0, 0, "idle")])[:-1]):
+    for bad in (b"", b"XX" + bytes(12), snapcodec.pack_players(1, 1, [(0, 0, 0, 0, "idle")])[:-1],
+                snapcodec.pack_state(1, 1, [(0, 0, 0, 0, "idle")], [(1, 1.0, 2.0, 0.0, "walk", 0.5)])[:-1]):
         with pytest.raises(ValueError):
             snapcodec.unpack(bad)
 
 
+def test_state_frame_layout():
+    frame = snapcodec.pack_state(
+        11, 98765,
+        [(1, 12.34, -5.67, 1.57, "run")],
+        [(4, 3.0, -4.0, 3.14, "retreat", 0.8)],
+    )
+    assert frame[:2] == snapcodec.MAGIC
+    assert len(frame) == 13 + 7 + 8
+    kind, seq, ms, (player_rows, motion_rows) = snapcodec.unpack(frame)
+    assert (kind, seq, ms) == (snapcodec.STATE, 11, 98765)
+    assert len(player_rows) == 1 and len(motion_rows) == 1
+    assert (player_rows[0][0], player_rows[0][4]) == (1, snapcodec.ANIMS.index("run"))
+    assert (motion_rows[0][0], motion_rows[0][4], motion_rows[0][5]) == (4, snapcodec.ACTIONS.index("retreat"), 8)
+    # Players-only and motions-only STATE frames also round-trip cleanly.
+    _, _, p_only, m_empty = snapcodec.unpack_state(snapcodec.pack_state(1, 2, [(0, 1.0, 2.0, 0.0, "idle")], []))
+    assert len(p_only) == 1 and m_empty == []
+    _, _, p_empty, m_only = snapcodec.unpack_state(snapcodec.pack_state(1, 2, [], [(2, 1.0, 2.0, 0.0, "walk", 1.0)]))
+    assert p_empty == [] and len(m_only) == 1
+
+
 # ---------------------------------------------------------------- the real gateway
 def test_packed_client_gets_binary_snapshots(gateway):
-    sock, welcome = enter(gateway, snap="b2")
+    sock, welcome = enter(gateway, snap=snapcodec.VERSION)
     try:
         slot = welcome["you"]["slot"]
         assert isinstance(slot, int)
@@ -111,8 +132,9 @@ def test_packed_client_gets_binary_snapshots(gateway):
             if isinstance(msg, str):
                 pytest.fail("a packed client must not get the JSON snapshot")
             kind, _seq, _ms, rows = snapcodec.unpack(msg)
-            assert kind == snapcodec.PLAYERS
-            for s_slot, got_x, got_z, _dir, anim in rows:
+            assert kind == snapcodec.STATE
+            player_rows, _motion_rows = rows
+            for s_slot, got_x, got_z, _dir, anim in player_rows:
                 if s_slot == slot and anim == snapcodec.ANIMS.index("walk"):
                     seen = (got_x / snapcodec.SCALE, got_z / snapcodec.SCALE)
             if seen:
@@ -137,7 +159,7 @@ def test_plain_client_still_gets_json_snapshots(gateway):
 
 
 def test_packed_client_gets_binary_npc_motion(gateway):
-    sock, welcome = enter(gateway, snap="b2")
+    sock, welcome = enter(gateway, snap=snapcodec.VERSION)
     try:
         slots = {n["id"]: n["slot"] for n in welcome["npcs"] if "slot" in n}
         assert slots, "seeded creatures carry slots, otherwise motion frames cannot be decoded"
@@ -145,11 +167,12 @@ def test_packed_client_gets_binary_npc_motion(gateway):
             if isinstance(msg, str):
                 pytest.fail("a packed client must not get the JSON npc_motion")
             kind, _seq, _ms, rows = snapcodec.unpack(msg)
-            if kind != snapcodec.MOTION:
+            assert kind == snapcodec.STATE
+            _player_rows, motion_rows = rows
+            if not motion_rows:
                 continue
-            assert rows
-            assert rows[0][0] in slots.values(), "motion rows use the slots the npcs list handed out"
-            assert rows[0][5] > 0 or rows[0][4] == snapcodec.ACTIONS.index("idle")
+            assert motion_rows[0][0] in slots.values(), "motion rows use the slots the npcs list handed out"
+            assert motion_rows[0][5] > 0 or motion_rows[0][4] == snapcodec.ACTIONS.index("idle")
             return
         raise AssertionError("no motion frame")
     finally:
@@ -169,8 +192,8 @@ def test_plain_client_keeps_json_npc_motion(gateway):
 
 
 def test_slots_are_unique_and_released(gateway):
-    one, welcome_one = enter(gateway, snap="b2")
-    two, welcome_two = enter(gateway, snap="b2")
+    one, welcome_one = enter(gateway, snap=snapcodec.VERSION)
+    two, welcome_two = enter(gateway, snap=snapcodec.VERSION)
     try:
         assert welcome_one["you"]["slot"] != welcome_two["you"]["slot"]
         join = recv_until(one, "join")
@@ -204,7 +227,9 @@ def test_packed_client_moves_with_frames(gateway):
             if isinstance(msg, str):
                 continue
             kind, _seq, _ms, rows = snapcodec.unpack(msg)
-            mine = next((row for row in rows if kind == snapcodec.PLAYERS and row[0] == welcome["you"]["slot"]), None)
+            assert kind == snapcodec.STATE
+            player_rows, _motion_rows = rows
+            mine = next((row for row in player_rows if row[0] == welcome["you"]["slot"]), None)
             # 加入后的第一帧可能已经落在 0.06 的位置容差内，但仍是 idle；等移动标志出现再核对位置。
             if mine and mine[4] == 1:
                 assert abs(mine[1] / snapcodec.SCALE - x) < 0.06
@@ -228,5 +253,41 @@ def test_bad_frame_is_rejected(gateway):
     try:
         sock.send(bytes([0x53, 0x32, 0x03, 0x00, 0x01]))
         assert recv_until(sock, "error")["code"] == "bad_frame"
+    finally:
+        sock.close()
+
+
+def test_packed_client_gets_single_combined_b2_frame_per_tick(gateway):
+    sock, welcome = enter(gateway, snap=snapcodec.VERSION)
+    try:
+        slot = welcome["you"]["slot"]
+        npc_slots = {n["slot"] for n in welcome["npcs"] if "slot" in n}
+        assert npc_slots
+        x, z = welcome["you"]["x"] + 0.006, welcome["you"]["z"]
+        sock.send(snapcodec.pack_move(1, 0, x, z, 0.0, "walk"))
+        seen_seqs = set()
+        for msg, _parsed in frames(sock, 5.0):
+            if isinstance(msg, str):
+                pytest.fail("packed client must not receive JSON s/npc_motion")
+            kind, seq, ms, (player_rows, motion_rows) = snapcodec.unpack(msg)
+            assert kind == snapcodec.STATE
+            assert seq not in seen_seqs, "at most one combined B2 frame per tick"
+            seen_seqs.add(seq)
+            if any(r[0] == slot for r in player_rows) and any(r[0] in npc_slots for r in motion_rows):
+                assert ms > 0
+                return
+        pytest.fail("did not observe a combined STATE frame with both player and NPC rows")
+    finally:
+        sock.close()
+
+
+def test_legacy_b2_client_falls_back_to_json(gateway):
+    sock, _welcome = enter(gateway, snap="b2")
+    try:
+        for msg, parsed in frames(sock, 5.0):
+            assert isinstance(msg, str) and parsed, "legacy b2 clients must fall back to JSON instead of receiving kind 4 frames"
+            if parsed.get("t") == "s":
+                return
+        raise AssertionError("no json snapshot for legacy b2 client")
     finally:
         sock.close()
