@@ -1,0 +1,12 @@
+config_version=5
+
+[application]
+config/name="Huiguan LAB Colyseus Loopback Probe"
+run/main_scene="res://probe.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/colyseus/plugin.cfg")
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
