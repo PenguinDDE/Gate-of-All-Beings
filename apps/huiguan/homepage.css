@@ -212,10 +212,11 @@
   .home-flow:not(.has-active-archive) .home-character-grid > :nth-child(n+5) { display: none; }
   .archive-door-grid[data-selected] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
   .archive-door-grid[data-selected] .archive-door { padding: 12px; min-height: 0; position: static; order: -1; }
+  .archive-door-grid[data-selected] .archive-door[data-door] { position: static; }
   .archive-door-grid[data-selected="official"] [data-door="official"],
   .archive-door-grid[data-selected="character"] [data-door="character"],
   .archive-door-grid[data-selected="fan"] [data-door="fan"] { grid-column: 1/-1; order: 0; }
-  .archive-door-grid[data-selected] .door-main { writing-mode: horizontal-tb; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; height: auto; min-height: 44px; gap: 8px; padding-bottom: 0; }
+  .archive-door-grid[data-selected] .archive-door[data-door] .door-main { writing-mode: horizontal-tb; display: flex; flex-direction: row; justify-content: flex-start; align-items: center; height: auto; min-height: 44px; gap: 8px; padding-bottom: 0; }
   .archive-door-grid[data-selected] .door-title { font-size: 19px; }
   .archive-door-grid[data-selected] .archive-door:not(:hover):not(:focus-within) .door-title { font-size: 16px; }
   .archive-door-grid[data-selected] .archive-body { padding-top: 8px; }
