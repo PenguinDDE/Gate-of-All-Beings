@@ -120,7 +120,7 @@ def test_state_frame_layout():
 
 # ---------------------------------------------------------------- the real gateway
 def test_packed_client_gets_binary_snapshots(gateway):
-    sock, welcome = enter(gateway, snap="b2")
+    sock, welcome = enter(gateway, snap=snapcodec.VERSION)
     try:
         slot = welcome["you"]["slot"]
         assert isinstance(slot, int)
@@ -159,7 +159,7 @@ def test_plain_client_still_gets_json_snapshots(gateway):
 
 
 def test_packed_client_gets_binary_npc_motion(gateway):
-    sock, welcome = enter(gateway, snap="b2")
+    sock, welcome = enter(gateway, snap=snapcodec.VERSION)
     try:
         slots = {n["id"]: n["slot"] for n in welcome["npcs"] if "slot" in n}
         assert slots, "seeded creatures carry slots, otherwise motion frames cannot be decoded"
@@ -192,8 +192,8 @@ def test_plain_client_keeps_json_npc_motion(gateway):
 
 
 def test_slots_are_unique_and_released(gateway):
-    one, welcome_one = enter(gateway, snap="b2")
-    two, welcome_two = enter(gateway, snap="b2")
+    one, welcome_one = enter(gateway, snap=snapcodec.VERSION)
+    two, welcome_two = enter(gateway, snap=snapcodec.VERSION)
     try:
         assert welcome_one["you"]["slot"] != welcome_two["you"]["slot"]
         join = recv_until(one, "join")
@@ -277,5 +277,17 @@ def test_packed_client_gets_single_combined_b2_frame_per_tick(gateway):
                 assert ms > 0
                 return
         pytest.fail("did not observe a combined STATE frame with both player and NPC rows")
+    finally:
+        sock.close()
+
+
+def test_legacy_b2_client_falls_back_to_json(gateway):
+    sock, _welcome = enter(gateway, snap="b2")
+    try:
+        for msg, parsed in frames(sock, 5.0):
+            assert isinstance(msg, str) and parsed, "legacy b2 clients must fall back to JSON instead of receiving kind 4 frames"
+            if parsed.get("t") == "s":
+                return
+        raise AssertionError("no json snapshot for legacy b2 client")
     finally:
         sock.close()

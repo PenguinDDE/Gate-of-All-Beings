@@ -213,5 +213,67 @@ def test_24_players_24_npcs_with_slow_connection_isolation():
         assert len(slow_ws.frames) >= 1 and len(slow_ws.frames) < 10
         kind, _seq, _ms, (p_last, m_last) = snapcodec.unpack(slow_ws.frames[-1])
         assert kind == snapcodec.STATE and len(p_last) == 24 and len(m_last) == 24
+        assert conns[0].snap == ""
+
+    asyncio.run(run())
+
+
+def test_write_timeout_detaches_connection(monkeypatch):
+    import lab.world as world_mod
+
+    class HangWS:
+        async def send_bytes(self, _data: bytes) -> None:
+            await asyncio.sleep(1.0)
+
+        async def send_text(self, _data: str) -> None:
+            await asyncio.sleep(1.0)
+
+    monkeypatch.setattr(world_mod, "WRITE_TIMEOUT_S", 0.05)
+
+    async def run():
+        hub = FakeHub()
+        c = Conn(ws=HangWS(), pid="p_hang", code_id="c", token="t", nick="n",
+                 space="hall", x=0.0, z=0.0, packed=True)
+        Hub._queue_state(hub, c, 1, 100, [(0, 1.0, 0.0, 0.0, "walk")], [])
+        await Hub.writer(hub, c)
+        await asyncio.sleep(0.01)
+        assert c.closed
+        assert hub.counters["write_timeouts"] == 1
+        assert ("p_hang", "write_timeout") in hub.detached
+
+    asyncio.run(run())
+
+
+def test_write_lag_ticks_reset_only_after_send_completes():
+    class GateWS:
+        def __init__(self):
+            self.gate = asyncio.Event()
+            self.frames = []
+
+        async def send_bytes(self, data: bytes) -> None:
+            await self.gate.wait()
+            self.frames.append(data)
+
+        async def send_text(self, data: str) -> None:
+            await self.gate.wait()
+
+    async def run():
+        hub = FakeHub()
+        ws = GateWS()
+        c = Conn(ws=ws, pid="p_lag", code_id="c", token="t", nick="n",
+                 space="hall", x=0.0, z=0.0, packed=True)
+        writer_task = asyncio.create_task(Hub.writer(hub, c))
+        Hub._queue_state(hub, c, 1, 100, [(0, 1.0, 0.0, 0.0, "walk")], [])
+        await asyncio.sleep(0.01)  # writer is now blocked inside ws.send_bytes
+        Hub._queue_state(hub, c, 2, 200, [(0, 2.0, 0.0, 0.0, "walk")], [])
+        Hub._queue_state(hub, c, 3, 300, [(0, 3.0, 0.0, 0.0, "walk")], [])
+        assert c.write_lag_ticks == 1, "write_lag_ticks must stay non-zero while send is blocked"
+        ws.gate.set()
+        await asyncio.sleep(0.02)
+        assert c.write_lag_ticks == 0, "write_lag_ticks resets only after send completes"
+        assert len(ws.frames) == 2
+        c.closed = True
+        c.queue.put_nowait("")
+        await writer_task
 
     asyncio.run(run())

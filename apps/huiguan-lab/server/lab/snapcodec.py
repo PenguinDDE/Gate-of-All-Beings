@@ -1,10 +1,10 @@
-"""Binary frames for the high-frequency position streams (protocol 1, opt-in with hello snap="b2").
+"""Binary frames for the high-frequency position streams (protocol 1, opt-in with hello snap="b3").
 
 One layout for every stream that sends a body's position ten times a second. A client that
-announces `"snap": "b2"` gets these frames instead of the JSON `s` and `npc_motion` messages;
-clients that do not stay on JSON. Bodies are addressed by a one byte slot that the JSON
-messages (welcome/join for players, npcs for bodies) hand out, so a record is 7-8 bytes
-instead of a player id and a field name per number.
+announces `"snap": "b3"` gets combined `kind 4` (`STATE`) frames instead of JSON `s` and
+`npc_motion`; older clients (including `"snap": "b2"`) fall back to JSON. Bodies are addressed
+by a one byte slot that the JSON messages (welcome/join for players, npcs for bodies) hand out,
+so a record is 7-8 bytes instead of a player id and a field name per number.
 
     header  magic "S2" | kind u8 | seq u16 | server ms u32 | count u16   (11 bytes)
     kind 1  players : slot u8, x i16, z i16, dir u8, anim u8            (7 bytes)
@@ -24,7 +24,7 @@ import math
 import struct
 
 MAGIC = b"S2"
-VERSION = "b2"
+VERSION = "b3"
 SCALE = 20.0
 
 PLAYERS = 1

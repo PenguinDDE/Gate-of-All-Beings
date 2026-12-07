@@ -612,7 +612,7 @@ func _process(_delta: float) -> void:
 		if state != "open":
 			_retries = 0
 			_set_state("open")
-			send({"t": "hello", "client": Profile.view_mode, "version": VERSION, "east_bank": true, "species_trial": true, "east_bank_jobs": true, "outskirts": true, "snap": "b2"})
+			send({"t": "hello", "client": Profile.view_mode, "version": VERSION, "east_bank": true, "species_trial": true, "east_bank_jobs": true, "outskirts": true, "snap": "b3"})
 			_packed_at = Time.get_ticks_msec() / 1000.0
 		while socket.get_available_packet_count() > 0:
 			var packet := socket.get_packet()
@@ -626,7 +626,7 @@ func _process(_delta: float) -> void:
 				if parsed.get("t") == "pong":
 					_on_pong(parsed)
 				else:
-					# A gateway that never answered in b2 rejects our frames: keep talking JSON to it.
+					# A gateway that never answered in b3 rejects our frames: keep talking JSON to it.
 					if not _bin_seen and str(parsed.get("code", "")) in ["bad_json", "bad_frame"]:
 						packed = false
 					message.emit(parsed)

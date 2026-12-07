@@ -40,7 +40,7 @@ BYTES_PER_SECOND = 16 * 1024 * 1024   # one 8 MiB OC upload is ~11 MiB of base64
 _SNAPSHOT = object()     # queue marker: flush `Conn.snap` or merged pending state, older snapshots were already dropped
 LAG_LIMIT_MS = 15000     # a client reporting more than this round trip is 15 s behind: drop it so it reconnects
 WRITE_TIMEOUT_S = 10.0   # max single WebSocket write block before dropping a stalled connection
-MAX_STALE_TICKS = 50     # 5 s at 10 Hz of consecutive unflushed ticks -> drop so client reconnects cleanly
+MAX_STALE_TICKS = 50     # consecutive queued state ticks without a successful write flush (~5 s at 10 Hz under continuous updates)
 
 # A snapshot frame is one binary WebSocket message instead of a JSON object: see lab/snapcodec.py.
 
@@ -447,6 +447,7 @@ class Hub:
                     c.closed = True
                     asyncio.create_task(self.detach(c, "lagging"))
                     return
+                # Legacy non-packed clients rely on single-slot `c.snap` replacement, LAG_LIMIT_MS, and `c.queue` maxsize=64.
                 c.snap = text               # keep only the newest frame; the client interpolates and never needs the gap
                 if c.snap_queued:
                     return
@@ -509,7 +510,6 @@ class Hub:
                 item = await c.queue.get()
                 if item is _SNAPSHOT:
                     c.snap_queued = False
-                    c.write_lag_ticks = 0
                     if c.packed and (c.pending_players or c.pending_motions):
                         players = list(c.pending_players.values())
                         motions = list(c.pending_motions.values())
@@ -537,9 +537,11 @@ class Hub:
                     self.counters["write_timeouts"] += 1
                     self.note("write_timeout", pid=c.pid)
                     c.closed = True
+                    asyncio.create_task(self.detach(c, "write_timeout"))
                     break
                 finally:
                     c.write_blocked_s = time.perf_counter() - t_send
+                c.write_lag_ticks = 0
         except Exception:
             c.closed = True
 

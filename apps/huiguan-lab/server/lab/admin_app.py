@@ -140,7 +140,9 @@ def create_admin_app(lab, supervisor_status=None) -> FastAPI:
     async def overview():
         hub = lab.hub
         players = [{"pid": c.pid, "nick": c.nick, "space": c.space, "client": c.client, "version": c.version,
-                    "x": c.x, "z": c.z, "rtt_ms": round(c.rtt_ms, 1), "connected_s": round(time.time() - c.connected_at),
+                    "x": c.x, "z": c.z, "rtt_ms": round(c.rtt_ms, 1),
+                    "write_blocked_ms": round(c.write_blocked_s * 1000, 1), "write_lag_ticks": c.write_lag_ticks,
+                    "connected_s": round(time.time() - c.connected_at),
                     "corrections": c.corrections, "sent_kb": round(c.sent_bytes / 1024, 1),
                     "recv_kb": round(c.recv_bytes / 1024, 1), "queue": c.queue.qsize()} for c in hub.conns.values()]
         spaces = [dict(r) | {"online": len(hub.members(r["id"])), "paused": r["id"] in hub.paused_spaces,
@@ -334,7 +336,9 @@ def create_admin_app(lab, supervisor_status=None) -> FastAPI:
         data = {"generated_at": time.time(), "server_version": config_mod.VERSION, "client_version": lab.client_version,
                 "hub": hub.stats(), "system": system_metrics(), "r4": {k: v for k, v in lab.r4.status().items() if k != "branches"},
                 "players_online": [{"player": anon(c.pid), "space_kind": "public" if c.space == "hall" else "private",
-                                    "client": c.client, "rtt_ms": round(c.rtt_ms, 1), "corrections": c.corrections}
+                                    "client": c.client, "rtt_ms": round(c.rtt_ms, 1),
+                                    "write_blocked_ms": round(c.write_blocked_s * 1000, 1),
+                                    "write_lag_ticks": c.write_lag_ticks, "corrections": c.corrections}
                                    for c in hub.conns.values()],
                 "codes": {r["status"]: r["n"] for r in lab.store.all("SELECT status, count(*) n FROM codes GROUP BY status")},
                 "spaces": lab.store.one("SELECT count(*) n FROM spaces WHERE kind='private'")["n"],
