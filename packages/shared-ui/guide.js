@@ -129,6 +129,10 @@
 
   // ------------------------------------------------------------------ DOM
   var root, lamp, ringSvg, ringPath, wisp, trail = [], note, live, menuBtn, menuPanel;
+  var sizeWatch, parentWatch, layoutParent = null;
+  var parentTransitions = new Set();
+  var parentLayoutEvents = ['transitionrun', 'transitionend', 'transitioncancel',
+    'pointerover', 'pointerleave', 'focusin', 'focusout'];
   var current = null;   // { id, steps, index, step, target, cleanup, mode }
   var wispPos = null;
   var lastFocus = null;
@@ -188,6 +192,8 @@
     doc.addEventListener('keydown', onKey, true);
     addEventListener('resize', relayout, { passive: true });
     addEventListener('scroll', relayout, { passive: true, capture: true });
+    if (window.ResizeObserver) sizeWatch = new ResizeObserver(relayout);
+    parentWatch = new MutationObserver(relayout);
   }
 
   function onKey(e) {
@@ -335,6 +341,28 @@
     note.style.top = top.toFixed(0) + 'px';
   }
 
+  function onParentLayout(e) {
+    if (e.type.indexOf('transition') === 0) {
+      if (e.target !== layoutParent || e.pseudoElement) return;
+      if (e.type === 'transitionrun') parentTransitions.add(e.propertyName);
+      else parentTransitions.delete(e.propertyName);
+    }
+    relayout();
+  }
+
+  function watchLayoutParent(parent) {
+    if (layoutParent === parent) return;
+    if (layoutParent) {
+      parentLayoutEvents.forEach(function (type) { layoutParent.removeEventListener(type, onParentLayout); });
+      parentWatch.disconnect();
+    }
+    parentTransitions.clear();
+    layoutParent = parent;
+    if (!parent) return;
+    parentWatch.observe(parent, { attributes: true });
+    parentLayoutEvents.forEach(function (type) { parent.addEventListener(type, onParentLayout); });
+  }
+
   var relayoutRaf = 0;
   function relayout() {
     if (relayoutRaf || !current || !current.target) return;
@@ -345,6 +373,7 @@
       ringSvg.setAttribute('viewBox', '0 0 ' + innerWidth + ' ' + innerHeight);
       ringPath.setAttribute('d', ringD(b));
       lampTo(b, true);
+      if (parentTransitions.size) relayout();
       if (root.classList.contains('is-flying')) return;
       wispPos = anchorFor(b); placeWisp(wispPos);
       if (!note.hidden) placeNote(b);
@@ -413,6 +442,8 @@
     c.target = target;
     current = c;
     build();
+    if (sizeWatch) { sizeWatch.disconnect(); sizeWatch.observe(target); }
+    watchLayoutParent(target.parentElement);
     closeMenu();
     renderMenu();
     root.classList.add('is-on');
@@ -454,6 +485,10 @@
   function hide(restoreFocus) {
     flight++;
     if (current && current.cleanup) current.cleanup();
+    if (sizeWatch) sizeWatch.disconnect();
+    watchLayoutParent(null);
+    if (relayoutRaf) cancelAnimationFrame(relayoutRaf);
+    relayoutRaf = 0;
     current = null;
     if (!root) return;
     root.classList.remove('is-on', 'is-flying', 'is-arrive', 'is-sprout');
