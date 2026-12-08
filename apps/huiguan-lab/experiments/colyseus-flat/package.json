@@ -1,0 +1,13 @@
+{
+  "name": "huiguan-lab-colyseus-flat-probe",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.mjs", "test": "node --test room.test.mjs" },
+  "dependencies": {
+    "@colyseus/core": "0.18.30",
+    "@colyseus/schema": "5.0.52",
+    "@colyseus/ws-transport": "0.18.5"
+  },
+  "devDependencies": { "@colyseus/sdk": "0.18.10" }
+}
