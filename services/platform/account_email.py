@@ -196,12 +196,14 @@ def handle_email(handler, action, api):
                 (email_bucket, now - EMAIL_GLOBAL_COOLDOWN_SECONDS)).fetchone()[0] > 0
             too_soon = user_too_soon or ip_too_soon or email_too_soon
             owner = conn.execute("SELECT kind,uid FROM account_emails WHERE email_norm=?", (normalized,)).fetchone()
-            if too_soon or user_hourly or ip_hourly:
-                conn.rollback(); conn.close()
-                return reply(429, {"error": "操作过于频繁，请稍后再试"})
+            # 已被他人占用时直接回 409：这条路径不发信，没有刷邮件的风险，
+            # 也不应因为没有发信记录而被冷却误判成 429。
             if owner and (str(owner["kind"]), str(owner["uid"])) != (str(kind), str(uid)):
                 conn.rollback(); conn.close()
                 return reply(409, {"error": EMAIL_TAKEN_MESSAGE, "code": "email_taken"})
+            if too_soon or user_hourly or ip_hourly:
+                conn.rollback(); conn.close()
+                return reply(429, {"error": "操作过于频繁，请稍后再试"})
             conn.executemany("INSERT INTO account_email_attempts VALUES (?,?)",
                              [(bucket, now) for bucket in (*buckets, email_bucket)])
             token = secrets.token_urlsafe(32)
