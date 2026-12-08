@@ -13,7 +13,11 @@ from site_domains import site_url, request_host, request_origin_allowed
 from storage_paths import secrets_dir
 
 
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+# 邮箱整串必须是 ASCII：发信用的 SMTP 中继不提供 SMTPUTF8 扩展，含中文等非 ASCII
+# 字符的地址会让 smtplib 抛 SMTPNotSupportedError，注册/找回流程只能静默跳过发信。
+# 旧写法 [^\s@] 会放行任意 Unicode 字符（如「西木@qq.com」），因此这里显式限定可打印 ASCII。
+_ASCII_ADDR = r"[\x21-\x3f\x41-\x7e]"  # 可打印 ASCII，去掉空格与 @
+EMAIL_RE = re.compile(rf"^{_ASCII_ADDR}+@{_ASCII_ADDR}+\.{_ASCII_ADDR}+$")
 # Same text for "bound to a USSO account" and "bound to a site account": the reply must never name the
 # other account, or the form becomes an account-enumeration oracle for anyone who can log in.
 EMAIL_TAKEN_MESSAGE = "该邮箱已绑定到其他账户。如需使用它，请改用该账户登录，或为当前账户换一个邮箱。"
@@ -96,6 +100,11 @@ def _send_message(email, subject, content):
     sender = setting("ACCOUNT_EMAIL_FROM", username).strip()
     if not all((host, username, password, sender)):
         raise RuntimeError("email service is not configured")
+    # 生效路径也可能收到历史遗留的非 ASCII 地址；这里给出可读的错误，
+    # 而不是让 smtplib 抛 SMTPNotSupportedError 之后被上层静默吞掉。
+    for label, address in (("发件人", sender), ("收件人", email)):
+        if not str(address).isascii():
+            raise RuntimeError(f"{label}地址包含非 ASCII 字符，当前 SMTP 中继不支持 SMTPUTF8")
     try:
         port = int(setting("ACCOUNT_EMAIL_SMTP_PORT", "465"))
     except ValueError as exc:
@@ -128,6 +137,11 @@ def send_recovery_email(email, token, username, base_url=None):
         "如果不是你本人操作，请忽略此邮件。"
     )
     _send_message(email, "西木会馆账号找回", content)
+
+
+# 同一邮箱的全局发信冷却：与请求方账号/IP 无关，30 分钟内只允许一封。
+# 攻击者可用大量出口 IP 绕过 IP 限流，因此必须有这一道按收件地址计的硬约束。
+EMAIL_GLOBAL_COOLDOWN_SECONDS = 1800
 
 
 def handle_email(handler, action, api):
@@ -175,7 +189,12 @@ def handle_email(handler, action, api):
             # IP 维度放宽：只做 2 秒防抖 + 每小时 30 次，避免同出口用户互相阻断
             ip_too_soon = conn.execute("SELECT count(*) FROM account_email_attempts WHERE bucket=? AND at>?", (buckets[1], now - 2)).fetchone()[0] > 0
             ip_hourly = conn.execute("SELECT count(*) FROM account_email_attempts WHERE bucket=?", (buckets[1],)).fetchone()[0] >= 30
-            too_soon = user_too_soon or ip_too_soon
+            # 邮箱维度：同一收件地址 30 分钟内只发一封，防止换号换 IP 轮番刷同一个邮箱。
+            email_bucket = f"email:{normalized}"
+            email_too_soon = conn.execute(
+                "SELECT count(*) FROM account_email_attempts WHERE bucket=? AND at>?",
+                (email_bucket, now - EMAIL_GLOBAL_COOLDOWN_SECONDS)).fetchone()[0] > 0
+            too_soon = user_too_soon or ip_too_soon or email_too_soon
             owner = conn.execute("SELECT kind,uid FROM account_emails WHERE email_norm=?", (normalized,)).fetchone()
             if too_soon or user_hourly or ip_hourly:
                 conn.rollback(); conn.close()
@@ -183,7 +202,8 @@ def handle_email(handler, action, api):
             if owner and (str(owner["kind"]), str(owner["uid"])) != (str(kind), str(uid)):
                 conn.rollback(); conn.close()
                 return reply(409, {"error": EMAIL_TAKEN_MESSAGE, "code": "email_taken"})
-            conn.executemany("INSERT INTO account_email_attempts VALUES (?,?)", [(bucket, now) for bucket in buckets])
+            conn.executemany("INSERT INTO account_email_attempts VALUES (?,?)",
+                             [(bucket, now) for bucket in (*buckets, email_bucket)])
             token = secrets.token_urlsafe(32)
             conn.execute("INSERT OR REPLACE INTO account_email_challenges VALUES (?,?,?,?,?,?,?)", (kind, uid, email, normalized, hashlib.sha256(token.encode()).hexdigest(), now + 1800, now))
             conn.commit(); conn.close()
